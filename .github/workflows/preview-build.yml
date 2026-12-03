@@ -1,0 +1,130 @@
+name: Preview Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Test and build preview APKs
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Prepare Gradle wrapper, local.properties, and Android SDK licenses
+        run: |
+          chmod +x gradlew
+          touch local.properties
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Decode keystore and create keystore.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS || secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "KEYSTORE_BASE64 is not set; skipping release keystore setup and falling back to default debug signing."
+            exit 0
+          fi
+          if [ -z "${RELEASE_STORE_PASSWORD:-}" ] || [ -z "${RELEASE_KEY_ALIAS:-}" ] || [ -z "${RELEASE_KEY_PASSWORD:-}" ]; then
+            echo "Release keystore password/alias secrets are incomplete; falling back to default debug signing."
+            exit 0
+          fi
+
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > keystore/melodrift.jks
+          if [ ! -s keystore/melodrift.jks ]; then
+            echo "::error::Decoded keystore/melodrift.jks is empty."
+            exit 1
+          fi
+          {
+            printf 'storeFile=%s\n' 'keystore/melodrift.jks'
+            printf 'storePassword=%s\n' "$RELEASE_STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$RELEASE_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$RELEASE_KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Run tests, verify androidTest compilation, and build preview APKs
+        run: ./gradlew :app:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest :app:compileDebugAndroidTestKotlin :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Collect APKs and compute checksums
+        id: apk
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          APK_FILES=(app/build/outputs/apk/debug/*.apk)
+          if [ ${#APK_FILES[@]} -eq 0 ]; then
+            echo "::error::No preview APK found under app/build/outputs/apk/debug"
+            exit 1
+          fi
+
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          SAFE_REF=$(echo "${GITHUB_REF_NAME}" | tr '/ ' '__')
+          mkdir -p output_apks
+
+          {
+            echo "**Preview build of \`${GITHUB_REF_NAME}\`** (\`${SHORT_SHA}\`)"
+            echo ""
+            echo "| File | Size | SHA-256 | SHA-1 | MD5 |"
+            echo "| --- | --- | --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for apk in "${APK_FILES[@]}"; do
+            filename=$(basename "$apk")
+            abi=$(echo "$filename" | sed -E 's/^app-(.*)-debug\.apk$/\1/')
+            if [ "$abi" = "$filename" ] || [ -z "$abi" ]; then
+              abi="universal"
+            fi
+            dest="Melodrift-preview-${abi}-${SAFE_REF}-${SHORT_SHA}.apk"
+            cp "$apk" "output_apks/$dest"
+
+            size=$(du -h "output_apks/$dest" | cut -f1)
+            sha256=$(sha256sum "output_apks/$dest" | awk '{print $1}')
+            sha1=$(sha1sum "output_apks/$dest" | awk '{print $1}')
+            md5=$(md5sum "output_apks/$dest" | awk '{print $1}')
+            echo "| \`${dest}\` | ${size} | \`${sha256}\` | \`${sha1}\` | \`${md5}\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+          echo "artifact_name=Melodrift-Preview-${SAFE_REF}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APKs as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.artifact_name }}
+          path: output_apks/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: |
+            app/build/reports/tests/
+            shared/build/reports/tests/
+            sharedUi/build/reports/tests/
+
+      - name: Clean up signing secrets from workspace
+        if: always()
+        run: rm -rf keystore/melodrift.jks keystore.properties

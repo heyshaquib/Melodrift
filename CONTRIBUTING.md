@@ -1,20 +1,19 @@
-# Contributing to BitChord
+# Contributing to Melodrift
 
-Thank you for contributing to BitChord. Follow these guidelines to ensure an efficient development and review process.
+Thank you for contributing to Melodrift. Follow these guidelines to ensure an efficient development and review process.
 
 ## Proposing Contributions
 - Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on GitHub to outline your proposal.
 - Straightforward bug fixes, documentation improvements, or minor corrections can be submitted directly as a Pull Request.
+- Keep project scope in mind: Melodrift is an **offline, local-only music player**. Contributions that add network access, streaming sources, remote accounts, or telemetry are out of scope.
 
 ## Branch and Pull Request Workflow
-Always check the repository for the current active version or development branch before starting work.
-
-New work should normally be based on the latest active version or development branch rather than `main`, unless maintainers explicitly instruct otherwise. For example, during the `v1.6.x` release cycle, contributions branch from `v1.6.1`. As new release cycles begin, the target branch will advance accordingly.
+New work should normally target `main`, unless maintainers explicitly instruct otherwise.
 
 When contributing:
-- Fork the repository and create a descriptive branch (e.g., `fix/streaming-buffer`, `docs/translation-guide`).
+- Fork the repository and create a descriptive branch (e.g., `fix/crossfade-timing`, `docs/local-library`).
 - Keep pull requests focused on a single change or bug fix. Avoid mixing unrelated refactors, cosmetic tweaks, or mass reformatting with functional changes.
-- Keep your branch reasonably synchronized with the target base branch.
+- Keep your branch reasonably synchronized with `main`.
 - Provide a clear PR description explaining what was changed and why.
 - Include relevant testing and validation details with your PR.
 - Address review feedback promptly and keep discussions focused on technical merits.
@@ -22,36 +21,35 @@ When contributing:
 ## Development Setup
 The project requires the following tools:
 - **JDK**: Java Development Kit 17 (Eclipse Temurin 17 recommended).
-- **Android SDK**: `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`.
-- **C/C++ NDK & CMake**: CMake 3.22.1+ and Android NDK (for native audio DSP components configured under `app/src/main/cpp`).
-- **Listen Together Backend (Optional)**: Go 1.22+ if developing or testing the party server (`backend/`).
+- **Android SDK**: `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`.
+- **C/C++ NDK & CMake**: CMake 3.22.1+ and Android NDK (for native audio DSP and Automix components configured under `app/src/main/cpp` and `native/`).
 
 ## Build and Test Commands
 Run Gradle commands from the repository root.
 
 Build:
 ```bash
-./gradlew assembleDevDebug
+./gradlew assembleDebug
 ```
 
 Windows:
 ```powershell
-.\gradlew.bat assembleDevDebug
+.\gradlew.bat assembleDebug
 ```
 
 Tests:
 ```bash
-./gradlew testDevDebugUnitTest
+./gradlew testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest
 ```
 
 Windows:
 ```powershell
-.\gradlew.bat testDevDebugUnitTest
+.\gradlew.bat testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest
 ```
 
 Run a specific test:
 ```bash
-./gradlew testDevDebugUnitTest --tests "com.music.bitchord.playback.audio.DirectAudioStreamingRegressionTest"
+./gradlew testDebugUnitTest --tests "dev.heyshaquib.melodrift.playback.audio.DirectAudioStreamingRegressionTest"
 ```
 
 ## Code Quality
@@ -70,6 +68,6 @@ Distinguish clearly between source metadata, decoder format, internal DSP format
 All pull requests require review and approval by repository maintainers before merging. Maintainers review changes for correctness, architecture fit, and maintainability.
 
 ## Dependencies and Licensing
-BitChord is licensed under the **GNU General Public License v3.0 (GPLv3)**.
+Melodrift is licensed under the **GNU General Public License v3.0 (GPLv3)**.
 
-All contributed code and dependencies must be strictly compatible with GPLv3. Avoid introducing external dependencies unless strictly necessary; any new dependency must be evaluated for necessity, binary size, and license compliance.
+All contributed code and dependencies must be strictly compatible with GPLv3 and preserve upstream license/attribution notices. Avoid introducing external dependencies unless strictly necessary; any new dependency must be evaluated for necessity, binary size, offline compatibility, and license compliance.

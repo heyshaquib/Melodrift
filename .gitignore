@@ -1,21 +1,55 @@
-# Gradle
+# Gradle & Build outputs
 .gradle/
-.vscode/
+/.gradle*
+.kotlin/
 /build/
 /app/build/
 build/
+*/build/
+bin/
+gen/
+out/
+proguard/
+output-metadata.json
 gradle-app.setting
 !gradle-wrapper.jar
 !gradle-wrapper.properties
 
-# Local configuration file (SDK path, etc.)
+# Local machine configuration & scripts
 local.properties
+build_release_apk.bat
 
-# Kotlin
-.kotlin/
+# Signing, keystores & secrets — NEVER commit to public repo
+keystore/
+keystore.properties
+signing.properties
+key.properties
+release.keystore
+*.jks
+*.keystore
+*.b64
+*.p12
+*.pfx
+*.pem
+*.der
+*.key
+.env
+.env.*
+google-services.json
 
-# Android Studio / IntelliJ
+# Keep required vendored runtime dependencies tracked
+!app/libs/onnxruntime-android-1.28.0-automix.aar
+
+# Built packages & bytecode
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Android Studio / IntelliJ / VS Code
 .idea/
+.vscode/
 *.iml
 *.ipr
 *.iws
@@ -25,28 +59,38 @@ captures/
 .cxx/
 *.hprof
 
-# Log/OS files
+# Logs, crash dumps & editor temporaries
 *.log
+*.tmp
+*.swp
+*.swo
+*~
+hs_err_pid*
+replay_pid*
+
+# OS-generated files
 .DS_Store
 Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
 
-# Release signing — never commit the key or its passwords
-keystore.properties
-*.jks
-*.keystore
-
-# Project scratch / debug artifacts
+# AI / agent & local scratch files
+.gemini/
+.agents/
+.agent/
+_agents/
+_agent/
+.opencode/
+.guide/
+.claude/
+AGENTS.md
+CLAUDE.md
+research/
+stuff/
 .shots/
 .tmp_verify/
 .debug/
-
-# AI agent configuration
-AGENTS.md
 /output/
-
-# Built packages — release APKs/bundles are handed out, never committed
-*.apk
-*.aab
-
-# Claude Code session files (launch configs, worktrees)
-.claude/
+/docs/

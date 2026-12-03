@@ -1,0 +1,254 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'New version name (e.g. 1.0.1) — release tag will be created as v<version>'
+        required: true
+        type: string
+
+concurrency:
+  group: release-workflow
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+
+    steps:
+      - name: Validate version_name and signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS || secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+        run: |
+          VERSION_NAME="${{ inputs.version_name }}"
+          RESERVED_NAMES="main master develop dev release"
+          for reserved in $RESERVED_NAMES; do
+            if [ "$VERSION_NAME" = "$reserved" ]; then
+              echo "::error::version_name '${VERSION_NAME}' is a reserved branch name and cannot be used as a version/tag."
+              exit 1
+            fi
+          done
+          if ! echo "$VERSION_NAME" | grep -qE '^[0-9]+(\.[0-9]+)*(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
+            echo "::error::version_name '${VERSION_NAME}' is invalid. Use a semver-like format such as '1.0.1' or '1.0.1-beta.1'."
+            exit 1
+          fi
+
+          for secret_name in KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "::error::Missing required repository secret '${secret_name}'. Configure all four signing secrets in GitHub Settings -> Secrets and variables -> Actions."
+              exit 1
+            fi
+          done
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure release tag does not already exist
+        run: |
+          TAG="v${{ inputs.version_name }}"
+          if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::Tag '${TAG}' already exists. Pick a new version_name."
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Prepare Gradle wrapper, local.properties, and Android SDK licenses
+        run: |
+          chmod +x gradlew
+          touch local.properties
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Decode keystore and create keystore.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS || secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > keystore/melodrift.jks
+          if [ ! -s keystore/melodrift.jks ]; then
+            echo "::error::Decoded keystore/melodrift.jks is empty."
+            exit 1
+          fi
+          {
+            printf 'storeFile=%s\n' 'keystore/melodrift.jks'
+            printf 'storePassword=%s\n' "$RELEASE_STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$RELEASE_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$RELEASE_KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Update versionName and increment versionCode
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          path = "build.gradle.kts"
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+
+          version_name = os.environ["VERSION_NAME"]
+          code_pat = r'(^\s*extra\["melodriftVersionCode"\]\s*=\s*)(\d+)'
+          name_pat = r'(^\s*extra\["melodriftVersionName"\]\s*=\s*")([^"]*)(")'
+          code_match = re.search(code_pat, text, re.MULTILINE)
+          name_match = re.search(name_pat, text, re.MULTILINE)
+          if not code_match or not name_match:
+              print("::error::Could not locate melodriftVersionCode/melodriftVersionName in build.gradle.kts", file=sys.stderr)
+              sys.exit(1)
+
+          old_code = int(code_match.group(2))
+          new_code = old_code + 1
+          text = re.sub(code_pat, rf'\g<1>{new_code}', text, count=1, flags=re.MULTILINE)
+          text = re.sub(name_pat, lambda m: f'{m.group(1)}{version_name}{m.group(3)}', text, count=1, flags=re.MULTILINE)
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          print(f"Updated versionCode {old_code} -> {new_code}, versionName -> {version_name}")
+          PY
+
+      - name: Run unit tests and build signed Release APKs
+        run: ./gradlew :app:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect and verify signed Release APKs
+        id: apk
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          shopt -s nullglob
+          APK_FILES=(app/build/outputs/apk/release/*.apk)
+          if [ ${#APK_FILES[@]} -eq 0 ]; then
+            echo "::error::No release APK found under app/build/outputs/apk/release"
+            exit 1
+          fi
+
+          SIGNED_COUNT=0
+          for apk in "${APK_FILES[@]}"; do
+            if [[ "$apk" == *-unsigned.apk ]]; then
+              echo "::error::Refusing to publish unsigned APK: $apk"
+              exit 1
+            fi
+            filename=$(basename "$apk")
+            abi=$(echo "$filename" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            if [ "$abi" = "$filename" ] || [ -z "$abi" ]; then
+              abi="universal"
+            fi
+            target="release/Melodrift-v${{ inputs.version_name }}-${abi}.apk"
+            cp "$apk" "$target"
+            SIGNED_COUNT=$((SIGNED_COUNT + 1))
+          done
+
+          if [ "$SIGNED_COUNT" -eq 0 ]; then
+            echo "::error::No signed release APK was collected."
+            exit 1
+          fi
+
+          SHA_LIST=$(cd release && sha256sum *.apk)
+          echo "sha256<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$SHA_LIST" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Commit version updates
+        id: version_commit
+        run: |
+          BRANCH_NAME="${{ github.ref_name }}"
+          if git diff --quiet -- build.gradle.kts; then
+            echo "commit_sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build.gradle.kts
+          git commit -m "chore(release): set versionName ${{ inputs.version_name }} and bump versionCode"
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:refs/heads/$BRANCH_NAME"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Failed to push version commit after 3 attempts"
+              exit 1
+            fi
+            git pull --rebase origin "refs/heads/$BRANCH_NAME"
+            sleep 2
+          done
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Find previous successful release workflow run
+        id: previous_success
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              owner,
+              repo,
+              workflow_id: "release.yml",
+              status: "completed",
+              per_page: 100,
+            });
+            const previous = runs.find(run => run.conclusion === "success" && run.id !== context.runId);
+            core.setOutput("sha", previous ? previous.head_sha : "");
+
+      - name: Generate Changelog
+        id: changelog
+        run: |
+          PREV_SHA="${{ steps.previous_success.outputs.sha }}"
+          CURR_SHA="${{ steps.version_commit.outputs.commit_sha }}"
+          if [ -n "$PREV_SHA" ]; then
+            git fetch origin "$PREV_SHA" 2>/dev/null || true
+          fi
+          if [ -n "$PREV_SHA" ] && git cat-file -e "$PREV_SHA" 2>/dev/null; then
+            CHANGELOG=$(git log --pretty=format:"- %s (%h)" "$PREV_SHA..$CURR_SHA" --no-merges --invert-grep --grep='^chore(release): set versionName ')
+          else
+            CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges -n 20)
+          fi
+          if [ -z "$CHANGELOG" ]; then
+            CHANGELOG="- No changes since last release"
+          fi
+          echo "changelog<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$CHANGELOG" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          CHANGELOG: ${{ steps.changelog.outputs.changelog }}
+          SHA256: ${{ steps.apk.outputs.sha256 }}
+          TARGET_SHA: ${{ steps.version_commit.outputs.commit_sha }}
+        run: |
+          TAG="v${VERSION_NAME}"
+          NOTES_FILE="release_notes.md"
+          {
+            printf '## Melodrift %s\n\n' "$TAG"
+            printf '### Changelog\n%s\n\n' "$CHANGELOG"
+            printf '### Checksums (SHA-256)\n```text\n%s\n```\n' "$SHA256"
+          } > "$NOTES_FILE"
+
+          gh release create "$TAG" release/*.apk \
+            --title "$TAG" \
+            --target "$TARGET_SHA" \
+            --notes-file "$NOTES_FILE"
+
+      - name: Clean up signing secrets from workspace
+        if: always()
+        run: rm -rf keystore/melodrift.jks keystore.properties release_notes.md

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic">
         <!-- Debug-only adb entry point for the process-death recovery test.
              Exported for `adb shell am broadcast`, but guarded by DUMP, which
              the shell holds and third-party apps cannot: debug builds are
@@ -11,9 +14,9 @@
             android:exported="true"
             android:permission="android.permission.DUMP">
             <intent-filter>
-                <action android:name="com.music.bitchord.debug.SEED_DOWNLOAD_DEATH_TEST" />
-                <action android:name="com.music.bitchord.debug.VERIFY_DOWNLOAD_DEATH_TEST" />
-                <action android:name="com.music.bitchord.debug.CLEAN_DOWNLOAD_DEATH_TEST" />
+                <action android:name="dev.heyshaquib.melodrift.debug.SEED_DOWNLOAD_DEATH_TEST" />
+                <action android:name="dev.heyshaquib.melodrift.debug.VERIFY_DOWNLOAD_DEATH_TEST" />
+                <action android:name="dev.heyshaquib.melodrift.debug.CLEAN_DOWNLOAD_DEATH_TEST" />
             </intent-filter>
         </receiver>
     </application>
