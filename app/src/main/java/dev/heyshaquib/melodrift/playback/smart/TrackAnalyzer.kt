@@ -33,7 +33,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import dev.heyshaquib.melodrift.data.YtMusicRepository
-import dev.heyshaquib.melodrift.data.listentogether.ListenTogether
 import dev.heyshaquib.melodrift.data.model.SearchFilter
 import dev.heyshaquib.melodrift.data.model.SearchResult
 import dev.heyshaquib.melodrift.data.settings.AppSettings
@@ -102,7 +101,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * flight, rather than latched when the party starts, so joining one stops
      * the work already running instead of only the work not yet queued.
      */
-    private val stopped: Boolean get() = ListenTogether.state.value.inParty
+    private val stopped: Boolean get() = false
 
     /** The last thermal status the system reported; see [overheated]. */
     @Volatile private var thermalStatus = 0

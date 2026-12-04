@@ -5,7 +5,7 @@ import dev.heyshaquib.melodrift.data.model.ArtistNameIndex
 import dev.heyshaquib.melodrift.data.model.ArtistRef
 import dev.heyshaquib.melodrift.data.model.completeArtistCredits
 import dev.heyshaquib.melodrift.data.model.creditSegments
-import dev.heyshaquib.melodrift.data.scrobbling.primaryArtist
+import dev.heyshaquib.melodrift.data.primaryArtist
 import dev.heyshaquib.melodrift.ui.player.artistCredits
 import org.junit.Assert.assertEquals
 import org.junit.Before

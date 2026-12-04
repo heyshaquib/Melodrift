@@ -1,6 +1,5 @@
 package dev.heyshaquib.melodrift.data.innertube
 
-import dev.heyshaquib.melodrift.auth.normalizeDataSyncId
 import dev.heyshaquib.melodrift.data.model.Account
 import dev.heyshaquib.melodrift.data.model.AccountChannel
 import dev.heyshaquib.melodrift.data.model.ArtistNameIndex
@@ -31,6 +30,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.util.Locale
+
+internal fun normalizeDataSyncId(raw: String?): String? {
+    val value = raw?.takeIf { it.isNotBlank() } ?: return null
+    if (!value.contains("||")) return value
+    return value.substringAfter("||").takeIf { it.isNotBlank() }
+        ?: value.substringBefore("||").takeIf { it.isNotBlank() }
+}
 
 /**
  * Innertube responses are deeply nested and their shape drifts between

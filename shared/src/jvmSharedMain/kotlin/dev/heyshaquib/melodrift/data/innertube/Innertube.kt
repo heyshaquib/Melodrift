@@ -1,6 +1,6 @@
 package dev.heyshaquib.melodrift.data.innertube
 
-import dev.heyshaquib.melodrift.auth.normalizeDataSyncId
+import dev.heyshaquib.melodrift.data.innertube.normalizeDataSyncId
 import dev.heyshaquib.melodrift.data.DebugLog as Log
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body

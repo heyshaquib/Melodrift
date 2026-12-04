@@ -1,4 +1,4 @@
-package dev.heyshaquib.melodrift.auth
+package dev.heyshaquib.melodrift.data
 
 import android.content.Context
 import android.content.SharedPreferences

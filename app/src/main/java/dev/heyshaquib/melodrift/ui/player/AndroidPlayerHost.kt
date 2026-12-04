@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.canvas.CanvasArtwork
 import dev.heyshaquib.melodrift.data.canvas.CanvasRepository
-import dev.heyshaquib.melodrift.data.listentogether.ListenTogether
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricsTranslation
 import dev.heyshaquib.melodrift.data.model.Song
@@ -28,7 +27,6 @@ import dev.heyshaquib.melodrift.playback.AudioRouting
 import dev.heyshaquib.melodrift.playback.AutoMixVisualFeed
 import dev.heyshaquib.melodrift.playback.audio.bitperfect.BitPerfectOutput
 import dev.heyshaquib.melodrift.playback.audio.bitperfect.DacVolume
-import dev.heyshaquib.melodrift.playback.cast.CastController
 import dev.heyshaquib.melodrift.ui.components.backdrop.backdrops.SnapshotBackdrop
 import dev.heyshaquib.melodrift.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import dev.heyshaquib.melodrift.ui.components.backdrop.backdrops.snapshotBackdropSource
@@ -101,7 +99,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val disableBlendEffects get() = AppSettings.disableBlendEffects
         override val showNerdStats get() = AppSettings.showNerdStats
         override val showBestPart get() = AppSettings.showBestPart
-        override val showListenTogetherButton get() = AppSettings.showListenTogetherButton
         override val smartAnalysis get() = AppSettings.smartAnalysis
         override val automixDetail get() = AppSettings.automixDetail
         override val smartFadeEnabled get() = AppSettings.smartFadeEnabled
@@ -154,28 +151,17 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun rememberRemoteArtworkUrl(song: Song?): String? =
         dev.heyshaquib.melodrift.ui.components.rememberRemoteArtworkUrl(song)
 
-    // Lazy, all three: the player is not the first thing the process does, and
+    // Lazy: the player is not the first thing the process does, and
     // none of these objects should be woken for a launch that never opens it.
-    override val volume: SystemVolume by lazy { CastAwareVolume(MusicStreamVolume(app), scope) }
+    override val volume: SystemVolume by lazy { DacAwareVolume(MusicStreamVolume(app), scope) }
 
     @Composable
-    override fun rememberAudioOutputs(): List<AudioOutputDevice> {
-        val outputs = rememberAndroidAudioOutputs()
-        val cast by CastController.state.collectAsStateWithLifecycle()
-        // While a receiver is the speaker no output of this phone is the one
-        // playing, so none of them is lit; the Cast row is.
-        return if (cast.casting) outputs.map { it.copy(isActive = false) } else outputs
-    }
+    override fun rememberAudioOutputs(): List<AudioOutputDevice> = rememberAndroidAudioOutputs()
 
     @Composable
     override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = rememberAndroidOutputPicker(onOpen)
 
-    override fun selectAudioOutput(id: Int?) {
-        // Picking an output of this phone is picking this phone: the receiver
-        // is let go of, and the music carries on here if it was playing.
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = true)
-        AudioRouting.select(id)
-    }
+    override fun selectAudioOutput(id: Int?) = AudioRouting.select(id)
 
     override val outputFormat: StateFlow<OutputFormatUi> by lazy {
         combine(AudioOutputStatus.current, BitPerfectOutput.status) { status, bitPerfect ->
@@ -185,12 +171,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             SharingStarted.Eagerly,
             AudioOutputStatus.current.value.toOutputFormat(BitPerfectOutput.status.value),
         )
-    }
-
-    override val party: StateFlow<PartyUi> by lazy {
-        ListenTogether.state
-            .map { it.toPartyUi() }
-            .stateIn(scope, SharingStarted.Eagerly, ListenTogether.state.value.toPartyUi())
     }
 
     override suspend fun translateLyrics(
@@ -218,17 +198,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun showMessage(message: String) {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
     }
-
-    override val castState: StateFlow<CastUi> by lazy {
-        CastController.ensureStarted(app)
-        CastController.state
-            .map { CastUi(supported = it.supported, connectedName = it.connectedName, connecting = it.connecting) }
-            .stateIn(scope, SharingStarted.Eagerly, CastUi())
-    }
-
-    @Composable
-    override fun CastDialog(hazeState: HazeState, onDismiss: () -> Unit) =
-        dev.heyshaquib.melodrift.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
 
     @Composable
     override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
@@ -282,42 +251,24 @@ private fun AudioOutputStatus.Snapshot.toOutputFormat(bitPerfect: BitPerfectOutp
     )
 }
 
-private fun ListenTogether.State.toPartyUi() = PartyUi(
-    inParty = inParty,
-    controlsLocked = controlsLocked,
-    members = members,
-    you = you,
-    code = code,
-)
-
 /**
- * The volume bar's level: the receiver's while the music is on one, the DAC's
- * own while direct USB output drives it, the music stream's otherwise. The two are different numbers on different devices, and
- * the bar must never show one while moving the other.
+ * The volume bar's level: the DAC's own while direct USB output drives it,
+ * the music stream's otherwise.
  */
-private class CastAwareVolume(
+private class DacAwareVolume(
     private val system: SystemVolume,
     scope: CoroutineScope,
 ) : SystemVolume {
     override val level: StateFlow<Float> = combine(
         system.level,
-        CastController.volume,
-        CastController.state.map { it.casting },
         DacVolume.level,
-    ) { phone, receiver, casting, dac ->
-        when {
-            casting -> receiver
-            // Direct USB: the music stream no longer reaches the DAC, so its
-            // own hardware volume is the only one that means anything.
-            dac != null -> dac
-            else -> phone
-        }
+    ) { phone, dac ->
+        dac ?: phone
     }
         .stateIn(scope, SharingStarted.Eagerly, system.level.value)
 
     override fun set(level: Float) {
         when {
-            CastController.state.value.casting -> CastController.setVolume(level)
             DacVolume.level.value != null -> DacVolume.set(level)
             else -> system.set(level)
         }

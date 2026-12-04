@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
-import dev.heyshaquib.melodrift.auth.EncryptedPrefs
+import dev.heyshaquib.melodrift.data.EncryptedPrefs
 import dev.heyshaquib.melodrift.data.TrackLog
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.permits

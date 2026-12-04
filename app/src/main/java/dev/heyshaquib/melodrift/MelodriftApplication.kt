@@ -16,7 +16,6 @@ import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
-import dev.heyshaquib.melodrift.auth.AuthStore
 import dev.heyshaquib.melodrift.data.DebugLog
 import dev.heyshaquib.melodrift.data.YouTubeThumbnailFallback
 import dev.heyshaquib.melodrift.data.lyrics.LyricsTranslation
@@ -26,17 +25,12 @@ import dev.heyshaquib.melodrift.ui.player.PlayerPlatform
 import dev.heyshaquib.melodrift.data.canvas.CanvasCache
 import dev.heyshaquib.melodrift.data.smb.SmbCoverFetcher
 import dev.heyshaquib.melodrift.data.webdav.WebDavCoilAuth
-import dev.heyshaquib.melodrift.data.canvas.SpotifyToken
-import dev.heyshaquib.melodrift.data.spotify.SpotifyLibrary
 import dev.heyshaquib.melodrift.playback.AudioCache
 import dev.heyshaquib.melodrift.playback.LastPlayed
 import dev.heyshaquib.melodrift.playback.BoundedContextPersistence
 import dev.heyshaquib.melodrift.playback.OriginalVersion
 import dev.heyshaquib.melodrift.data.innertube.Innertube
 import dev.heyshaquib.melodrift.data.innertube.AndroidStreamHooks
-import dev.heyshaquib.melodrift.data.listentogether.ListenTogether
-import dev.heyshaquib.melodrift.data.scrobbling.LastFM
-import dev.heyshaquib.melodrift.data.scrobbling.ScrobbleRetry
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.SearchHistory
 import dev.heyshaquib.melodrift.data.sources.SourceRegistry
@@ -68,7 +62,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
     override fun onCreate() {
         super.onCreate()
         // The player is drawn by the shared UI module; this is what it reads
-        // underneath — settings, the Canvas decoder, outputs, the party.
+        // underneath — settings, the Canvas decoder, outputs.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
         dev.heyshaquib.melodrift.ui.AppUi.install(dev.heyshaquib.melodrift.ui.AndroidAppUiHost)
@@ -88,8 +82,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
             // this stops Media3 composing the lines it would have handed it.
             androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
             // java.util.logging reaches logcat without android.util.Log, through
-            // the handler Android installs on its root logger — the Discord
-            // gateway's connection chatter went out that way.
+            // the handler Android installs on its root logger.
             java.util.logging.LogManager.getLogManager().reset()
             java.util.logging.Logger.getLogger("").level = java.util.logging.Level.OFF
         }
@@ -100,25 +93,16 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
         // asks for its refresh rate itself (MainActivity.applyPerformanceMode),
         // so those votes buy nothing — and they kept resetting that request.
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
-        // The Spotify library and import live in the shared module; the tokens are the WebView's.
-        SpotifyLibrary.auth = SpotifyLibrary.Auth {
-            SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
-        }
         // The per-app language picker, which YouTube Music's `hl` follows.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
-        // PlaybackService shares this process, so seeding the cookie here means
-        // stream resolution is authenticated from the first play onwards.
-        authStore = AuthStore(this)
         // Opened off the main thread, alongside everything below: none of these
-        // reads a setting or the session, and between them they are the slowest
-        // opens at startup — SourceRegistry's encrypted store most of all.
-        // Started only once [AuthStore] exists, because both encrypted stores
-        // share one keystore master key and a first launch must not have two
-        // threads racing to create it. Joined before onCreate returns, so
-        // nothing that runs after startup can see any of them half open.
+        // reads a setting, and between them they are the slowest opens at
+        // startup — SourceRegistry's encrypted store most of all. Joined before
+        // onCreate returns, so nothing that runs after startup can see any of
+        // them half open.
         val backgroundInit = thread(name = "startup-init") {
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
@@ -129,31 +113,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
             // seconds of video from the network on every loop.
             CanvasCache.init(this)
         }
-        // Migration-safe: an old single cookie becomes the first encrypted
-        // session, while newer installs restore the profile the listener chose.
-        val restoredSession = authStore.activeSession
-        if (restoredSession != null && authStore.activeAccountId == null) {
-            authStore.select(restoredSession.accountId, restoredSession.activeProfileId)
-        }
-        authStore.cookie = restoredSession?.cookie
-        Innertube.cookie = restoredSession?.cookie
-        // Which account that cookie actually acts as. Read here rather than on
-        // demand so the answer is usually in hand before the first request needs
-        // it: a play registered under the wrong account is indistinguishable, to
-        // the listener, from one that was never registered at all. Fire and
-        // forget — every caller works without it, just less precisely.
-        if (restoredSession != null) {
-            // After the cookie, never before: setting the cookie clears any
-            // channel the last session was acting as, so restoring the choice
-            // first would restore it into the value about to be wiped.
-            restoredSession.profiles.firstOrNull { it.profileId == restoredSession.activeProfileId }
-                ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
-            CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
-        }
-        AppSettings.init(this, authStore)
-        // The durable scrobble queue: it has to be open before the first listen
-        // can be accepted, and delivery starts from the flush below.
-        ScrobbleRetry.install(this)
+        AppSettings.init(this)
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
         dev.heyshaquib.melodrift.playback.smart.AutomixModels.install(this)
@@ -163,15 +123,9 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
         // Before anything resolves a track: an addon with `checkValidLossless`
         // is gated on this, and the gate reads "no" until it has looked.
         dev.heyshaquib.melodrift.playback.audio.LosslessOutput.init(this)
-        // Restores a party this device is still a member of, so a process death
-        // mid-session is something the rest of the party never sees. The socket
-        // and the clock offset are not restored — both are re-established on
-        // the next connect, which is the only way to be sure they are current.
-        ListenTogether.init(this)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
-        dev.heyshaquib.melodrift.playback.PartyPersonalQueueStash.init(this)
         // Which tracks the listener has reverted to YouTube's own upload. Read
         // by [Song.toMediaItem], so it has to be open before the restart
         // snapshot below is turned back into queue items.
@@ -199,11 +153,6 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
         AudioCache.init(this)
-        // The offscreen WebView that mints a Spotify access token from the
-        // listener's own session cookie needs a Context, and nothing in the
-        // suspend call chain that reaches it (a track's canvas lookup) has
-        // one to hand — see SpotifyToken's doc for why.
-        SpotifyToken.init(this)
         // A sideloaded update is just a new APK over the old one, so app data —
         // including whatever the old build left in the image cache — survives
         // it untouched. Wipe that on the first launch of a higher versionCode so
@@ -226,13 +175,6 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
         // what lets it read a record that is already loaded rather than racing
         // the decode.
         PlaylistSync.init(this)
-        // Before anything could run a scheduled backup: its worker reads the
-        // account and the schedule this loads.
-        dev.heyshaquib.melodrift.data.backup.DriveBackup.init(this)
-        // Initialize LastFM with saved settings if available
-        initLastfm()
-        // The public "apps open right now" count; see Presence.
-        dev.heyshaquib.melodrift.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
         // Offline packages no record points at are reclaimed away from the
         // startup path: a save interrupted by process death, or a re-download
@@ -245,10 +187,6 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
             Downloads.reclaimOrphanedPackages(this@MelodriftApplication)
             Downloads.reclaimOrphanedArtwork(this@MelodriftApplication)
         }
-        // Listens queued before the app was killed go out now rather than
-        // waiting for the next play to trigger a flush. Off the joined thread:
-        // a service that is slow to answer must not delay the first frame.
-        ScrobbleRetry.flushAsync()
     }
 
     /**
@@ -341,24 +279,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
             .any { java.io.File("$it/egl/libEGL_emulation.so").exists() }
     }
 
-    private fun initLastfm() {
-        val sessionKey = AppSettings.lastfmSessionKey.value
-        if (sessionKey.isBlank()) return
-        val endpoint = AppSettings.lastfmEndpoint.value.ifBlank { LastFM.DEFAULT_API_ENDPOINT }
-        val apiKey = AppSettings.lastfmApiKey.value.trim()
-        val secret = AppSettings.lastfmSecret.value.trim()
-        if (apiKey.isBlank() || secret.isBlank()) return
-        LastFM.configure(
-            endpoint = endpoint,
-            apiKey = apiKey,
-            secret = secret,
-            sessionKey = sessionKey,
-        )
-    }
-
     companion object {
-        lateinit var authStore: AuthStore
-            private set
 
         /**
          * One-time move from region-less script tags to regional ones.

@@ -81,7 +81,6 @@ import dev.heyshaquib.melodrift.ui.components.PullToRefresh
 import dev.heyshaquib.melodrift.ui.components.SHELF_CARD_WIDTH
 import dev.heyshaquib.melodrift.ui.components.VideoThumbnails
 import dev.heyshaquib.melodrift.ui.components.SearchPlayingBars
-import dev.heyshaquib.melodrift.ui.components.SignInBanner
 import dev.heyshaquib.melodrift.ui.components.feedMoreSkeleton
 import dev.heyshaquib.melodrift.ui.components.feedSkeleton
 import dev.heyshaquib.melodrift.ui.components.recentlyPlayedSkeleton
@@ -121,8 +120,6 @@ fun HomeScreen(
     contentPadding: PaddingValues,
     /** The page's heading, or null for none — the desktop's pages carry no heading. */
     title: String?,
-    signedIn: Boolean = true,
-    onSignIn: (() -> Unit)? = null,
     /**
      * Holding a card rather than tapping it. Every card on the feed answers,
      * whichever kind it is: the caller reads the item the same way it does for
@@ -188,17 +185,6 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear) }
-            }
-            if (!signedIn && onSignIn != null) {
-                item {
-                    // Read in this item, so a scroll starting or ending
-                    // recomposes the banner alone.
-                    SignInBanner(
-                        onSignIn = onSignIn,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
-                    )
-                }
             }
             if (onTopPickClick != null) {
                 when {

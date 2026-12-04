@@ -345,7 +345,7 @@ internal fun InlineQueue(
      * Read-only: the party's running order is the host's while this is set, so
      * the queue is here to be looked at and scrolled, not worked.
      */
-    controlsLocked: Boolean,
+    controlsLocked: Boolean = false,
     hazeState: HazeState,
     onJumpTo: (Int) -> Unit,
     onRemove: (Int) -> Unit,

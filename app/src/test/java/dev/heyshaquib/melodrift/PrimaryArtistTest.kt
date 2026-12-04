@@ -1,6 +1,6 @@
 package dev.heyshaquib.melodrift
 
-import dev.heyshaquib.melodrift.data.scrobbling.primaryArtist
+import dev.heyshaquib.melodrift.data.primaryArtist
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

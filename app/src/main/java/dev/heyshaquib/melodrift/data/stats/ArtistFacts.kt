@@ -1,14 +1,11 @@
 package dev.heyshaquib.melodrift.data.stats
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
-import dev.heyshaquib.melodrift.BuildConfig
 import dev.heyshaquib.melodrift.data.Http
 import dev.heyshaquib.melodrift.data.YtMusicRepository
 import dev.heyshaquib.melodrift.data.model.SearchFilter
 import dev.heyshaquib.melodrift.data.model.SearchResult
-import dev.heyshaquib.melodrift.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,10 +18,6 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.Request
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -123,7 +116,7 @@ object ArtistFacts {
 
     /** Whether a genre chart can be drawn at all on this build and these settings. */
     val genresAvailable: Boolean
-        get() = AppSettings.replayGenres.value && BuildConfig.LASTFM_API_KEY.isNotBlank()
+        get() = false
 
     // ── Reading ─────────────────────────────────────────────────────────────
     //
@@ -167,9 +160,7 @@ object ArtistFacts {
         // a miss is as often a dropped connection as an unknown artist.
         val wantsCard = browseId == null &&
             System.currentTimeMillis() - cardAt > TimeUnit.DAYS.toMillis(RETRY_DAYS)
-        val wantsGenres = genresAvailable && genres.isEmpty() &&
-            System.currentTimeMillis() - genresAt > TimeUnit.DAYS.toMillis(RETRY_DAYS)
-        return wantsCard || wantsGenres
+        return wantsCard
     }
 
     // ── The lookups ─────────────────────────────────────────────────────────
@@ -188,10 +179,6 @@ object ArtistFacts {
             if (existing?.browseId == null) {
                 runCatching { fetchCard(name) }
                     .onFailure { Log.w(TAG, "Artist lookup failed for $name", it) }
-            }
-            if (genresAvailable && existing?.genres.isNullOrEmpty()) {
-                runCatching { fetchGenres(name) }
-                    .onFailure { Log.w(TAG, "Genre lookup failed for $name", it) }
             }
             // Published straight away so an open Replay picks the answer up;
             // the disk copy follows on its own timer, above.
@@ -225,34 +212,6 @@ object ArtistFacts {
                 ?: entry.browseId,
             cardAt = System.currentTimeMillis(),
         )
-        dirty = true
-    }
-
-    private fun fetchGenres(name: String) {
-        val url = "https://ws.audioscrobbler.com/2.0/?method=artist.gettoptags" +
-            "&artist=${Uri.encode(name)}" +
-            "&api_key=${Uri.encode(BuildConfig.LASTFM_API_KEY)}" +
-            "&autocorrect=1&format=json"
-        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-        val body = Http.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return
-            response.body?.string()
-        } ?: return
-
-        val tags = runCatching {
-            Json.parseToJsonElement(body).jsonObject["toptags"]
-                ?.jsonObject?.get("tag")?.jsonArray
-                ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.content }
-        }.getOrNull().orEmpty()
-
-        val genres = tags.asSequence()
-            .mapNotNull { canonical(it) }
-            .distinct()
-            .take(MAX_GENRES_PER_ARTIST)
-            .toList()
-
-        val entry = known[key(name)] ?: StoredArtist(key = key(name))
-        known[key(name)] = entry.copy(genres = genres, genresAt = System.currentTimeMillis())
         dirty = true
     }
 
@@ -319,7 +278,6 @@ object ArtistFacts {
 
     private const val TAG = "MelodriftArtists"
     private const val FILE_NAME = "artist_facts.json"
-    private const val USER_AGENT = "Melodrift/${BuildConfig.VERSION_NAME}"
     private const val MAX_NAME_LENGTH = 120
     private const val MAX_GENRES_PER_ARTIST = 2
     private const val MAX_ARTISTS = 4_000

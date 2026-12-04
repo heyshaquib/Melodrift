@@ -1,4 +1,4 @@
-package dev.heyshaquib.melodrift.data.scrobbling
+package dev.heyshaquib.melodrift.data
 
 /**
  * Returns the first credited artist for services that do not handle joint

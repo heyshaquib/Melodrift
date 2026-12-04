@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import dev.heyshaquib.melodrift.BuildConfig
-import dev.heyshaquib.melodrift.auth.EncryptedPrefs
+import dev.heyshaquib.melodrift.data.EncryptedPrefs
 import dev.heyshaquib.melodrift.data.Http
 import dev.heyshaquib.melodrift.data.TrackLog
 import kotlinx.coroutines.CancellationException

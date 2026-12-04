@@ -52,7 +52,6 @@ import dev.heyshaquib.melodrift.ui.components.MessageState
 import dev.heyshaquib.melodrift.ui.components.PAGE_GUTTER
 import dev.heyshaquib.melodrift.ui.components.PullToRefresh
 import dev.heyshaquib.melodrift.ui.components.ShelfRow
-import dev.heyshaquib.melodrift.ui.components.SignInBanner
 import dev.heyshaquib.melodrift.ui.components.contextClick
 import dev.heyshaquib.melodrift.ui.components.feedSkeleton
 import dev.heyshaquib.melodrift.ui.components.longPressMenuClickable
@@ -77,11 +76,9 @@ fun MixesScreen(
     /** The large heading, drawn where Explore and Library draw theirs; null for none. */
     title: String?,
     state: UiState<List<KeyedMix>>,
-    signedIn: Boolean,
     listState: LazyListState,
     onItemClick: (ShelfItem) -> Unit,
     onRetry: () -> Unit,
-    onSignIn: () -> Unit,
     refreshing: Boolean,
     onRefresh: () -> Unit,
     pullState: PullToRefreshState,
@@ -118,12 +115,6 @@ fun MixesScreen(
                         ),
                     )
                 }
-            }
-            // Every mix here is made from an account's listening; signed out
-            // there is nothing to show but the way in.
-            if (!signedIn) {
-                item(key = "sign-in") { SignInBanner(onSignIn = onSignIn) }
-                return@LazyColumn
             }
             when (state) {
                 is UiState.Loading -> feedSkeleton()
