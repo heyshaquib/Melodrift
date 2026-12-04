@@ -59,17 +59,14 @@ import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.ui.components.thumbnailBorder
 import dev.heyshaquib.melodrift.ui.haptics.Haptic
 import dev.heyshaquib.melodrift.ui.haptics.rememberHaptics
-import dev.heyshaquib.melodrift.playback.MusicOnlyPlayback
 import dev.heyshaquib.melodrift.ui.player.PlayerDock
 import dev.heyshaquib.melodrift.ui.player.PlayerSkipGlyph
 import dev.heyshaquib.melodrift.ui.player.PlayerSkipMotion
 import dev.heyshaquib.melodrift.ui.player.rememberPlayerSkipMotion
 import dev.heyshaquib.melodrift.ui.player.PlayerPlayPauseGlyph
 import dev.heyshaquib.melodrift.ui.player.rememberPlayerPlayPauseMotion
-import dev.heyshaquib.melodrift.ui.player.AndroidMusicVideo
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.core.animateDpAsState
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -416,34 +413,15 @@ fun MiniPlayer(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // A music video plays here at its own 16:9, as the web player's
-            // mini player does, rather than cropped into the square cover.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
-            val artWidth by animateDpAsState(
-                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
-                label = "miniArtWidth",
-            )
             Box(
                 modifier = Modifier
-                    .size(width = artWidth, height = 40.dp)
+                    .size(width = 40.dp, height = 40.dp)
                     .playerDockArt(dock, ART_CORNER)
                     .clip(RoundedCornerShape(ART_CORNER))
                     .thumbnailBorder(RoundedCornerShape(ART_CORNER))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork)
-                // A music video keeps playing in the cover's place, cropped to
-                // it, as the web player's mini player does — the full player,
-                // when it is up, takes the picture over.
-                if (showsPicture) {
-                    AndroidMusicVideo(
-                        videoId = song.videoId,
-                        fit = false,
-                        onRenderedChanged = {},
-                        modifier = Modifier.fillMaxSize(),
-                        priority = 0,
-                    )
-                }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -511,7 +489,7 @@ fun MiniPlayer(
 
 @Composable
 internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?) {
-    val model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
+    val model = song.thumbnailUrl?.artworkAt(ROW_ART_PX)
     val modifier = Modifier.fillMaxSize()
     if (autoMixArtwork != null) {
         autoMixArtwork(model, modifier)

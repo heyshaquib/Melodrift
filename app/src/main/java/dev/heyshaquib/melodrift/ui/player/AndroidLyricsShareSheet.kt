@@ -3,9 +3,7 @@ package dev.heyshaquib.melodrift.ui.player
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
-import androidx.compose.ui.draw.blur
 import dev.heyshaquib.melodrift.data.canvas.CanvasArtwork
-import dev.heyshaquib.melodrift.data.canvas.CanvasRepository
 import dev.heyshaquib.melodrift.data.canvas.CanvasSource
 import dev.heyshaquib.melodrift.ui.screens.SegmentedControl
 import java.io.File
@@ -105,34 +103,16 @@ internal fun AndroidLyricsShareSheet(
     // Remembered across shares: someone who takes the mark off wants it off.
     val showLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
 
-    // The song's animated covers, each offered as a background when it exists.
-    // The player's own gradient is the default, and all there is until these
-    // come back (or when neither does).
-    // The player's own clip is in hand already, so it is offered from the
-    // first frame; the other source fills in when its search comes back.
-    var clips by remember(request) {
-        mutableStateOf(
-            CanvasRepository.cached(request.song)?.let { mapOf(it.source to it) }.orEmpty(),
-        )
-    }
-    LaunchedEffect(request) {
-        clips = clips + runCatching { CanvasRepository.shareClipsFor(request.song) }.getOrDefault(emptyMap())
-    }
+    val clips: Map<CanvasSource, CanvasArtwork> = emptyMap()
     var background by remember(request) { mutableStateOf(ShareBackground.GRADIENT) }
-    // Video — the song, the words sweeping with it, on the gradient or a
-    // Canvas — or Image: the still card, every line lit white. Image has no
-    // background choice; the clip only exists in motion.
     var asVideo by remember(request) { mutableStateOf(true) }
-    val clip = background.source?.takeIf { asVideo }?.let(clips::get)?.let { found ->
-        // A story is 9:16: the 3:4 rendition crops to it with less thrown away.
-        if (story) found.copy(url = found.portraitUrl ?: found.url) else found
-    }
+    val clip: CanvasArtwork? = null
     // Synced lines carry where they are sung: the share becomes a video of
     // that stretch of the song, each line lighting up as the vocal reaches it.
     val timeline = remember(request) { shareTimeline(request.lines) }
-    // Nothing would move in a video with no vocal to follow and no clip.
-    val videoPossible = timeline != null || clips.isNotEmpty()
-    val isVideo = asVideo && (clip != null || timeline != null)
+    // Nothing would move in a video with no vocal to follow.
+    val videoPossible = timeline != null
+    val isVideo = asVideo && timeline != null
     // Saving runs from the tap until the file is in the gallery: the export,
     // then the copy. "Saved!" only once both are done.
     var saving by remember(request) { mutableStateOf(false) }
@@ -245,20 +225,6 @@ internal fun AndroidLyricsShareSheet(
                         strokeWidth = 2.5.dp,
                         color = Color.White.copy(alpha = 0.75f),
                     )
-                }
-            } else if (clip != null) {
-                // The clip live under the card, blurred and dimmed the way the
-                // export draws it.
-                Box(modifier = preview, contentAlignment = Alignment.Center) {
-                    CanvasArtworkPlayer(
-                        canvas = clip,
-                        isPlaying = true,
-                        modifier = Modifier.matchParentSize().blur(PREVIEW_BLUR),
-                    )
-                    // As dark as the export's: about the player's own backdrop.
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = CLIP_SCRIM)))
-                    CardPreview(painter, bitmap, timeline.takeIf { isVideo }, Modifier.matchParentSize())
-                    if (exporting) ExportSpinner()
                 }
             } else {
                 Box(modifier = preview, contentAlignment = Alignment.Center) {

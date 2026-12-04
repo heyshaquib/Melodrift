@@ -2,14 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Tells Wi-Fi from mobile data, so the matching quality ceiling applies. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Strictly offline app: remove ACCESS_NETWORK_STATE merged transitively by Media3. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- Saving a track to Music outlives the screen it was asked from. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
@@ -159,66 +159,6 @@
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-
-            <!--
-              YouTube Music links: a song, an album, a playlist or an artist,
-              tapped anywhere on the device.
-
-              Not autoVerify. Verification is a claim to *own* these domains,
-              which BitChord doesn't — and on Android 12+ an app that has
-              verified them (the YouTube Music app itself) takes the link
-              without a dialog either way. Declaring the filter is what puts
-              BitChord in the "Open with" list once the user turns YT Music's
-              "Open supported links" off; the SEND filter below is the path
-              that always works, because sharing asks rather than routing.
-
-              One host, not a family of them. Every entry here becomes a line
-              the user has to tick under "Supported web addresses", so a
-              plausible-looking host that never appears in a real link (a `www.`
-              form of this one, say) is a line to tick by mistake instead of the
-              one that matters.
-
-              Schemes and paths still multiply out: every scheme × every path
-              prefix listed here is one accepted shape.
-            -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="music.youtube.com" />
-                <data android:pathPrefix="/watch" />
-                <data android:pathPrefix="/playlist" />
-                <data android:pathPrefix="/browse" />
-                <data android:pathPrefix="/channel" />
-                <data android:pathPrefix="/search" />
-            </intent-filter>
-            <!--
-              youtu.be short links, which are a bare video id and nothing else.
-              Kept in their own filter because the path there *is* the id, so it
-              can't share the path prefixes above.
-            -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="youtu.be" />
-            </intent-filter>
-
-            <!--
-              Share → BitChord, from YT Music's own share sheet or from
-              anywhere a link can be sent. The text is whatever the sending app
-              wrote around the URL, so the URL is picked out of it rather than
-              parsed whole.
-            -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
             </intent-filter>
 
             <!--
@@ -587,43 +527,6 @@
         </receiver>
 
         <!--
-          Downloads. Not exported: it is started by the app and by its own
-          cancel action, and nothing outside has any business queueing work.
-        -->
-        <service
-            android:name=".download.DownloadService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-
-        <!-- WorkManager promotes the recovery worker before it starts the
-             download service. Android 14+ requires the type to be declared on
-             the library's service as well. -->
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
-
-        <!-- The tap on a "new songs in this playlist" notification. See PlaylistSync. -->
-        <receiver
-            android:name=".download.PlaylistSyncApproval"
-            android:exported="false" />
-
-        <!--
-          WorkManager comes up on first use instead of at every launch, since the
-          one thing using it is a setting that is off by default.
-        -->
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false"
-            tools:node="merge">
-            <meta-data
-                android:name="androidx.work.WorkManagerInitializer"
-                android:value="androidx.startup"
-                tools:node="remove" />
-        </provider>
-
-        <!--
           Home-screen widgets. Two providers so the picker lists a 2×2 and a 4×2,
           both of which are the same widget resized — see MediaWidget.
 
@@ -697,10 +600,6 @@
           Not exported, and grantUriPermissions is the whole mechanism: the
           receiving app gets a read grant that arrives with the intent, covers
           one file (see @xml/file_paths) and expires with it.
-
-          Also serves the downloaded update APK to the system installer
-          without it needing broad storage access — its own cache-only scope,
-          nothing else shared through it.
         -->
         <provider
             android:name="androidx.core.content.FileProvider"

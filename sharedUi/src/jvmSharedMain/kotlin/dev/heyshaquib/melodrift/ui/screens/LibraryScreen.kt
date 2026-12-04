@@ -46,9 +46,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.heyshaquib.melodrift.data.YtMusicRepository
 import dev.heyshaquib.melodrift.data.model.HomeShelf
 import dev.heyshaquib.melodrift.data.model.LibraryPage
+import dev.heyshaquib.melodrift.data.model.PLAYLISTS_SHELF
 import dev.heyshaquib.melodrift.data.model.ShelfItem
 import dev.heyshaquib.melodrift.data.model.UiState
 import dev.heyshaquib.melodrift.data.settings.LibrarySort
@@ -466,5 +466,5 @@ private fun HomeShelf.sortedForLibrary(sort: LibrarySort): HomeShelf = when (sor
     )
 }
 
-/** The library feed whose cards are the account's own — see [PlaylistShelf]. */
-private const val PLAYLISTS = YtMusicRepository.PLAYLISTS_SHELF
+/** The library feed shelf whose cards hold the user's playlists — see [PlaylistShelf]. */
+private const val PLAYLISTS = PLAYLISTS_SHELF

@@ -1,6 +1,6 @@
 package dev.heyshaquib.melodrift
 
-import dev.heyshaquib.melodrift.data.remote.EmbeddedArt
+import dev.heyshaquib.melodrift.data.EmbeddedArt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,7 +34,7 @@ class EmbeddedArtTest {
         return u32be(8 + body.size) + type.toByteArray() + body
     }
 
-    // ── ID3v2 ─────────────────────────────────────────────────────────────
+    // â”€â”€ ID3v2 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private fun id3File(version: Int, vararg frames: ByteArray, unsync: Boolean = false): ByteArray {
         val tag = frames.fold(byteArrayOf()) { acc, b -> acc + b }
@@ -95,7 +95,7 @@ class EmbeddedArtTest {
         assertNull(EmbeddedArt.extract(MemReader(file)))
     }
 
-    // ── FLAC ──────────────────────────────────────────────────────────────
+    // â”€â”€ FLAC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private fun flacBlock(type: Int, payload: ByteArray, last: Boolean): ByteArray {
         val head = ((if (last) 0x80 else 0) or type).toByte()
@@ -132,7 +132,7 @@ class EmbeddedArtTest {
         assertNull(EmbeddedArt.extract(MemReader(file)))
     }
 
-    // ── MP4 ───────────────────────────────────────────────────────────────
+    // â”€â”€ MP4 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     @Test
     fun `mp4 covr extracts`() {
@@ -164,7 +164,7 @@ class EmbeddedArtTest {
         assertNull(EmbeddedArt.extract(MemReader(file)))
     }
 
-    // ── Ogg ───────────────────────────────────────────────────────────────
+    // â”€â”€ Ogg â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private fun oggPage(body: ByteArray, serial: Int = 1, seq: Int = 0, continued: Boolean = false): ByteArray {
         val segs = ArrayList<Byte>()
@@ -234,7 +234,7 @@ class EmbeddedArtTest {
         assertNull(EmbeddedArt.extract(MemReader(oggFile(opus = false, artB64 = null))))
     }
 
-    // ── Negatives ─────────────────────────────────────────────────────────
+    // â”€â”€ Negatives â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     @Test
     fun `garbage and empties return null`() {

@@ -1,22 +1,25 @@
 package dev.heyshaquib.melodrift.data.lyrics
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Turns the wire formats used by the smaller providers into BitChord lyrics. */
+private val lyricsJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+/** Turns lyric payloads (TTML, Karaoke LRC, Enhanced LRC, LRC, plain) into Melodrift lyrics. */
 object ProviderLyrics {
 
     fun parse(raw: String): List<LyricLine>? {
         val content = unescapeTtml(unwrap(raw) ?: return null)
         val lines = when {
             content.contains(Regex("""<tt(?:\s|>)""", RegexOption.IGNORE_CASE)) ||
-                content.contains("http://www.w3.org/ns/ttml", ignoreCase = true) -> TtmlLyrics.parse(content)
+                content.contains("www.w3.org/ns/ttml", ignoreCase = true) -> TtmlLyrics.parse(content)
             KaraokeLrc.looksLike(content) -> KaraokeLrc.parse(content)
             content.trimStart().startsWith("<") -> emptyList()
-            else -> EnhancedLrc.parse(content).ifEmpty { LrcLib.parseLrc(content) }
+            else -> EnhancedLrc.parse(content).ifEmpty { LrcParser.parseLrc(content) }
                 .ifEmpty { plain(content) }
         }
         return lines.takeIf { found -> found.any { it.text.isNotBlank() } }

@@ -76,9 +76,6 @@ import dev.heyshaquib.melodrift.data.model.artworkAt
 import dev.heyshaquib.melodrift.data.model.playingRowMatcher
 import dev.heyshaquib.melodrift.data.settings.LibraryViewType
 import dev.heyshaquib.melodrift.data.settings.LocalMusicSort
-import dev.heyshaquib.melodrift.download.DownloadState
-import dev.heyshaquib.melodrift.download.DownloadedCollection
-import dev.heyshaquib.melodrift.download.Downloads
 import dev.heyshaquib.melodrift.ui.components.CoverPlaceholder
 import dev.heyshaquib.melodrift.ui.components.ExplicitSongTitle
 import dev.heyshaquib.melodrift.ui.components.LIBRARY_GRID_SPACING
@@ -88,7 +85,6 @@ import dev.heyshaquib.melodrift.ui.components.ROW_DIVIDER_INSET
 import dev.heyshaquib.melodrift.ui.components.SearchPlayingBars
 import dev.heyshaquib.melodrift.ui.components.SongRow
 import dev.heyshaquib.melodrift.ui.components.longPressMenuClickable
-import dev.heyshaquib.melodrift.ui.components.rememberRemoteArtworkUrl
 import dev.heyshaquib.melodrift.ui.components.thumbnailBorder
 import dev.heyshaquib.melodrift.ui.icons.MelodriftIcons
 import dev.heyshaquib.melodrift.ui.theme.ArtworkPalette
@@ -117,27 +113,12 @@ class LocalFolder(
     /** The running order, from the top bar's sort menu. */
     val sort: LocalMusicSort,
     val viewType: LibraryViewType,
-    /** Downloads only: the releases those files were asked for as — see [LocalGroups.albumsOf]. */
-    val collections: List<DownloadedCollection> = emptyList(),
-    /**
-     * Downloads only: holding a song or an album selects it, for [onDelete] and
-     * [onUpload] to act on, and the row's ⋮ carries the actions sheet instead.
-     */
     val selectable: Boolean = false,
     val onOpenGroup: (LocalGroup) -> Unit,
     /** An album or artist held — its menu, with the rows it covers in hand. */
     val onGroupLongPress: (LocalGroup) -> Unit,
     val onDelete: ((List<Song>) -> Unit)? = null,
-    /** Copies the selection to WebDAV; null (no server configured) hides the action. */
-    val onUpload: ((List<Song>) -> Unit)? = null,
-    /**
-     * Cached songs only: saves tracks to Downloads straight from the song
-     * cache. Set, it puts a download button on every row, Download all in the
-     * header, and Download on the selection.
-     */
     val onDownload: ((List<Song>) -> Unit)? = null,
-    /** Cached songs only: takes the selection out of the song cache. */
-    val onRemoveFromCache: ((List<Song>) -> Unit)? = null,
     /** Which ways of looking at the tracks this folder offers, in order. */
     val tabs: List<LocalFolderTab> = LocalFolderTab.BASIC,
     /**
@@ -234,14 +215,14 @@ fun rememberLocalFolderGroups(
     tab: LocalFolderTab,
     songs: List<Song>,
     query: String,
-): List<LocalGroup> = remember(browseId, tab, songs, folder.collections, folder.playlists, query) {
+): List<LocalGroup> = remember(browseId, tab, songs, folder.playlists, query) {
     fun LocalGroup.matches() = query.isBlank() ||
         title.contains(query, ignoreCase = true) ||
         subtitle.contains(query, ignoreCase = true)
     when (tab) {
         LocalFolderTab.SONGS -> emptyList()
         LocalFolderTab.ARTISTS -> LocalGroups.artistsOf(browseId, songs).filter { it.matches() }
-        LocalFolderTab.ALBUMS -> LocalGroups.albumsOf(browseId, songs, folder.collections).filter { it.matches() }
+        LocalFolderTab.ALBUMS -> LocalGroups.albumsOf(browseId, songs).filter { it.matches() }
         LocalFolderTab.PLAYLISTS -> folder.playlists.filter { it.matches() }
         LocalFolderTab.FOLDERS -> LocalGroups.foldersOf(browseId, songs).filter { it.matches() }
     }
@@ -359,9 +340,7 @@ internal fun LazyListScope.localFolderItems(
                     onLongPress = { songHold(song) },
                     onMore = { onSongLongPress(song) },
                     onSwipeToQueue = { onSongSwipe(song) },
-                    trailing = folder.onDownload?.let { download ->
-                        { RowDownloadButton(song, palette) { download(listOf(song)) } }
-                    },
+                    trailing = null,
                 )
                 if (index < songs.lastIndex) FolderDivider(palette)
             }
@@ -659,10 +638,7 @@ private fun LocalGroup.albumSubtitle(): String {
  * file-server track with no thumbnail — the picture embedded in its first file.
  */
 @Composable
-private fun LocalGroup.coverArt(): String? {
-    val fetched = rememberRemoteArtworkUrl(songs.firstOrNull())
-    return thumbnailUrl ?: fetched
-}
+private fun LocalGroup.coverArt(): String? = thumbnailUrl ?: songs.firstOrNull()?.thumbnailUrl
 
 private fun LocalGroup.placeholderIcon(): ImageVector = when {
     OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Favorite
@@ -842,33 +818,6 @@ internal fun LocalFolderSelectionBar(
             color = if (dark) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        folder.onUpload?.let { upload ->
-            SelectionAction(
-                icon = Icons.Rounded.FileUpload,
-                label = stringResource(R.string.upload_to_webdav),
-                color = MaterialTheme.colorScheme.primary,
-                enabled = count > 0,
-                onClick = { upload(chosen()) },
-            )
-        }
-        folder.onDownload?.let { download ->
-            SelectionAction(
-                icon = Icons.Rounded.Download,
-                label = stringResource(R.string.download),
-                color = MaterialTheme.colorScheme.primary,
-                enabled = count > 0,
-                onClick = { download(chosen()) },
-            )
-        }
-        folder.onRemoveFromCache?.let { remove ->
-            SelectionAction(
-                icon = Icons.Rounded.Delete,
-                label = stringResource(R.string.cached_song_remove),
-                color = DESTRUCTIVE,
-                enabled = count > 0,
-                onClick = { remove(chosen()) },
-            )
-        }
         folder.onDelete?.let { delete ->
             SelectionAction(
                 icon = Icons.Rounded.Delete,
@@ -879,68 +828,6 @@ internal fun LocalFolderSelectionBar(
             )
         }
         TextButton(onClick = state::clear) { Text(stringResource(R.string.cancel)) }
-    }
-}
-
-/**
- * A Cached songs row's own download button, showing where that track's download
- * stands: tap to save it, a ring while it is queued or saving (tap again to
- * call it off), a tick once it is in Downloads, and a retry after a failure.
- *
- * Read straight from [Downloads] where it is drawn, as the song menu's download
- * row does, so it moves as the download does without the page reloading.
- */
-@Composable
-private fun RowDownloadButton(song: Song, palette: ArtworkPalette, onDownload: () -> Unit) {
-    val active by Downloads.active.collectAsStateWithLifecycle()
-    val saved by Downloads.saved.collectAsStateWithLifecycle()
-    val state = active[song.videoId]
-    val done = state == null && song.videoId in saved
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .clickable(enabled = !done) {
-                when (state) {
-                    is DownloadState.Queued, is DownloadState.Running -> Downloads.cancel(song.videoId)
-                    else -> onDownload()
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        when (state) {
-            is DownloadState.Queued -> CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = palette.accent,
-            )
-            is DownloadState.Running -> if (state.fraction > 0f) {
-                CircularProgressIndicator(
-                    progress = { state.fraction },
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = palette.accent,
-                )
-            } else {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = palette.accent,
-                )
-            }
-            is DownloadState.Failed -> Icon(
-                Icons.Rounded.ErrorOutline,
-                contentDescription = stringResource(R.string.retry),
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(20.dp),
-            )
-            null -> Icon(
-                if (done) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
-                contentDescription = stringResource(if (done) R.string.downloaded else R.string.download),
-                tint = if (done) palette.accent else palette.onBackgroundVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
     }
 }
 

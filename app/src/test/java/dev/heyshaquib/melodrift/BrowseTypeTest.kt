@@ -1,7 +1,7 @@
 package dev.heyshaquib.melodrift
 
+import dev.heyshaquib.melodrift.data.OfflinePlaylists
 import dev.heyshaquib.melodrift.data.model.BrowseType
-import dev.heyshaquib.melodrift.download.Downloads
 import dev.heyshaquib.melodrift.ui.MainViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,7 +28,7 @@ class BrowseTypeTest {
     fun `resolves VLPL and PL playlist IDs as BrowseType PLAYLIST`() {
         assertEquals(BrowseType.PLAYLIST, MainViewModel.browseTypeOf("VLPL1234567890"))
         assertEquals(BrowseType.PLAYLIST, MainViewModel.browseTypeOf("PL1234567890"))
-        assertEquals(BrowseType.PLAYLIST, MainViewModel.browseTypeOf("${Downloads.PLAYLIST_PREFIX}local_downloads"))
+        assertEquals(BrowseType.PLAYLIST, MainViewModel.browseTypeOf("${OfflinePlaylists.PREFIX}liked"))
     }
 
     @Test

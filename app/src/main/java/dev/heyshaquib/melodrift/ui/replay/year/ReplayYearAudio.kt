@@ -12,7 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import dev.heyshaquib.melodrift.data.model.Song
-import dev.heyshaquib.melodrift.playback.AudioCache
+import dev.heyshaquib.melodrift.playback.LocalOnlyDataSourceFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -84,22 +84,15 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
     }
 
     /**
-     * [song]'s audio from [startMs], or null when there is none to read: a row
-     * from an addon has no YouTube recording to cut from, and the cache can't
-     * open anything before the player service has set it up.
+     * [song]'s local audio from [startMs], or null when the song has no local URI.
      */
     fun clipFor(song: Song, startMs: Long): Clip? {
-        val id = song.videoId
-        val key = "$id@$startMs"
-        if (id.startsWith("content://") || id.startsWith("file://")) {
-            return Clip(key, startMs) {
-                DefaultMediaSourceFactory(context).createMediaSource(MediaItem.fromUri(Uri.parse(id)))
-            }
-        }
-        if (!BestParts.isYouTubeId(id)) return null
-        val (factory, uri) = AudioCache.opusShareSource(id) ?: return null
+        val raw = song.localUri ?: song.videoId
+        if (!raw.startsWith("content://") && !raw.startsWith("file://")) return null
+        val key = "${song.videoId}@$startMs"
         return Clip(key, startMs) {
-            DefaultMediaSourceFactory(factory).createMediaSource(MediaItem.fromUri(uri))
+            DefaultMediaSourceFactory(LocalOnlyDataSourceFactory(context))
+                .createMediaSource(MediaItem.fromUri(Uri.parse(raw)))
         }
     }
 

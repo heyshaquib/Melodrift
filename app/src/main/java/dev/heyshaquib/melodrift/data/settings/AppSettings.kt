@@ -1,20 +1,13 @@
 package dev.heyshaquib.melodrift.data.settings
 
-import dev.heyshaquib.melodrift.data.webdav.update
-import dev.heyshaquib.melodrift.ui.components.VideoThumbnails
 import android.content.Context
 import android.content.SharedPreferences
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import androidx.media3.common.Player
-import dev.heyshaquib.melodrift.data.EncryptedPrefs
-import dev.heyshaquib.melodrift.data.innertube.StreamResolver
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
-import dev.heyshaquib.melodrift.data.sources.SourceKind
 import dev.heyshaquib.melodrift.playback.AutoMixVisualFeed
 import dev.heyshaquib.melodrift.playback.EqLayout
 import dev.heyshaquib.melodrift.playback.EqualizerPreset
+import dev.heyshaquib.melodrift.ui.components.VideoThumbnails
 import dev.heyshaquib.melodrift.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,15 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * caps, and it is the only source that can answer at all when the ones
  * above it are skipped.
  */
-fun AudioQuality.permits(kind: SourceKind): Boolean = when (this) {
-    AudioQuality.LOSSLESS -> true
-    // No lossless answer is wanted here, and a source that can serve one is
-    // the slow half of the list: an addon fronting several catalogues walks
-    // all of them before it answers, which is seconds spent to land on a
-    // transcode JioSaavn already has at 320.
-    AudioQuality.HIGH -> !kind.canServeLossless
-    AudioQuality.MEDIUM, AudioQuality.LOW -> kind == SourceKind.YOUTUBE
-}
+fun AudioQuality.permits(@Suppress("UNUSED_PARAMETER") kind: Any?): Boolean = false
 
 /**
  * PCM format requested from Media3's AudioTrack sink.
@@ -192,9 +177,6 @@ enum class SongSort {
 object AppSettings {
 
     private lateinit var prefs: SharedPreferences
-
-    /** Temporary encrypted store for WebDAV and SMB passwords until Phase 3 removes network sources. */
-    private lateinit var secretPrefs: SharedPreferences
 
     /**
      * Quality ceilings, one per kind of connection — the point of the split is
@@ -879,18 +861,13 @@ object AppSettings {
      * fails on the network and says so, which is true, where refusing it here
      * would blame a Wi-Fi setting for an outage.
      */
-    val downloadsAllowedNow: Boolean
-        get() = !wifiOnlyDownloads.value || meteredConnection.value != true
-
     fun init(context: Context) {
         prefs = context.getSharedPreferences("melodrift_settings", Context.MODE_PRIVATE)
-        secretPrefs = EncryptedPrefs.open(context, "melodrift_auth", "melodrift_auth_plain")
         dev.heyshaquib.melodrift.data.OfflinePlaylists.init(
             context,
             likedTitle = context.getString(dev.heyshaquib.melodrift.R.string.auto_liked),
         )
         readAll()
-        watchConnection(context)
     }
 
     /**
@@ -1046,26 +1023,6 @@ object AppSettings {
             ?: LibrarySort.DEFAULT
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
-        webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
-        webdavUsername.value = prefs.getString(KEY_WEBDAV_USERNAME, "").orEmpty()
-        webdavPassword.value = secretPrefs.getString(KEY_WEBDAV_PASSWORD, "").orEmpty()
-        smbHost.value = prefs.getString(KEY_SMB_HOST, "").orEmpty()
-        smbShare.value = prefs.getString(KEY_SMB_SHARE, "").orEmpty()
-        smbBasePath.value = prefs.getString(KEY_SMB_BASE_PATH, "").orEmpty()
-        smbUsername.value = prefs.getString(KEY_SMB_USERNAME, "").orEmpty()
-        smbPassword.value = secretPrefs.getString(KEY_SMB_PASSWORD, "").orEmpty()
-        dev.heyshaquib.melodrift.data.smb.SmbAuth.update(
-            smbHost.value,
-            smbShare.value,
-            smbBasePath.value,
-            smbUsername.value,
-            smbPassword.value,
-        )
-        dev.heyshaquib.melodrift.data.webdav.WebDavAuth.update(
-            webdavUrl.value,
-            webdavUsername.value,
-            webdavPassword.value,
-        )
         pinnedPlaylists.value = readPinnedPlaylists()
     }
 
@@ -1135,34 +1092,6 @@ object AppSettings {
     private fun readDownloadQuality(): DownloadQuality {
         val stored = prefs.getString(KEY_QUALITY_DOWNLOAD, null) ?: return DownloadQuality.LOSSLESS
         return runCatching { DownloadQuality.valueOf(stored) }.getOrDefault(DownloadQuality.LOSSLESS)
-    }
-
-    /**
-     * Track the active network so [effectiveAudioQuality] can answer without
-     * touching ConnectivityManager. Stream resolution happens off the main
-     * thread mid-playback; a callback keeps that lookup off the hot path and
-     * lets the settings page show which ceiling is currently in force.
-     */
-    private fun watchConnection(context: Context) {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
-        val refresh = {
-            meteredConnection.value = runCatching {
-                if (manager.activeNetwork == null) null else manager.isActiveNetworkMetered
-            }.getOrNull()
-        }
-        refresh()
-        runCatching {
-            manager.registerDefaultNetworkCallback(
-                object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) = refresh()
-                    override fun onLost(network: Network) = refresh()
-                    override fun onCapabilitiesChanged(
-                        network: Network,
-                        capabilities: NetworkCapabilities,
-                    ) = refresh()
-                },
-            )
-        }
     }
 
     fun setAutoplay(value: Boolean) {
@@ -1279,8 +1208,6 @@ object AppSettings {
     fun setYoutubePremiumAudio(value: Boolean) {
         youtubePremiumAudio.value = value
         prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
-        // Remembered URLs were picked under the old route; the next play asks again.
-        StreamResolver.forgetResolved()
     }
 
     fun setSpatialAudio(value: Boolean) {
@@ -1574,26 +1501,12 @@ object AppSettings {
         val chosen = stored.split(",").toSources()
         val seen = prefs.getString(KEY_LYRICS_SOURCES_SEEN, null)
             ?.split(",")?.toSources()
-            ?: LEGACY_SOURCES
+            ?: emptySet()
         return (chosen + LyricsSource.entries.filter { it !in seen }).filterNot { it.hidden }.toSet()
     }
 
     private fun List<String>.toSources(): Set<LyricsSource> =
         mapNotNull { name -> LyricsSource.entries.firstOrNull { it.name == name } }.toSet()
-
-    /**
-     * The sources that existed before [KEY_LYRICS_SOURCES_SEEN] was written.
-     * Fixed forever: it describes what an old build could have saved, so it
-     * does not grow when [LyricsSource] does.
-     */
-    private val LEGACY_SOURCES = setOf(
-        LyricsSource.LYRICS_PLUS,
-        LyricsSource.BETTER_LYRICS,
-        LyricsSource.SIMP_MUSIC,
-        LyricsSource.KUGOU,
-        LyricsSource.LRCLIB,
-        LyricsSource.GENIUS,
-    )
 
     fun setLyricsSourceOrder(value: List<LyricsSource>) {
         lyricsSourceOrder.value = value
@@ -1789,96 +1702,6 @@ object AppSettings {
     fun setLocalMusicFolderUri(value: String) {
         localMusicFolderUri.value = value
         prefs.edit().putString(KEY_LOCAL_MUSIC_FOLDER_URI, value).apply()
-    }
-
-    fun setWebDavUrl(value: String) {
-        val normalized = value.trim().trimEnd('/')
-        webdavUrl.value = normalized
-        prefs.edit().putString(KEY_WEBDAV_URL, normalized).apply()
-        publishWebDavAuth()
-    }
-
-    fun setWebDavUsername(value: String) {
-        val normalized = value.trim()
-        webdavUsername.value = normalized
-        prefs.edit().putString(KEY_WEBDAV_USERNAME, normalized).apply()
-        publishWebDavAuth()
-    }
-
-    /** Writes through to the encrypted store; pass "" to forget. */
-    fun setWebDavPassword(value: String) {
-        webdavPassword.value = value
-        secretPrefs.edit().putString(KEY_WEBDAV_PASSWORD, value.ifEmpty { null }).apply()
-        publishWebDavAuth()
-    }
-
-    fun clearWebDav() {
-        setWebDavUrl("")
-        setWebDavUsername("")
-        setWebDavPassword("")
-    }
-
-    fun setSmbHost(value: String) {
-        val normalized = value.trim()
-        smbHost.value = normalized
-        prefs.edit().putString(KEY_SMB_HOST, normalized).apply()
-        publishSmbAuth()
-    }
-
-    fun setSmbShare(value: String) {
-        val normalized = value.trim().trim('/')
-        smbShare.value = normalized
-        prefs.edit().putString(KEY_SMB_SHARE, normalized).apply()
-        publishSmbAuth()
-    }
-
-    fun setSmbBasePath(value: String) {
-        val normalized = value.trim().trim('/')
-        smbBasePath.value = normalized
-        prefs.edit().putString(KEY_SMB_BASE_PATH, normalized).apply()
-        publishSmbAuth()
-    }
-
-    fun setSmbUsername(value: String) {
-        val normalized = value.trim()
-        smbUsername.value = normalized
-        prefs.edit().putString(KEY_SMB_USERNAME, normalized).apply()
-        publishSmbAuth()
-    }
-
-    /** Writes through to the encrypted store; pass "" to forget. */
-    fun setSmbPassword(value: String) {
-        smbPassword.value = value
-        secretPrefs.edit().putString(KEY_SMB_PASSWORD, value.ifEmpty { null }).apply()
-        publishSmbAuth()
-    }
-
-    fun clearSmb() {
-        setSmbHost("")
-        setSmbShare("")
-        setSmbBasePath("")
-        setSmbUsername("")
-        setSmbPassword("")
-    }
-
-    private fun publishSmbAuth() {
-        if (!this::prefs.isInitialized || !this::secretPrefs.isInitialized) return
-        dev.heyshaquib.melodrift.data.smb.SmbAuth.update(
-            smbHost.value,
-            smbShare.value,
-            smbBasePath.value,
-            smbUsername.value,
-            smbPassword.value,
-        )
-    }
-
-    private fun publishWebDavAuth() {
-        if (!this::prefs.isInitialized || !this::secretPrefs.isInitialized) return
-        dev.heyshaquib.melodrift.data.webdav.WebDavAuth.update(
-            webdavUrl.value,
-            webdavUsername.value,
-            webdavPassword.value,
-        )
     }
 
     private fun readLocalMusicSort(key: String): LocalMusicSort =

@@ -791,6 +791,9 @@ data class SongMenu(
     val removeFromLibraryToken: String?,
 )
 
+/** Canonical title of the Library Playlists shelf. */
+const val PLAYLISTS_SHELF = "Playlists"
+
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>

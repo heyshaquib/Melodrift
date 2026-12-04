@@ -1011,9 +1011,6 @@ class CrossfadeController(
      * Where the next transition out of a track starts, in media ms, as the
      * last idle tick planned it — or null when that track has no crossfade or
      * Automix transition coming and simply runs to its end.
-     *
-     * Read by [DirectSourceGate]'s window, which opens the next track's
-     * resolve a fixed time before the blend rather than before the file end.
      */
     fun plannedTransitionFor(mediaId: String): Long? =
         plannedTransition?.takeIf { it.first == mediaId }?.second

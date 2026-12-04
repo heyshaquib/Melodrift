@@ -3,127 +3,40 @@ package dev.heyshaquib.melodrift.ui.screens
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.model.ShelfItem
-import dev.heyshaquib.melodrift.data.settings.AppSettings
-import dev.heyshaquib.melodrift.download.Downloads
-import dev.heyshaquib.melodrift.download.SavedCollection
 import dev.heyshaquib.melodrift.ui.components.PAGE_GUTTER
 import dev.heyshaquib.melodrift.ui.components.ReplayCardRowSkeleton
 import dev.heyshaquib.melodrift.ui.replay.ReplayCardRow
 import dev.heyshaquib.melodrift.ui.replay.ReplayHeroCard
 import dev.heyshaquib.melodrift.ui.replay.ReplayStoryPage
 
-// The phone's halves of the shared Library page: its list of folders, what
-// sits on its "On device" shelf, and the way in to Replay at its head.
-
-/**
- * The phone's folders, drawn as a list under the Replay cards: Downloads and
- * Local Music, the song cache when Settings has it shown, and the two remote
- * libraries it can reach.
- */
+/** The phone's local music folder link drawn on Library. */
 @Composable
-fun libraryLinks(): List<LibraryLink> {
-    val webdavConfigured by AppSettings.webdavUrl.collectAsStateWithLifecycle()
-    val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
-    val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
-    val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
-    fun link(title: String, subtitle: String, browseId: String, icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud) = LibraryLink(
+fun libraryLinks(): List<LibraryLink> = listOf(
+    LibraryLink(
         item = ShelfItem(
-            title = title,
-            subtitle = subtitle,
+            title = stringResource(R.string.local_music),
+            subtitle = stringResource(R.string.audio_files_on_device),
             thumbnailUrl = null,
             videoId = null,
-            browseId = browseId,
+            browseId = "local:all",
         ),
-        icon = icon,
-    )
-    return listOfNotNull(
-        link(
-            stringResource(R.string.downloads),
-            stringResource(R.string.downloaded_songs),
-            "local:downloads",
-        ),
-        link(
-            stringResource(R.string.local_music),
-            stringResource(R.string.audio_files_on_device),
-            "local:all",
-        ),
-        // Opt-in from Settings → Storage: what the song cache is holding from
-        // YouTube and JioSaavn. See [dev.heyshaquib.melodrift.playback.AudioCache.cachedSongs].
-        link(
-            stringResource(R.string.cached_songs),
-            stringResource(R.string.cached_songs_subtitle),
-            CACHE_FOLDER_BROWSE_ID,
-        ).takeIf { showCacheFolder },
-        // Only once set up in Sources; unconfigured, they'd just be dead ends.
-        link(
-            stringResource(R.string.webdav),
-            stringResource(R.string.webdav_subtitle),
-            dev.heyshaquib.melodrift.data.webdav.WebDavConfig.BROWSE_ID,
-        ).takeIf { webdavConfigured.isNotBlank() },
-        link(
-            stringResource(R.string.smb),
-            stringResource(R.string.smb_subtitle),
-            dev.heyshaquib.melodrift.data.smb.SmbConfig.BROWSE_ID,
-        ).takeIf { smbHost.isNotBlank() && smbShare.isNotBlank() },
-    )
-}
+        icon = Icons.Rounded.Folder,
+    ),
+)
 
-/**
- * The phone's "On device" shelf: the playlists and albums downloaded whole —
- * the same promise the folders above it make, here, now, without a network.
- * Nothing is truncated: the shelf is a row that scrolls, so "all of them"
- * costs nothing.
- */
-@Composable
-fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfItem> {
-    val downloadedPlaylist = stringResource(R.string.downloaded_playlist)
-    return downloadedReleases.map { release ->
-        ShelfItem(
-            title = release.title,
-            // The credit the release was downloaded with, because this is also
-            // what the page it opens bills itself by — see `headerLines`, which
-            // reads the kind and the owner back out of it. Saying "Downloaded
-            // playlist" here instead would make that header read "Downloaded
-            // playlist" over "PLAYLIST • 12 SONGS", and the shelf this card is on
-            // already says where it lives.
-            subtitle = release.subtitle.ifBlank { if (release.playlist) downloadedPlaylist else "" },
-            thumbnailUrl = release.thumbnailUrl,
-            videoId = null,
-            browseId = Downloads.pageIdFor(release.id),
-        )
-    }
-}
-
-/**
- * The glyph a device folder is drawn with — its row on the Library page, and
- * the placeholder cover its own page opens on. Null for anything that isn't
- * one of the folders.
- */
+/** The glyph a device folder is drawn with, or null for anything else. */
 fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
-    "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
-    CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
-    dev.heyshaquib.melodrift.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
-    dev.heyshaquib.melodrift.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
     else -> null
 }
-
-/** The Cached songs folder's page id — one of the `local:` device folders. */
-const val CACHE_FOLDER_BROWSE_ID = "local:cache"
 
 /**
  * The phone's way in to Replay: its row of headline cards, placeholders for

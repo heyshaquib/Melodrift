@@ -3,8 +3,6 @@ package dev.heyshaquib.melodrift
 import dev.heyshaquib.melodrift.data.LocalGroups
 import dev.heyshaquib.melodrift.data.model.BrowseType
 import dev.heyshaquib.melodrift.data.model.Song
-import dev.heyshaquib.melodrift.download.DownloadedCollection
-import dev.heyshaquib.melodrift.download.Downloads
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,7 +30,7 @@ class LocalGroupsTest {
     @Test
     fun folderOf_ignoresEverythingElse() {
         assertNull(LocalGroups.folderOf("local:downloads"))
-        assertNull(LocalGroups.folderOf(Downloads.pageIdFor("MPREb_x")))
+        assertNull(LocalGroups.folderOf("local:playlist:1"))
         assertNull(LocalGroups.folderOf("local:group:bogus:all:x"))
         assertNull(LocalGroups.folderOf(null))
     }
@@ -51,19 +49,10 @@ class LocalGroupsTest {
     @Test
     fun albumsOf_namedReleaseWinsOverItsOwnTags() {
         val tracks = listOf(song("a", "A", album = "Record"), song("b", "B", album = "Tagged"))
-        val downloaded = DownloadedCollection(
-            id = "MPREb_1",
-            title = "record",
-            subtitle = "",
-            thumbnailUrl = "art",
-            playlist = false,
-            songs = listOf(tracks[0]),
-        )
-        val albums = LocalGroups.albumsOf("local:downloads", tracks, listOf(downloaded))
-        assertEquals(listOf("record", "Tagged"), albums.map { it.title })
-        assertEquals(Downloads.pageIdFor("MPREb_1"), albums[0].browseId)
-        assertEquals("MPREb_1", albums[0].downloadId)
-        assertEquals("Artist", albums[0].subtitle)
+        val albums = LocalGroups.albumsOf("local:all", tracks)
+        assertEquals(listOf("Record", "Tagged"), albums.map { it.title })
+        assertEquals(LocalGroups.albumPageId("local:all", "Record"), albums[0].browseId)
+        assertNull(albums[0].downloadId)
         assertNull(albums[1].downloadId)
     }
 

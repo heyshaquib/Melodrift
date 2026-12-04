@@ -26,14 +26,8 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
-import dev.heyshaquib.melodrift.playback.AudioCache
-import dev.heyshaquib.melodrift.data.YtMusicRepository
-import dev.heyshaquib.melodrift.data.model.SearchFilter
-import dev.heyshaquib.melodrift.data.model.SearchResult
 import dev.heyshaquib.melodrift.data.model.Song
-import dev.heyshaquib.melodrift.data.sources.SourceRegistry
-import dev.heyshaquib.melodrift.data.sources.TrackMatcher
-import java.util.concurrent.ConcurrentHashMap
+import dev.heyshaquib.melodrift.playback.LocalOnlyDataSourceFactory
 import dev.heyshaquib.melodrift.data.DebugLog as Log
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.GaussianBlur
@@ -164,8 +158,7 @@ internal suspend fun exportLyricsVideo(
         listOfNotNull(it.portraitUrl.takeIf { portrait }, it.url, it.fallbackUrl).distinct()
     }
 
-    // Looked up once: for an addon or JioSaavn row it is a YouTube search.
-    val opus = timeline?.let { shareOpusFor(request.song) }?.let { (factory, uri) ->
+    val opus = timeline?.let { localShareAudio(context, request.song) }?.let { (factory, uri) ->
         ShareAudio(factory, uri, timeline)
     }
 
@@ -288,45 +281,14 @@ private object SongAudio
 private class ShareAudio(val factory: DataSource.Factory, val uri: Uri, val timeline: ShareTimeline)
 
 /**
- * The song's YouTube Opus, whatever it is playing from right now.
- *
- * A share is cut from the same rendition every time — the Opus YouTube serves
- * and the player fetches first — rather than from whichever stream playback
- * settled on: Direct Source Stream's addon file, JioSaavn, a lossless upgrade.
- * A YouTube track reads its own; an addon or JioSaavn row (and a file on the
- * device) is matched to its YouTube recording first, the way Automix's analysis
- * is, and has no audio when nothing matches. See [AudioCache.opusShareSource].
+ * Local audio source for lyrics video export when [song] points to a readable
+ * `content://` or `file://` URI.
  */
-private suspend fun shareOpusFor(song: Song): Pair<DataSource.Factory, Uri>? {
-    val id = youTubeIdOf(song) ?: return null
-    return AudioCache.opusShareSource(id)
+private fun localShareAudio(context: Context, song: Song): Pair<DataSource.Factory, Uri>? {
+    val raw = song.localUri ?: song.videoId
+    if (!raw.startsWith("content://") && !raw.startsWith("file://")) return null
+    return LocalOnlyDataSourceFactory(context) to Uri.parse(raw)
 }
-
-private suspend fun youTubeIdOf(song: Song): String? {
-    val key = song.videoId
-    if (key.isBlank()) return null
-    val local = key.startsWith("content://") || key.startsWith("file://")
-    if (!local && SourceRegistry.parseTrackKey(key) == null) return key
-    youTubeMatches[key]?.let { return it }
-    val target = TrackMatcher.targetOf(song).copy(isVideo = false)
-    if (target.title.isBlank()) return null
-    return withContext(Dispatchers.IO) {
-        for (query in TrackMatcher.queries(target)) {
-            val candidates = runCatching { YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull() }
-                .getOrNull()
-                ?.filterIsInstance<SearchResult.Track>()
-                ?.map { it.song }
-                .orEmpty()
-            val match = TrackMatcher.best(candidates, target) ?: continue
-            youTubeMatches[key] = match.videoId
-            return@withContext match.videoId
-        }
-        null
-    }
-}
-
-/** Addon and JioSaavn rows already matched to YouTube, so a second export doesn't search again. */
-private val youTubeMatches = ConcurrentHashMap<String, String>()
 
 /** The clip's length, read off a muted player that is released straight after. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -366,7 +328,7 @@ private suspend fun transform(
     out: File,
 ): Boolean {
     val sequences = mutableListOf(video)
-    var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(context)
+    var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(LocalOnlyDataSourceFactory(context))
     if (audio != null) {
         val pieces = audio.timeline.segments.map { (start, end) ->
             EditedMediaItem.Builder(
@@ -403,7 +365,7 @@ private suspend fun transform(
                         context,
                         DefaultDecoderFactory.Builder(context).build(),
                         Clock.DEFAULT,
-                        RoutingSourceFactory(DefaultMediaSourceFactory(context), songFactory),
+                        RoutingSourceFactory(DefaultMediaSourceFactory(LocalOnlyDataSourceFactory(context)), songFactory),
                         DataSourceBitmapLoader(context),
                     ),
                 )

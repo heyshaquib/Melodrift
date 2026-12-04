@@ -1,44 +1,19 @@
 package dev.heyshaquib.melodrift.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.heyshaquib.melodrift.data.AppleCatalogue
-import dev.heyshaquib.melodrift.data.YtMusicRepository
-import dev.heyshaquib.melodrift.data.canvas.AppleArtistArtRepository
 import dev.heyshaquib.melodrift.data.canvas.CanvasArtwork
-import dev.heyshaquib.melodrift.data.canvas.CanvasRepository
 import dev.heyshaquib.melodrift.data.settings.AppSettings
-import dev.heyshaquib.melodrift.download.Downloads
 
-/** The shared pages' settings and downloads, answered from the phone's own stores. */
+/** The shared pages' settings, answered from the device's own stores. */
 object AndroidAppUiHost : AppUiHost {
     override val swipeToPlayNext = AppSettings.swipeToPlayNext
     override val pinnedPlaylists = AppSettings.pinnedPlaylists
     override val librarySort = AppSettings.librarySort
 
     @Composable
-    override fun downloadedIds(): Set<String> {
-        val saved by Downloads.saved.collectAsStateWithLifecycle()
-        return saved.keys
-    }
+    override fun downloadedIds(): Set<String> = emptySet()
 
-    override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? {
-        if (!AppSettings.animatedCanvas.value || album.isBlank() || artist.isBlank()) return null
-        return CanvasRepository.canvasForAlbum(album, artist)
-    }
+    override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? = null
 
-    /**
-     * The clip the artist page plays, off the same proven Apple lookup — so
-     * opening the artist from the card costs nothing more, and a card never
-     * moves with somebody else's face. The YouTube page it is proved against is
-     * fetched only when that lookup hasn't settled already.
-     */
-    override suspend fun artistMotion(browseId: String, artistName: String): CanvasArtwork? {
-        if (!AppSettings.animatedCanvas.value) return null
-        val art = AppleArtistArtRepository.artFor(browseId, artistName) {
-            YtMusicRepository.artistLanding(browseId).getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
-        }
-        return art?.videoUrl?.let { CanvasArtwork(url = it) }
-    }
+    override suspend fun artistMotion(browseId: String, artistName: String): CanvasArtwork? = null
 }

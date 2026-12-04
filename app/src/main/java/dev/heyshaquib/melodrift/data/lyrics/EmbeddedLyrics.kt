@@ -82,7 +82,7 @@ object EmbeddedLyrics {
      * MP3's `USLT` usually holds (#1020). Null when there is nothing to show.
      */
     internal fun linesOf(raw: String): List<LyricLine>? {
-        val synced = LrcLib.parseLrc(raw).takeIf { lines -> lines.any { it.text.isNotBlank() } }
+        val synced = LrcParser.parseLrc(raw).takeIf { lines -> lines.any { it.text.isNotBlank() } }
         if (synced != null) return synced
         // An LRC header with no stamped lines under it (`[ar:…]`, `[ti:…]`,
         // `[length:…]`) is metadata, not words to sing.

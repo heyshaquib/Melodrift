@@ -45,7 +45,7 @@ class AppNavigatorTest {
     @Test
     fun backUnwindsAReleaseOpenedFromHistoryUnderSettings() {
         navigator.push(AppRoute.Settings)
-        navigator.push(AppRoute.Sources)
+        navigator.push(AppRoute.Replay)
         navigator.push(AppRoute.History)
         releases += "album:one"
         releases += "artist"
@@ -57,7 +57,7 @@ class AppNavigatorTest {
         assertTrue(navigator.pop())
         assertEquals(AppRoute.History, navigator.visibleRoute())
         assertTrue(navigator.pop())
-        assertEquals(AppRoute.Sources, navigator.visibleRoute())
+        assertEquals(AppRoute.Replay, navigator.visibleRoute())
         assertTrue(navigator.pop())
         assertEquals(AppRoute.Settings, navigator.visibleRoute())
         assertTrue(navigator.pop())

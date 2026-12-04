@@ -15,13 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.canvas.CanvasArtwork
-import dev.heyshaquib.melodrift.data.canvas.CanvasRepository
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
-import dev.heyshaquib.melodrift.data.lyrics.LyricsTranslation
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.LastPlayerScreen
-import dev.heyshaquib.melodrift.playback.MusicOnlyPlayback
 import dev.heyshaquib.melodrift.playback.AudioOutputStatus
 import dev.heyshaquib.melodrift.playback.AudioRouting
 import dev.heyshaquib.melodrift.playback.AutoMixVisualFeed
@@ -69,7 +66,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         blur: Boolean,
     ): Modifier = androidAutoMixIncomingReveal(eased, reducedMotion, generation, blur)
 
-    override val supportsAutoMixCanvas: Boolean get() = true
+    override val supportsAutoMixCanvas: Boolean get() = false
 
 
     override val settings: PlayerSettingsSource = object : PlayerSettingsSource {
@@ -121,9 +118,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         }
     }
 
-    override fun cachedCanvas(song: Song): CanvasArtwork? = CanvasRepository.cached(song)
+    override fun cachedCanvas(song: Song): CanvasArtwork? = null
 
-    override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
+    override suspend fun canvasFor(song: Song): CanvasArtwork? = null
 
     override suspend fun bestPartMs(song: Song): Long? =
         dev.heyshaquib.melodrift.ui.replay.year.BestParts.startFor(app, song)
@@ -131,25 +128,24 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             ?.startMs
 
     @Composable
-    override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)
+    override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = Unit
 
-    override val musicVideoSupported: Boolean get() = true
+    override val musicVideoSupported: Boolean get() = false
 
     @Composable
     override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
-        AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
+        Unit
 
-    override fun showsMusicVideoPicture(videoId: String): Boolean = MusicOnlyPlayback.showsPicture(videoId)
+    override fun showsMusicVideoPicture(videoId: String): Boolean = false
 
-    override val musicVideoAspect: StateFlow<Float> get() = MusicVideoEngine.aspect
+    override val musicVideoAspect: StateFlow<Float> = MutableStateFlow(16f / 9f)
 
-    override val musicVideoQuality: StateFlow<MusicVideoQualityUi> get() = MusicVideoEngine.quality
+    override val musicVideoQuality: StateFlow<MusicVideoQualityUi> = MutableStateFlow(MusicVideoQualityUi())
 
-    override fun setMusicVideoQuality(height: Int?) = MusicVideoEngine.setQuality(height)
+    override fun setMusicVideoQuality(height: Int?) = Unit
 
     @Composable
-    override fun rememberRemoteArtworkUrl(song: Song?): String? =
-        dev.heyshaquib.melodrift.ui.components.rememberRemoteArtworkUrl(song)
+    override fun rememberRemoteArtworkUrl(song: Song?): String? = song?.thumbnailUrl
 
     // Lazy: the player is not the first thing the process does, and
     // none of these objects should be woken for a launch that never opens it.
@@ -177,23 +173,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         trackId: String,
         lines: List<LyricLine>,
         targetLanguageTag: String,
-    ): LyricsTranslationResult =
-        when (val result = LyricsTranslation.translate(trackId, lines, targetLanguageTag)) {
-            is LyricsTranslation.Result.Translated -> LyricsTranslationResult.Translated(result.lines)
-            is LyricsTranslation.Result.SameLanguage -> LyricsTranslationResult.SameLanguage(result.language)
-            LyricsTranslation.Result.Unavailable -> LyricsTranslationResult.Unavailable
-        }
+    ): LyricsTranslationResult = LyricsTranslationResult.Unavailable
 
     override suspend fun romanizeLyrics(
         trackId: String,
         lines: List<LyricLine>,
         targetLanguageTag: String,
-    ): LyricsRomanizationResult =
-        when (val result = LyricsTranslation.romanize(trackId, lines, targetLanguageTag)) {
-            is LyricsTranslation.RomanizationResult.Romanized -> LyricsRomanizationResult.Romanized(result.lines)
-            LyricsTranslation.RomanizationResult.AlreadyRomanized -> LyricsRomanizationResult.AlreadyRomanized
-            LyricsTranslation.RomanizationResult.Unavailable -> LyricsRomanizationResult.Unavailable
-        }
+    ): LyricsRomanizationResult = LyricsRomanizationResult.Unavailable
 
     override fun showMessage(message: String) {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }

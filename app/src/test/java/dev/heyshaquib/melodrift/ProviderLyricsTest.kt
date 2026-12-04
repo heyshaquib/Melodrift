@@ -2,15 +2,13 @@ package dev.heyshaquib.melodrift
 
 import dev.heyshaquib.melodrift.data.lyrics.EnhancedLrc
 import dev.heyshaquib.melodrift.data.lyrics.KaraokeLrc
-import dev.heyshaquib.melodrift.data.lyrics.LrcLib
+import dev.heyshaquib.melodrift.data.lyrics.LrcParser
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricSyllable
 import dev.heyshaquib.melodrift.data.lyrics.LyricWord
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
 import dev.heyshaquib.melodrift.data.lyrics.ProviderLyrics
 import dev.heyshaquib.melodrift.data.lyrics.toEnhancedLrc
-import dev.heyshaquib.melodrift.data.lyrics.youtubeStrings
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,41 +16,17 @@ import org.junit.Test
 class ProviderLyricsTest {
 
     @Test
-    fun `the imported providers are exposed`() {
-        assertEquals(13, LyricsSource.entries.size)
-        assertTrue(LyricsSource.offered.containsAll(listOf(
-            LyricsSource.BETTER_LYRICS_PORTATO,
-            LyricsSource.YOUTUBE_TRANSCRIPT,
-            LyricsSource.YOUTUBE_MUSIC,
-        )))
+    fun `only offline local lyrics sources are exposed`() {
+        assertEquals(listOf(LyricsSource.EMBEDDED, LyricsSource.LOCAL_FILE), LyricsSource.entries)
+        assertEquals(listOf(LyricsSource.EMBEDDED, LyricsSource.LOCAL_FILE), LyricsSource.offered)
     }
 
     @Test
-    fun `hidden providers are kept but never offered`() {
-        assertTrue(LyricsSource.entries.containsAll(listOf(LyricsSource.SIMP_MUSIC, LyricsSource.MEGALOBIZ)))
-        assertTrue(LyricsSource.offered.none { it.hidden })
-        assertEquals(LyricsSource.LRC_RED, LyricsSource.offered.first())
-    }
-
-    @Test
-    fun `a saved order drops hidden sources and puts a new first source on top`() {
-        // What a previous build saved: every source it had, LRCLIB dragged to
-        // the top, and the two now-hidden ones still in it.
-        val saved = listOf(LyricsSource.LRCLIB) +
-            (LyricsSource.entries - LyricsSource.LRC_RED - LyricsSource.LRCLIB)
-        val ordered = LyricsSource.ordered(saved)
-        assertEquals(
-            listOf(LyricsSource.LRC_RED, LyricsSource.LRCLIB, LyricsSource.BINI_LYRICS),
-            ordered.take(3),
-        )
-        assertEquals(LyricsSource.offered.toSet(), ordered.toSet())
-        assertEquals(ordered.size, ordered.distinct().size)
-    }
-
-    @Test
-    fun `a new source lands right after its declared neighbour`() {
-        val saved = LyricsSource.offered - LyricsSource.BETTER_LYRICS_PORTATO
-        assertEquals(LyricsSource.offered, LyricsSource.ordered(saved))
+    fun `ordered merges saved offline priority cleanly`() {
+        val customOrder = LyricsSource.ordered(listOf(LyricsSource.LOCAL_FILE, LyricsSource.EMBEDDED))
+        assertEquals(listOf(LyricsSource.LOCAL_FILE, LyricsSource.EMBEDDED), customOrder)
+        assertEquals(LyricsSource.offered, LyricsSource.ordered(listOf(LyricsSource.LOCAL_FILE)))
+        assertEquals(LyricsSource.offered, LyricsSource.ordered(emptyList()))
     }
 
     @Test
@@ -88,15 +62,6 @@ class ProviderLyricsTest {
         val line = ProviderLyrics.parse(qrc)!!.single { !it.isGap }
         assertEquals("sing along", line.text)
         assertEquals(2, line.words.size)
-    }
-
-    @Test
-    fun `YouTube nested text objects are traversed without crashing`() {
-        val response = Json.parseToJsonElement(
-            """{"text":{"runs":[{"text":"Lyrics"}]}}"""
-        )
-
-        assertEquals(listOf("Lyrics"), response.youtubeStrings())
     }
 
     // ---- Syllables, provider by provider -------------------------------------
@@ -156,7 +121,7 @@ class ProviderLyricsTest {
                 })),
             ),
         )
-        val back = LrcLib.parseLrc(lines.toEnhancedLrc()).filterNot { it.isGap }
+        val back = LrcParser.parseLrc(lines.toEnhancedLrc()).filterNot { it.isGap }
         assertEquals(listOf("long enough", "enough"), back.map { it.text })
         assertEquals(listOf("long", "enough"), back[0].words.map { it.text })
         // Stamps are written in centiseconds, so times come back to the 10 ms.

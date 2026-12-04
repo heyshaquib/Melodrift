@@ -1,7 +1,9 @@
 package dev.heyshaquib.melodrift
 
 import android.app.Application
+import android.os.StrictMode
 import androidx.annotation.OptIn
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.media3.common.util.UnstableApi
@@ -14,61 +16,38 @@ import coil3.memory.MemoryCache
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
-import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import okhttp3.OkHttpClient
 import dev.heyshaquib.melodrift.data.DebugLog
-import dev.heyshaquib.melodrift.data.YouTubeThumbnailFallback
-import dev.heyshaquib.melodrift.data.lyrics.LyricsTranslation
-import androidx.appcompat.app.AppCompatDelegate
-import dev.heyshaquib.melodrift.ui.player.AndroidPlayerHost
-import dev.heyshaquib.melodrift.ui.player.PlayerPlatform
-import dev.heyshaquib.melodrift.data.canvas.CanvasCache
-import dev.heyshaquib.melodrift.data.smb.SmbCoverFetcher
-import dev.heyshaquib.melodrift.data.webdav.WebDavCoilAuth
-import dev.heyshaquib.melodrift.playback.AudioCache
-import dev.heyshaquib.melodrift.playback.LastPlayed
-import dev.heyshaquib.melodrift.playback.BoundedContextPersistence
-import dev.heyshaquib.melodrift.playback.OriginalVersion
-import dev.heyshaquib.melodrift.data.innertube.Innertube
-import dev.heyshaquib.melodrift.data.innertube.AndroidStreamHooks
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.SearchHistory
-import dev.heyshaquib.melodrift.data.sources.SourceRegistry
-import dev.heyshaquib.melodrift.data.stats.ArtistFacts
 import dev.heyshaquib.melodrift.data.stats.ListeningStats
-import dev.heyshaquib.melodrift.download.Downloads
-import dev.heyshaquib.melodrift.download.PlaylistSync
-import androidx.work.Configuration
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlin.concurrent.thread
+import dev.heyshaquib.melodrift.playback.BoundedContextPersistence
+import dev.heyshaquib.melodrift.playback.LastPlayed
+import dev.heyshaquib.melodrift.playback.audio.LosslessOutput
+import dev.heyshaquib.melodrift.playback.smart.AutomixModels
+import dev.heyshaquib.melodrift.ui.player.AndroidPlayerHost
+import dev.heyshaquib.melodrift.ui.player.PlayerPlatform
 
-class MelodriftApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
-
-    init {
-        // SLF4J (through Ktor) has no provider here and says so on System.err, which
-        // R8's Log stripping cannot reach. Only errors from its own setup in a release
-        // build. In the constructor, ahead of the content providers that can reach it first.
-        if (!BuildConfig.DEBUG) System.setProperty("slf4j.internal.verbosity", "ERROR")
-    }
-
-    /** Asked for on first use rather than at launch; see [PlaylistSync.init]. */
-    override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder().build()
+class MelodriftApplication : Application(), SingletonImageLoader.Factory {
 
     @OptIn(UnstableApi::class)
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
-        // The player is drawn by the shared UI module; this is what it reads
-        // underneath — settings, the Canvas decoder, outputs.
-        AndroidStreamHooks.installEarly()
-        PlayerPlatform.install(AndroidPlayerHost(this))
-        dev.heyshaquib.melodrift.ui.AppUi.install(dev.heyshaquib.melodrift.ui.AndroidAppUiHost)
-        // The shared data layer (lyrics, the YouTube Music client) logs to
-        // logcat on debug builds only, as the app's own DebugLog always has.
         if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectNetwork()
+                    .penaltyLog()
+                    .penaltyDeathOnNetwork()
+                    .build(),
+            )
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectCleartextNetwork()
+                    .penaltyLog()
+                    .penaltyDeathOnCleartextNetwork()
+                    .build(),
+            )
             DebugLog.sink = DebugLog.Sink { level, tag, message, error ->
                 when (level) {
                     'D' -> android.util.Log.d(tag, message, error)
@@ -78,168 +57,35 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory, Config
                 }
             }
         } else {
-            // R8 strips android.util.Log from a release build (proguard-rules.pro);
-            // this stops Media3 composing the lines it would have handed it.
             androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
-            // java.util.logging reaches logcat without android.util.Log, through
-            // the handler Android installs on its root logger.
             java.util.logging.LogManager.getLogManager().reset()
             java.util.logging.Logger.getLogger("").level = java.util.logging.Level.OFF
         }
-        // Compose re-votes the window's frame rate from dispatchDraw on every
-        // frame (API 35+), and Samsung's View logs each vote together with a
-        // stack walk of its caller: measured on an S22, 8,000 lines in two
-        // minutes, two stack traces built on the main thread per frame. The app
-        // asks for its refresh rate itself (MainActivity.applyPerformanceMode),
-        // so those votes buy nothing — and they kept resetting that request.
+        // The player is drawn by the shared UI module; this is what it reads underneath.
+        PlayerPlatform.install(AndroidPlayerHost(this))
+        dev.heyshaquib.melodrift.ui.AppUi.install(dev.heyshaquib.melodrift.ui.AndroidAppUiHost)
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
-        // The per-app language picker, which YouTube Music's `hl` follows.
-        // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
-        Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
         migrateScriptOnlyAppLocale()
-        LyricsTranslation.cacheDir = cacheDir
-        // Opened off the main thread, alongside everything below: none of these
-        // reads a setting, and between them they are the slowest opens at
-        // startup — SourceRegistry's encrypted store most of all. Joined before
-        // onCreate returns, so nothing that runs after startup can see any of
-        // them half open.
-        val backgroundInit = thread(name = "startup-init") {
-            SourceRegistry.init(this)
-            AndroidStreamHooks.initInnerTubeX(this)
-            // Its own directory: canvas clips are looping video, not audio, and
-            // belong in a cache AudioCache's own limit and eviction policy were
-            // never sized for. See CanvasCache's doc for why this one exists at
-            // all — it is the fix for canvas clips re-fetching the same few
-            // seconds of video from the network on every loop.
-            CanvasCache.init(this)
-        }
         AppSettings.init(this)
-        // After AppSettings: fetches Automix's models as soon as Automix is on,
-        // rather than waiting for the first song it would mix.
-        dev.heyshaquib.melodrift.playback.smart.AutomixModels.install(this)
-        // Restores the addon token, so the first search after a process restart
-        // doesn't have to attest the device again.
-        dev.heyshaquib.melodrift.data.sources.addon.AddonAuth.init(this)
-        // Before anything resolves a track: an addon with `checkValidLossless`
-        // is gated on this, and the gate reads "no" until it has looked.
-        dev.heyshaquib.melodrift.playback.audio.LosslessOutput.init(this)
+        AutomixModels.install(this)
+        LosslessOutput.init(this)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
-        // Which tracks the listener has reverted to YouTube's own upload. Read
-        // by [Song.toMediaItem], so it has to be open before the restart
-        // snapshot below is turned back into queue items.
-        OriginalVersion.init(this)
-        // What's already saved to Downloads, and the playlist sync that reads
-        // it. Both parsed on their own thread: [Downloads.init] decodes three
-        // JSON blobs whose size follows the size of someone's download library,
-        // and doing that between process start and the first frame is a cost
-        // that only grows with use.
-        //
-        // Started here rather than in [backgroundInit] because PlaylistSync
-        // reads a setting as well as the record, so it has to follow
-        // [AppSettings.init] above; joined below, so everything after startup —
-        // including the orphan reclamation, which treats the record as its list
-        // of live files — still sees a fully loaded one.
-        val recordInit = thread(name = "startup-records") {
-            Downloads.init(this)
-        }
-        // The device's own listening record. Opened here rather than in
-        // PlaybackService because the Replay page reads it from the UI side and
-        // both live in this process — one owner, one directory.
         ListeningStats.init(this)
-        // After AppSettings, whose switch decides whether half of it runs.
-        ArtistFacts.init(this)
-        // One cache directory can only be opened once per process, and
-        // PlaybackService shares this one — so it's opened here, not there.
-        AudioCache.init(this)
-        // A sideloaded update is just a new APK over the old one, so app data —
-        // including whatever the old build left in the image cache — survives
-        // it untouched. Wipe that on the first launch of a higher versionCode so
-        // a format change between builds can't serve stale bytes.
-        //
-        // The song cache is deliberately *not* wiped here any more. It is the
-        // Cached songs folder and what plays offline, and clearing it on every
-        // update is what made the whole folder disappear overnight whenever a
-        // new build was installed. A build that really does change its keys or
-        // its bytes says so through AudioCache's own cache format instead.
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
             SingletonImageLoader.get(this).let { loader ->
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
             }
         }
-        recordInit.join()
-        // Deliberately still on the main thread: init registers a lifecycle
-        // observer, and Android refuses addObserver off it. The join above is
-        // what lets it read a record that is already loaded rather than racing
-        // the decode.
-        PlaylistSync.init(this)
-        backgroundInit.join()
-        // Offline packages no record points at are reclaimed away from the
-        // startup path: a save interrupted by process death, or a re-download
-        // whose directory moved, leaves the whole package — segments, lyrics
-        // and cover — with nothing that will ever read it. Deliberately after
-        // [Downloads.init] (the record is the reference) and off the joined
-        // thread, because deleting files is not something the first frame should
-        // wait for, and the age guard means nothing in flight can match.
-        CoroutineScope(Dispatchers.IO).launch {
-            Downloads.reclaimOrphanedPackages(this@MelodriftApplication)
-            Downloads.reclaimOrphanedArtwork(this@MelodriftApplication)
-        }
     }
 
-    /**
-     * Coil's own transport, separate from [Http][dev.heyshaquib.melodrift.data.Http]'s
-     * playback-tuned client.
-     *
-     * Wikimedia (which serves signature art) answers generic clients with
-     * HTTP 403 under its User-Agent policy, so every image request carries an
-     * identifying agent. Anything else falls through to Coil's own fetchers.
-     */
-    private val coilHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .addInterceptor { chain ->
-                chain.proceed(
-                    chain.request().newBuilder()
-                        .header(
-                            "User-Agent",
-                            "Melodrift/${BuildConfig.VERSION_NAME} (Android; +https://github.com/kushagrasinghx/BitChord)",
-                        )
-                        .build(),
-                )
-            }
-            .build()
-    }
-
-    /**
-     * Artwork loading, which was previously left entirely on Coil's defaults.
-     *
-     * The defaults aren't unreasonable, but the disk cache is sized at 2% of
-     * free space — which on a full phone is the 10MB floor, a few screens of
-     * covers, and covers are exactly the thing worth still having tomorrow.
-     * Naming a directory alongside it keeps that cache somewhere identifiable
-     * rather than in the process's temp dir.
-     */
+    /** Artwork loading locked to local/asset/embedded sources only (no HTTP fetcher). */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            // Covers on the WebDAV server need the credential or every one
-            // of them 401s — which reads as "this track has no artwork".
-            // Coil's own transport never sees Http.client's interceptor, so
-            // the header is attached per request instead. See WebDavCoilAuth.
             .components {
-                add(WebDavCoilAuth())
-                // A larger YouTube cover than the video has 404s; this
-                // falls back to the size every video has. See the class.
-                add(YouTubeThumbnailFallback())
-                // Covers filed on the SMB share; anything else falls
-                // through to Coil's own fetchers. See SmbCoverFetcher.
-                add(SmbCoverFetcher.Factory())
-                // Artist signatures are usually SVG, which Coil can't
-                // decode without this. See ArtistSignatureRepository.
                 add(SvgDecoder.Factory())
-                // Wikimedia 403s Coil's default client; see [coilHttpClient].
-                add(OkHttpNetworkFetcherFactory(callFactory = { coilHttpClient }))
             }
             .memoryCache {
                 MemoryCache.Builder()

@@ -10,7 +10,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // NewPipeExtractor is published via JitPack.
+        // SF Symbols (Jetpack_SF_Symbols) is published via JitPack.
         maven("https://jitpack.io")
     }
 }

@@ -3,20 +3,12 @@ package dev.heyshaquib.melodrift.data
 import dev.heyshaquib.melodrift.data.model.BrowseType
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.settings.LocalMusicSort
-import dev.heyshaquib.melodrift.download.DownloadedCollection
-import dev.heyshaquib.melodrift.download.Downloads
 import java.util.Locale
 
 /**
  * One album, playlist or artist inside a device folder, opened from the
- * folder's Albums or Artists tab as a page of its own — the same release page
- * an album off YouTube gets, not a list drawn inline in the folder.
- *
- * [browseId] is what makes it a page. A release downloaded whole is its own
- * download record's page ([Downloads.pageIdFor]); anything grouped off tags is
- * a [LocalGroups] id naming the folder and the name, so the page can be read
- * again after a delete or a rescan, or reopened from the player's "Playing
- * from", without anything having to hold on to the rows.
+ * folder's Albums or Artists tab as a page of its own — derived from file tags
+ * and directory paths.
  */
 data class LocalGroup(
     val browseId: String,
@@ -105,59 +97,19 @@ object LocalGroups {
     }
 
     /**
-     * The Albums tab: the releases downloaded whole, then whatever else the
-     * files' own album tags group up.
-     *
-     * The two are merged rather than shown as separate sections because they are
-     * the same kind of thing to whoever is looking for one — a folder of songs
-     * with a name they remember. What matters is only that the *named* ones win
-     * a collision: an album downloaded whole also stamps its name onto each of
-     * its tracks (see `withAlbum` in MainActivity), so without this every one of
-     * them would appear twice, once with its cover and once without.
-     *
-     * A playlist cannot be derived from tags at all — its tracks are off forty
-     * different releases and none of them says which playlist it was pulled
-     * from — so [collections] is the only way one appears here. Empty for
-     * Local Music, where nothing was asked for through this app.
-     *
-     * Releases lead within their own alphabetical run rather than being sorted
-     * together, because a tag grouping is a guess and a recorded release is not.
+     * The Albums tab: groups songs by their embedded album tag.
      */
     fun albumsOf(
         folderId: String,
         songs: List<Song>,
-        collections: List<DownloadedCollection>,
-    ): List<LocalGroup> {
-        val asked = collections.map { collection ->
-            LocalGroup(
-                browseId = Downloads.pageIdFor(collection.id),
-                title = collection.title,
-                // A playlist's tracks are off forty releases, so the first
-                // one's artist is no credit for it.
-                subtitle = collection.subtitle.ifBlank {
-                    if (collection.playlist) "" else collection.songs.firstOrNull()?.artist.orEmpty()
-                },
-                thumbnailUrl = collection.thumbnailUrl,
-                type = if (collection.playlist) BrowseType.PLAYLIST else BrowseType.ALBUM,
-                songs = collection.songs,
-                downloadId = collection.id,
-            )
-        }
-        val claimed = asked.mapTo(HashSet()) { it.title.lowercase(Locale.ROOT) }
-        val derived = songs
+    ): List<LocalGroup> =
+        songs
             .groupBy { it.albumName }
             .mapNotNull { (name, group) ->
-                // Null is every track that never said what release it was off,
-                // and there is no row to draw for "no album" — those are the
-                // Songs tab's and nothing else's.
-                if (name == null || name.lowercase(Locale.ROOT) in claimed) return@mapNotNull null
+                if (name == null) return@mapNotNull null
                 album(folderId, name, group)
             }
-        return (asked + derived).sortedWith(
-            compareByDescending<LocalGroup> { it.downloadId != null }
-                .thenBy { it.title.lowercase(Locale.ROOT) },
-        )
-    }
+            .sortedBy { it.title.lowercase(Locale.ROOT) }
 
     /**
      * The Artists tab, by name. No cover of their own: a track's sleeve is not

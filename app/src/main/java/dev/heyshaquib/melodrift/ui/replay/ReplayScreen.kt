@@ -58,7 +58,6 @@ import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.model.ROW_ART_PX
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.artworkAt
-import dev.heyshaquib.melodrift.data.stats.ArtistFacts
 import dev.heyshaquib.melodrift.data.stats.ReplayPeriod
 import dev.heyshaquib.melodrift.data.stats.ReplaySummary
 import dev.heyshaquib.melodrift.ui.components.PAGE_GUTTER
@@ -236,14 +235,6 @@ fun ReplayScreen(
                             dark = dark,
                             onClick = {},
                         )
-                    } else if (ArtistFacts.genresAvailable) {
-                        item("genres-pending") {
-                            Note(
-                                text = stringResource(R.string.genres_pending),
-                                dark = dark,
-                                modifier = Modifier.padding(horizontal = PAGE_GUTTER + 4.dp),
-                            )
-                        }
                     }
 
                     item("habits") { Habits(summary, dark) }

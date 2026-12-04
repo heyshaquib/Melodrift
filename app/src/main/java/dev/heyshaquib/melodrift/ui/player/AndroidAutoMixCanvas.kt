@@ -20,12 +20,7 @@ internal object NowPlayingCanvasDecoders {
         inUse.first { it < MAX_DECODERS }
     }
 
-    fun open(context: Context): Lease? {
-        if (inUse.value >= MAX_DECODERS) return null
-        val player = runCatching { newCanvasDecoder(context) }.getOrNull() ?: return null
-        inUse.value++
-        return Lease(player) { inUse.value-- }
-    }
+    fun open(@Suppress("UNUSED_PARAMETER") context: Context): Lease? = null
 
     class Lease(val player: ExoPlayer, private val returnSlot: () -> Unit) {
         var closed = false

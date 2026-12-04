@@ -1,6 +1,6 @@
 package dev.heyshaquib.melodrift
 
-import dev.heyshaquib.melodrift.data.lyrics.LrcLib
+import dev.heyshaquib.melodrift.data.lyrics.LrcParser
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricWord
 import dev.heyshaquib.melodrift.data.lyrics.toLrc
@@ -38,7 +38,7 @@ class LrcWriterTest {
     @Test
     fun `stamps are ascii digits regardless of the default locale`() {
         // `String.format("%02d")` would emit Arabic-Indic digits under this
-        // locale, which no LRC parser — including this project's own — matches.
+        // locale, which no LRC parser â€” including this project's own â€” matches.
         val original = java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG"))
@@ -118,7 +118,7 @@ class LrcWriterTest {
 
     /**
      * The one property that matters end to end: what this writes,
-     * [LrcLib.parseLrc] reads back to the same stamps and the same words. The
+     * [LrcParser.parseLrc] reads back to the same stamps and the same words. The
      * gaps here are spaced past `MIN_GAP_MS` so the parser's own short-gap
      * filtering doesn't drop them and make this a test of two behaviours.
      */
@@ -132,7 +132,7 @@ class LrcWriterTest {
             LyricLine(timeMs = 25_500L, text = "third line"),
         )
 
-        val reparsed = LrcLib.parseLrc(lines.toLrc())
+        val reparsed = LrcParser.parseLrc(lines.toLrc())
 
         assertEquals(lines.map { it.timeMs }, reparsed.map { it.timeMs })
         assertEquals(lines.map { it.text }, reparsed.map { it.text })
