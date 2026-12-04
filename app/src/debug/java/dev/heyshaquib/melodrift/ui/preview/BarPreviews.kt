@@ -109,9 +109,7 @@ private val PreviewSong = Song(
 )
 
 private val PreviewTabs = listOf(
-    BottomTab("Play", MelodriftIcons.Play),
-    BottomTab("Explore", MelodriftIcons.TabExplore),
-    BottomTab("Radio", MelodriftIcons.TabRadio),
+    BottomTab("Home", MelodriftIcons.Home),
     BottomTab("Library", MelodriftIcons.TabLibrary),
     BottomTab("Search", MelodriftIcons.TabSearch),
 )

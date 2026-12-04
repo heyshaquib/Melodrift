@@ -130,20 +130,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = Unit
 
-    override val musicVideoSupported: Boolean get() = false
-
-    @Composable
-    override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
-        Unit
-
-    override fun showsMusicVideoPicture(videoId: String): Boolean = false
-
-    override val musicVideoAspect: StateFlow<Float> = MutableStateFlow(16f / 9f)
-
-    override val musicVideoQuality: StateFlow<MusicVideoQualityUi> = MutableStateFlow(MusicVideoQualityUi())
-
-    override fun setMusicVideoQuality(height: Int?) = Unit
-
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? = song?.thumbnailUrl
 
@@ -168,18 +154,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             AudioOutputStatus.current.value.toOutputFormat(BitPerfectOutput.status.value),
         )
     }
-
-    override suspend fun translateLyrics(
-        trackId: String,
-        lines: List<LyricLine>,
-        targetLanguageTag: String,
-    ): LyricsTranslationResult = LyricsTranslationResult.Unavailable
-
-    override suspend fun romanizeLyrics(
-        trackId: String,
-        lines: List<LyricLine>,
-        targetLanguageTag: String,
-    ): LyricsRomanizationResult = LyricsRomanizationResult.Unavailable
 
     override fun showMessage(message: String) {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }

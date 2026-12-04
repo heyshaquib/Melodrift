@@ -139,8 +139,6 @@ import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.UiState
 import dev.heyshaquib.melodrift.data.model.withoutVideos
 import dev.heyshaquib.melodrift.data.model.UserPlaylist
-import dev.heyshaquib.melodrift.data.model.EntityType
-import dev.heyshaquib.melodrift.data.model.SearchHistoryEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -173,8 +171,6 @@ import dev.heyshaquib.melodrift.playback.QueueShuffle
 import dev.heyshaquib.melodrift.playback.QueueSource
 import dev.heyshaquib.melodrift.data.model.QueueTier
 import dev.heyshaquib.melodrift.playback.autoplaySectionStart
-import dev.heyshaquib.melodrift.playback.beginRadioQueue
-import dev.heyshaquib.melodrift.playback.commitRadioQueue
 import dev.heyshaquib.melodrift.playback.moveQueueEntryToUser
 import dev.heyshaquib.melodrift.playback.replayFromHistory
 import dev.heyshaquib.melodrift.playback.QueueScreenUndo
@@ -182,8 +178,6 @@ import dev.heyshaquib.melodrift.playback.removeQueueItemWithUndo
 import dev.heyshaquib.melodrift.playback.removeQueueEntriesWithUndo
 import dev.heyshaquib.melodrift.playback.clearUserQueueWithUndo
 import dev.heyshaquib.melodrift.playback.undoQueueEdit
-import dev.heyshaquib.melodrift.playback.fromAutoplay
-import dev.heyshaquib.melodrift.playback.loadAutoplayTracks
 import dev.heyshaquib.melodrift.playback.playSongs
 import dev.heyshaquib.melodrift.playback.BoundedQueuePlanner
 import dev.heyshaquib.melodrift.playback.playBoundedContext
@@ -209,7 +203,6 @@ import androidx.media3.session.MediaController
 import dev.heyshaquib.melodrift.playback.rememberMediaController
 import dev.heyshaquib.melodrift.playback.rememberPlayerState
 import dev.heyshaquib.melodrift.ui.MainViewModel
-import dev.heyshaquib.melodrift.ui.SearchSource
 import dev.heyshaquib.melodrift.ui.components.BottomFadeScrim
 import dev.heyshaquib.melodrift.ui.components.TopFadeBlur
 import dev.heyshaquib.melodrift.ui.components.FloatingBarsTapGuard
@@ -231,12 +224,7 @@ import dev.heyshaquib.melodrift.ui.components.MiniPlayer
 import dev.heyshaquib.melodrift.ui.components.QueueActionNotice
 import dev.heyshaquib.melodrift.ui.components.QueueActionNoticeHost
 import dev.heyshaquib.melodrift.ui.components.TopBarSettingsButton
-import dev.heyshaquib.melodrift.ui.screens.SegmentedControl
 import dev.heyshaquib.melodrift.ui.components.SearchField
-import dev.heyshaquib.melodrift.sharedui.resources.Res as SharedRes
-import dev.heyshaquib.melodrift.sharedui.resources.search_hint
-import dev.heyshaquib.melodrift.sharedui.resources.search_addons_hint
-import dev.heyshaquib.melodrift.sharedui.resources.search_library_hint
 import dev.heyshaquib.melodrift.ui.components.optimizedHazeEffect
 import dev.heyshaquib.melodrift.ui.components.topBarContentPadding
 import dev.heyshaquib.melodrift.ui.components.topBarHeight
@@ -246,8 +234,6 @@ import androidx.media3.common.Player
 import dev.heyshaquib.melodrift.data.model.PLAYLISTS_SHELF
 import dev.heyshaquib.melodrift.data.model.TopPick
 import dev.heyshaquib.melodrift.data.model.TopPickKind
-import dev.heyshaquib.melodrift.data.model.TopPickMood
-import dev.heyshaquib.melodrift.ui.screens.MoodGridPage
 import dev.heyshaquib.melodrift.ui.player.NowPlayingScreen
 import dev.heyshaquib.melodrift.ui.player.rememberMiniAutoMixArtwork
 import dev.heyshaquib.melodrift.ui.player.QueueBulkAction
@@ -278,7 +264,6 @@ import dev.heyshaquib.melodrift.ui.player.LocalPlayerDock
 import dev.heyshaquib.melodrift.ui.player.PlayerDock
 import dev.heyshaquib.melodrift.ui.screens.DetailScreen
 import dev.heyshaquib.melodrift.ui.screens.sortedForDetail
-import dev.heyshaquib.melodrift.ui.screens.ExploreScreen
 import dev.heyshaquib.melodrift.ui.screens.LocalFolder
 import dev.heyshaquib.melodrift.ui.screens.LocalFolderState
 import dev.heyshaquib.melodrift.ui.screens.LocalFolderTab
@@ -292,10 +277,8 @@ import dev.heyshaquib.melodrift.data.toGroup
 import dev.heyshaquib.melodrift.data.settings.LibraryViewType
 import dev.heyshaquib.melodrift.data.settings.LocalMusicSort
 import dev.heyshaquib.melodrift.ui.screens.HomeScreen
-import dev.heyshaquib.melodrift.ui.screens.MixesScreen
 import dev.heyshaquib.melodrift.ui.screens.LibraryGridPage
 import dev.heyshaquib.melodrift.ui.screens.LibraryScreen
-import dev.heyshaquib.melodrift.ui.screens.MoodGenrePlaylistsScreen
 import dev.heyshaquib.melodrift.ui.screens.SearchScreen
 import dev.heyshaquib.melodrift.data.settings.SongSort
 import dev.heyshaquib.melodrift.ui.onboarding.OnboardingScreen
@@ -319,14 +302,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-/** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
 /** How much of an artist page's header scrolls away before the top fade begins. */
 private const val TOP_FADE_START = 0.55f
 
 /** How much of the header's height the fade takes to reach full strength. */
 private const val TOP_FADE_RAMP = 0.3f
-
-private const val INITIAL_RADIO_TRACKS = 24
 
 /** Duration of the smooth scroll-to-top animation in milliseconds. */
 private const val SCROLL_TO_TOP_DURATION_MS = 550
@@ -507,9 +487,9 @@ private fun MelodriftApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    // Explore loads the first time it's shown, not at launch beside Home.
+    if (selectedTab !in TAB_HOME..TAB_SEARCH) selectedTab = TAB_HOME
     LaunchedEffect(selectedTab) {
-        if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
+        if (selectedTab == TAB_SEARCH) viewModel.loadLibrarySongs()
     }
     /**
      * Whether the player's sheet is up. The player is always a full-screen
@@ -701,12 +681,8 @@ private fun MelodriftApp(
     // signal to focus the input field.
     var searchFocusRequested by remember { mutableStateOf(false) }
     val searchFieldFocus = remember { FocusRequester() }
-    // Invalidates an in-flight radio lookup when a later play request wins.
+    // Invalidates an in-flight play request when a later play request wins.
     var playRequestGeneration by remember { mutableIntStateOf(0) }
-    // Starting radio from the item already playing must not replace that media
-    // item just to add UI metadata. This temporary label covers that seed; all
-    // following radio items carry radioName in their MediaItem extras.
-    var activeRadioSeed by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     // The modal player owns light status glyphs and its own contrast scrim.
     // Every other surface follows the theme; Replay's page and stories remain
@@ -754,7 +730,6 @@ private fun MelodriftApp(
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
-    val hideHomeMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
     // Only what Home draws: Top Picks reads the unfiltered feed from the view model.
     val visibleHomeState = remember(homeState, hideHomeVideos) {
         val loaded = homeState as? UiState.Success
@@ -770,24 +745,13 @@ private fun MelodriftApp(
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
     val query by viewModel.query.collectAsStateWithLifecycle()
-    val results by viewModel.results.collectAsStateWithLifecycle()
-    val exploreState by viewModel.explore.collectAsStateWithLifecycle()
-    val mixesState by viewModel.mixes.collectAsStateWithLifecycle()
-    val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
-    val moodGenreShelves by viewModel.moodGenreShelves.collectAsStateWithLifecycle()
     val libraryState by viewModel.library.collectAsStateWithLifecycle()
-    val filter by viewModel.filter.collectAsStateWithLifecycle()
-    val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
-    val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
     val lyricsChecked by viewModel.lyricsChecked.collectAsStateWithLifecycle()
     val lyricsProviderStates by viewModel.lyricsProviderStates.collectAsStateWithLifecycle()
-    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
-    val searchSuggestions by viewModel.suggestions.collectAsStateWithLifecycle()
-    val searchLoadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
     val searchScrollReset by viewModel.searchScrollReset.collectAsStateWithLifecycle()
     val releaseLibrary by viewModel.releaseLibrary.collectAsStateWithLifecycle()
     // Local Music, Downloads and the other device folders draw as release
@@ -930,18 +894,12 @@ private fun MelodriftApp(
     }
 
     val homeListState = rememberLazyListState()
-    val exploreListState = rememberLazyListState()
-    val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
     val historyListState = rememberLazyListState()
     val libraryShowAllGridState = rememberLazyGridState()
-    val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
-    val mixesListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
-        TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
-        TAB_RADIO -> mixesListState
         TAB_LIBRARY -> libraryListState
         else -> searchListState
     }
@@ -949,16 +907,12 @@ private fun MelodriftApp(
     // Pull-to-refresh: the drag lives with the feed, but the indicator is the
     // line under the top bar, so the state has to be visible to both.
     val homePull = rememberPullToRefreshState()
-    val explorePull = rememberPullToRefreshState()
     val libraryPull = rememberPullToRefreshState()
-    val mixesPull = rememberPullToRefreshState()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val currentFeed = when {
         route != null || detail != null -> null
         selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
-        selectedTab == TAB_EXPLORE -> MainViewModel.Feed.EXPLORE
         selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
-        selectedTab == TAB_RADIO -> MainViewModel.Feed.MIXES
         else -> null
     }
     // The lead shelf is listening history, so opening Home after playing
@@ -969,15 +923,10 @@ private fun MelodriftApp(
         // was last fetched is a change to exactly this page.
         if (currentFeed == MainViewModel.Feed.LIBRARY) viewModel.onLibraryShown()
     }
-    LaunchedEffect(currentFeed) {
-        if (currentFeed == MainViewModel.Feed.MIXES) viewModel.onMixesShown()
-    }
 
     val currentPull = when (currentFeed) {
         MainViewModel.Feed.HOME -> homePull
-        MainViewModel.Feed.EXPLORE -> explorePull
         MainViewModel.Feed.LIBRARY -> libraryPull
-        MainViewModel.Feed.MIXES -> mixesPull
         null -> null
     }
     val scrolled by remember(currentListState) {
@@ -1054,21 +1003,16 @@ private fun MelodriftApp(
     // and every glass surface on them recompose once per frame for the length of
     // a fold. Keyed on the labels so a locale change still rebuilds it.
     val homeLabel = stringResource(R.string.home)
-    val playLabel = stringResource(R.string.play)
-    val exploreLabel = stringResource(R.string.explore)
     val libraryLabel = stringResource(R.string.library)
-    val radioLabel = stringResource(R.string.radio)
     val searchLabel = stringResource(R.string.search)
     val historyLabel = stringResource(R.string.history)
     val replayLabel = stringResource(R.string.replay)
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    val tabs = remember(homeLabel, libraryLabel, searchLabel) {
         listOf(
             BottomTab(homeLabel, MelodriftIcons.Home),
-            BottomTab(exploreLabel, MelodriftIcons.TabExplore),
-            BottomTab(radioLabel, MelodriftIcons.TabRadio),
             BottomTab(libraryLabel, MelodriftIcons.TabLibrary),
             BottomTab(searchLabel, MelodriftIcons.TabSearch),
         )
@@ -1086,7 +1030,6 @@ private fun MelodriftApp(
         val songs = allSongs
         val index = allIndex.coerceAtLeast(0)
         playRequestGeneration++
-        activeRadioSeed = null
         scope.launch {
             val c = controller ?: return@launch
             val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
@@ -1122,20 +1065,13 @@ private fun MelodriftApp(
         )
         playFrom(songs, index, source)
     }
-    LaunchedEffect(player.song?.videoId) {
-        if (activeRadioSeed?.first != player.song?.videoId) activeRadioSeed = null
-    }
 
     /**
-     * A song picked on its own — off a home card or a search hit — starts a
-     * station rather than queueing the list it was shown in. Searching
-     * "Perfect" and tapping the top hit otherwise queues twenty covers and
-     * remixes of the same song. Album, artist and playlist pages keep [play],
-     * where the surrounding list *is* the thing the user asked for.
+     * Plays a single tapped track from a one-off list (such as Search or Home)
+     * as a standalone one-off queue.
      */
     val playRadio: (Song, QueueSource) -> Unit = { song, source ->
         playRequestGeneration++
-        activeRadioSeed = null
         scope.launch {
             val c = controller ?: return@launch
             val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
@@ -1148,104 +1084,9 @@ private fun MelodriftApp(
                 source = source,
             )
             c.playSongs(oneOffQueue, 0)
-            // Start radio in the mini-player; the user opens the full view by tapping it.
         }
     }
 
-    /**
-     * Starts the explicit station offered by every song overflow menu.
-     *
-     * The related tracks come from YouTube Music's own RDAMVM watch queue.
-     * Loading happens before the player is touched so a failed request cannot
-     * destroy the queue already playing. Once ready, the whole old queue is
-     * replaced in one Media3 operation.
-     */
-    val startRadio: (Song) -> Unit = { song ->
-        val originalController = controller
-        if (originalController != null) {
-            val request = ++playRequestGeneration
-            // Ignore AutoPlay's tail: it may legitimately grow while the
-            // request is in flight and does not mean the listener chose a
-            // different queue. A new album/song queue does.
-            val originalManualQueue = (0 until originalController.mediaItemCount)
-                .map { originalController.getMediaItemAt(it) }
-                .filterNot { it.fromAutoplay }
-                .map { it.mediaId }
-            scope.launch {
-                val seed = song.copy(
-                    radioName = song.title,
-                    playbackSource = song.title,
-                    playbackSourceType = PlaybackSourceType.SHARED_LINK,
-                    playbackSourceId = song.videoId,
-                )
-                val related = loadAutoplayTracks(
-                    existing = listOf(seed),
-                    seedSong = seed,
-                    limit = INITIAL_RADIO_TRACKS,
-                ).getOrElse {
-                    if (request == playRequestGeneration) {
-                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
-                    }
-                    return@launch
-                }
-                if (related.isEmpty()) {
-                    if (request == playRequestGeneration) {
-                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
-                    }
-                    return@launch
-                }
-                val activeController = controller
-                val activeManualQueue = (0 until activeController.mediaItemCount)
-                    .map { activeController.getMediaItemAt(it) }
-                    .filterNot { it.fromAutoplay }
-                    .map { it.mediaId }
-                if (request != playRequestGeneration || activeManualQueue != originalManualQueue) {
-                    return@launch
-                }
-                // Cancel any armed crossfade/AutoPlay work and erase the old
-                // cold-start snapshot before the visible queue is replaced.
-                activeController.beginRadioQueue()
-                val currentIndex = activeController.currentMediaItemIndex
-                val currentItem = activeController.currentMediaItem
-                if (currentIndex >= 0 && currentItem?.mediaId == song.videoId) {
-                    // Keep the current MediaItem itself untouched. Replacing it,
-                    // even with the same song, reparses the source at position
-                    // zero and audibly stops/restarts the track.
-                    // Station first, old tail after: removing first leaves the
-                    // current track briefly last, and AutoPlay answers that by
-                    // appending this same radio a second time.
-                    activeController.addMediaItems(currentIndex + 1, related.map { it.toMediaItem() })
-                    val oldTail = currentIndex + 1 + related.size
-                    if (oldTail < activeController.mediaItemCount) {
-                        activeController.removeMediaItems(oldTail, activeController.mediaItemCount)
-                    }
-                    if (currentIndex > 0) activeController.removeMediaItems(0, currentIndex)
-                    activeRadioSeed = song.videoId to song.title
-                } else {
-                    activeRadioSeed = null
-                    activeController.playSongs(listOf(seed) + related, 0)
-                }
-                // Make this station — never the queue from before it — what a
-                // fresh process restores, even if it is killed immediately.
-                activeController.commitRadioQueue()
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.radio_started, song.title),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
-    }
-    /**
-     * A Top Picks card: opens the release, or starts the station behind it.
-     *
-     * A station is YouTube Music's own queue for it — the Supermix, the
-     * artist's Mix, a mood playlist's radio — fetched only now, on the tap,
-     * and loaded before the player is touched so a failed request leaves the
-     * current queue playing. It then replaces the queue the way [startRadio]
-     * does, and AutoPlay carries it on past its last track.
-     */
-    val playMood: (TopPickMood, String) -> Unit = { _, _ -> }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
             // The end of what the user queued, not the end of the queue: a song
@@ -1567,14 +1408,6 @@ private fun MelodriftApp(
     } else {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
-    // The Search tab's Library source reads the Local Music folder, so it asks
-    // for the same permission opening that folder does.
-    val onSearchSourceChange: (SearchSource) -> Unit = { source ->
-        if (source == SearchSource.LIBRARY && !LocalMediaRepository.hasStoragePermission(context)) {
-            mediaPermissionLauncher.launch(mediaPermission)
-        }
-        viewModel.setSearchSource(source)
-    }
     // Shared by the Library tab itself and by a shelf's "Show all" page, so a
     // card opens the same way from either.
     val onLibraryItemClick: (ShelfItem) -> Unit = { item ->
@@ -1607,7 +1440,6 @@ private fun MelodriftApp(
                         }
                     }
                 }
-                QueueBulkAction.DOWNLOAD -> false
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -1682,19 +1514,8 @@ private fun MelodriftApp(
     // The player's whole parameter list, kept apart from the sheet that
     // mounts it so the sheet's own setup reads on its own.
     val nowPlaying: @Composable (Song) -> Unit = { song ->
-        val displayedSong = activeRadioSeed
-            ?.takeIf { (videoId, _) -> song.radioName == null && videoId == song.videoId }
-            ?.let { (videoId, name) ->
-                song.copy(
-                    radioName = name,
-                    playbackSource = name,
-                    playbackSourceType = PlaybackSourceType.SHARED_LINK,
-                    playbackSourceId = videoId,
-                )
-            }
-            ?: song
         NowPlayingScreen(
-            song = displayedSong,
+            song = song,
             windowWidth = windowWidth,
             windowHeight = windowHeight,
             menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
@@ -1902,11 +1723,11 @@ private fun MelodriftApp(
                 }
             },
             onOpenPlaybackSource = openSource@{
-                val sourceType = displayedSong.playbackSourceType ?: PlaybackSourceType.QUEUE
-                val sourceTitle = displayedSong.playbackSource
-                    ?: displayedSong.albumName
+                val sourceType = song.playbackSourceType ?: PlaybackSourceType.QUEUE
+                val sourceTitle = song.playbackSource
+                    ?: song.albumName
                     ?: queueLabel
-                val sourceId = displayedSong.playbackSourceId
+                val sourceId = song.playbackSourceId
 
                 // A context link is navigation, not another page stacked over
                 // Now Playing. Clear the current route before restoring it.
@@ -1916,15 +1737,12 @@ private fun MelodriftApp(
                 when (sourceType) {
                     PlaybackSourceType.BROWSE -> {
                         val id = sourceId ?: return@openSource
-                        viewModel.closeMoodGenre()
                         viewModel.openDetail(id, sourceTitle)
                     }
                     PlaybackSourceType.HOME -> {
-                        viewModel.closeMoodGenre()
                         selectedTab = TAB_HOME
                     }
                     PlaybackSourceType.SEARCH -> {
-                        viewModel.closeMoodGenre()
                         selectedTab = TAB_SEARCH
                     }
                     PlaybackSourceType.HISTORY -> {
@@ -1935,7 +1753,7 @@ private fun MelodriftApp(
                         replayLandingPage = ReplayStoryPage.INTRO
                         navigator.push(AppRoute.Replay)
                     }
-                    PlaybackSourceType.EXPLORE -> selectedTab = TAB_EXPLORE
+                    PlaybackSourceType.EXPLORE -> selectedTab = TAB_HOME
                     PlaybackSourceType.SHARED_LINK -> Unit
                     // Handled inside NowPlayingScreen by opening its queue.
                     PlaybackSourceType.QUEUE -> Unit
@@ -1957,15 +1775,11 @@ private fun MelodriftApp(
         )
     }
 
-    // One step back, from anywhere: the page on top of the stack, then a mood
-    // or genre opened inside Explore, then any tab but Home back to Home. Only
-    // Home itself hands back to the system, which is what actually closes or
-    // minimizes the app. The gesture and the bar's back button both come here,
-    // so they can never disagree about what is on top.
-    val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
-        selectedMoodGenre != null || selectedTab != TAB_HOME
+    // One step back, from anywhere: the page on top of the stack, then any tab
+    // other than Home back to Home. Only Home itself hands back to the system.
+    val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (!navigator.pop()) selectedTab = TAB_HOME
     }
 
     Box(
@@ -2126,7 +1940,6 @@ private fun MelodriftApp(
                                     openSongMenu(song)
                                 },
                                 onSongSwipe = onSongSwipe,
-                                onRetry = viewModel::loadHistory,
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute is AppRoute.LibraryShowAll) {
@@ -2146,12 +1959,6 @@ private fun MelodriftApp(
                                     contentPadding = listPadding,
                                 )
                             }
-                        } else if (pageRoute == AppRoute.Moods) {
-                            MoodGridPage(
-                                gridState = moodsGridState,
-                                onClick = playMood,
-                                contentPadding = listPadding,
-                            )
                         } else if (pageRoute == AppRoute.Replay) {
                             ReplayScreen(
                                 state = replay,
@@ -2229,7 +2036,6 @@ private fun MelodriftApp(
                                                 thumbnailUrl = group.thumbnailUrl,
                                                 type = group.type,
                                                 songs = group.songs,
-                                                downloadId = group.downloadId,
                                             ),
                                         )
                                     },
@@ -2435,8 +2241,6 @@ private fun MelodriftApp(
                                 listenerName = null,
                                 // Neither shelf is drawn without its callback.
                                 onTopPickClick = null,
-                                onMoodClick = null,
-                                onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
@@ -2454,254 +2258,33 @@ private fun MelodriftApp(
                                     }
                                 },
                             )
-                            TAB_EXPLORE -> selectedMoodGenre?.let { category ->
-                                MoodGenrePlaylistsScreen(
-                                    title = category.title,
-                                    state = moodGenreShelves,
-                                    listState = moodGenreListState,
-                                    onItemClick = { item ->
-                                        item.videoId?.let { videoId ->
-                                            playRadio(
-                                                Song(
-                                                    videoId = videoId,
-                                                    title = item.title,
-                                                    artist = item.subtitle,
-                                                    thumbnailUrl = item.thumbnailUrl,
-                                                    isVideo = item.isVideo,
-                                                ),
-                                                QueueSource(
-                                                    category.title,
-                                                    PlaybackSourceType.EXPLORE,
-                                                    category.browseId,
-                                                ),
-                                            )
-                                        } ?: item.browseId?.let { browseId ->
-                                            viewModel.openDetail(
-                                                browseId = browseId,
-                                                title = item.title,
-                                                subtitle = item.subtitle,
-                                                thumbnailUrl = item.thumbnailUrl,
-                                            )
-                                        }
-                                    },
-                                    onRetry = { viewModel.openMoodGenre(category) },
-                                    contentPadding = listPadding,
-                                )
-                            } ?: ExploreScreen(
-                                state = exploreState,
-                                listState = exploreListState,
-                                onCategoryClick = viewModel::openMoodGenre,
-                                onRetry = viewModel::loadExplore,
-                                refreshing = MainViewModel.Feed.EXPLORE in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
-                                pullState = explorePull,
-                                contentPadding = listPadding,
-                            )
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
-                                filter = filter,
+                                onSubmit = viewModel::submitSearch,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                onFilterChange = viewModel::onFilterChange,
-                                results = results,
-                                loadingMore = searchLoadingMore,
-                                onLoadMore = viewModel::loadMoreSearchResults,
                                 listState = searchListState,
                                 scrollResetTrigger = searchScrollReset,
                                 focusRequested = searchFocusRequested,
                                 onFocusHandled = { searchFocusRequested = false },
-                                // Search hits are alternatives to each other, not a running
-                                // order — play the one tapped and build a station from it.
-                                onSongClick = { songs, index ->
-                                    songs.getOrNull(index)?.let { song ->
-                                        viewModel.recordEntity(SearchHistoryEntity(
-                                            id = song.videoId,
-                                            title = song.title,
-                                            subtitle = song.artist.ifEmpty { "" },
-                                            artworkUrl = song.thumbnailUrl,
-                                            entityType = EntityType.TRACK,
-                                        ))
-                                        playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                                    }
-                                },
-                                onSongLongPress = openSongMenu,
-                                onSongSwipe = onSongSwipe,
-                                onTopResultPlay = { song ->
-                                    viewModel.recordEntity(SearchHistoryEntity(
-                                        id = song.videoId,
-                                        title = song.title,
-                                        subtitle = song.artist.ifEmpty { "" },
-                                        artworkUrl = song.thumbnailUrl,
-                                        entityType = EntityType.TRACK,
-                                    ))
-                                    playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                                },
-                                onTopResultPlaylist = { song ->
-                                    viewModel.recordEntity(SearchHistoryEntity(
-                                        id = song.videoId,
-                                        title = song.title,
-                                        subtitle = song.artist.ifEmpty { "" },
-                                        artworkUrl = song.thumbnailUrl,
-                                        entityType = EntityType.TRACK,
-                                    ))
-                                    if (song.localUri != null) {
-                                        offlinePlaylistTarget = song
-                                    } else {
-                                        viewModel.loadPlaylists()
-                                        playlistTarget = song
-                                    }
-                                },
-                                onBrowseClick = { item ->
-                                    viewModel.recordEntity(SearchHistoryEntity(
-                                        id = item.browseId ?: "",
-                                        title = item.title,
-                                        subtitle = item.subtitle.ifBlank { "" },
-                                        artworkUrl = item.thumbnailUrl,
-                                        entityType = when (item.type) {
-                                            BrowseType.ALBUM -> EntityType.ALBUM
-                                            BrowseType.ARTIST -> EntityType.ARTIST
-                                            BrowseType.PLAYLIST -> EntityType.PLAYLIST
-                                            BrowseType.OTHER -> EntityType.OTHER
-                                        },
-                                    ))
-                                    viewModel.openDetail(
-                                        browseId = item.browseId,
-                                        title = item.title,
-                                        subtitle = item.subtitle,
-                                        thumbnailUrl = item.thumbnailUrl,
-                                        type = item.type,
-                                    )
-                                },
-                                onBrowseLongPress = { item ->
-                                    // A search row does say what it is, so its own type is
-                                    // better than what the browse id can be read to mean.
-                                    if (item.type != BrowseType.ARTIST) {
-                                        openBrowseMenu(
-                                            BrowseTarget(
-                                                browseId = item.browseId,
-                                                title = item.title,
-                                                subtitle = item.subtitle,
-                                                thumbnailUrl = item.thumbnailUrl,
-                                                type = item.type,
-                                            ),
-                                        )
-                                    }
-                                },
-                                history = searchHistory,
-                                suggestions = searchSuggestions,
-                                typeaheadResults = viewModel.typeaheadResults.collectAsStateWithLifecycle().value,
-                                onSubmit = viewModel::submitSearch,
-                                // Suggestions land in search history via searchFor → recordSearch.
-                                // History items (onHistoryClick) navigate/play without re-logging.
-                                onSuggestionClick = viewModel::searchFor,
-                                onHistoryClick = { entity ->
-                                    // Tap a history entity: navigate to it or play it directly.
-                                    // Do NOT recordEntity here — tapping an existing history item
-                                    // must not update its timestamp and push it to the top.
-                                    when (entity.entityType) {
-                                        EntityType.TRACK -> {
-                                            // Play the track by its video id
-                                            playRadio(
-                                                dev.heyshaquib.melodrift.data.model.Song(
-                                                    videoId = entity.id,
-                                                    title = entity.title,
-                                                    artist = entity.subtitle,
-                                                    thumbnailUrl = entity.artworkUrl,
-                                                ),
-                                                QueueSource(entity.title, PlaybackSourceType.SEARCH),
-                                            )
-                                        }
-                                        EntityType.ALBUM, EntityType.ARTIST, EntityType.PLAYLIST, EntityType.OTHER -> {
-                                            viewModel.openDetail(
-                                                browseId = entity.id,
-                                                title = entity.title,
-                                                subtitle = entity.subtitle,
-                                                thumbnailUrl = entity.artworkUrl,
-                                            )
-                                        }
-                                    }
-                                },
-                                onHistoryRemove = viewModel::removeSearch,
-                                onHistoryClear = viewModel::clearSearchHistory,
-                                onTypeaheadLongPress = openSongMenu,
-                                contentPadding = listPadding,
-                                // Snug under the bar rather than a page's breathing
-                                // gap below it: the field is in the bar (see the bar's
-                                // accessory), so what comes next is the field's own
-                                // suggestions and filters, and a gap reads as a break.
-                                topPadding = topBarHeight() + 4.dp,
-                                showField = false,
-                                // The settings page's own two-state selector, so the
-                                // app has one look for "pick one of these".
-                                sourceSwitcher = {
-                                    SegmentedControl(
-                                        options = listOf(
-                                            stringResource(R.string.search_source_youtube),
-                                            stringResource(R.string.library),
-                                            stringResource(R.string.search_source_addons),
-                                        ),
-                                        selectedIndex = searchSource.ordinal,
-                                        onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
-                                    )
-                                },
-                                searchingLibrary = searchSource == SearchSource.LIBRARY,
                                 libraryResults = libraryResults,
-                                searchingAddons = searchSource == SearchSource.ADDONS,
-                                addonResults = addonResults,
-                                isBlocked = { false },
-                                onBlockedSongClick = {},
-                                addonHistory =viewModel.addonSearchHistory.collectAsStateWithLifecycle().value,
-                                onAddonHistoryClick = { term ->
-                                    viewModel.onQueryChange(term)
-                                    viewModel.submitSearch()
-                                },
-                                onAddonHistoryRemove = viewModel::removeAddonSearch,
-                                onAddonHistoryClear = viewModel::clearAddonSearchHistory,
-                                // The same queue opening the Local Music folder and
-                                // tapping the row there would give.
-                                onLibrarySongClick = { songs, index ->
+                                onSongClick = { songs, index ->
                                     playFrom(
                                         songs,
                                         index,
-                                        if (searchSource == SearchSource.ADDONS) {
-                                            QueueSource(
-                                                context.getString(R.string.search_source_addons),
-                                                PlaybackSourceType.BROWSE,
-                                                "addons:search",
-                                            )
-                                        } else {
-                                            QueueSource(
-                                                context.getString(R.string.local_music),
-                                                PlaybackSourceType.BROWSE,
-                                                "local:all",
-                                            )
-                                        },
+                                        QueueSource(
+                                            context.getString(R.string.local_music),
+                                            PlaybackSourceType.BROWSE,
+                                            "local:all",
+                                        ),
                                     )
                                 },
-                            )
-                            TAB_RADIO -> MixesScreen(
-                                title = radioLabel,
-                                state = mixesState,
-                                listState = mixesListState,
-                                // A mix opens as the playlist it is, as its card
-                                // does on Home and in the web player.
-                                onItemClick = { item ->
-                                    item.browseId?.let { browseId ->
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
-                                    }
-                                },
-                                onItemLongPress = onShelfLongPress,
-                                onRetry = viewModel::loadMixes,
-                                refreshing = MainViewModel.Feed.MIXES in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
-                                pullState = mixesPull,
+                                onSongLongPress = openSongMenu,
+                                onSongSwipe = onSongSwipe,
                                 contentPadding = listPadding,
+                                topPadding = topBarHeight() + 4.dp,
+                                showField = false,
                             )
                             else -> LibraryScreen(
                                 state = libraryState,
@@ -2825,7 +2408,6 @@ private fun MelodriftApp(
                         AppRoute.History -> stringResource(R.string.history)
                         is AppRoute.LibraryShowAll -> route.shelf.title
                         is AppRoute.ArtistShelf -> route.shelf.title
-                        AppRoute.Moods -> stringResource(R.string.find_your_mood)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
@@ -2833,12 +2415,9 @@ private fun MelodriftApp(
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                         AppRoute.Replay -> stringResource(R.string.replay)
                         null -> when {
-                            detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
+                            detail != null && detailActiveShelf != null -> detailActiveShelf.title
                             detail != null -> detail.title
-                            selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
-                                if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
+                            else -> tabs[selectedTab].label
                         }
                     },
                     // Every page, in either material, uses separated floating
@@ -2857,7 +2436,6 @@ private fun MelodriftApp(
                             route != null -> true
                             detail != null && detailActiveShelf != null -> true
                             detail != null -> detailScrolled
-                            selectedMoodGenre != null -> true
                             else -> scrolled || selectedTab == TAB_SEARCH
                         }
                     },
@@ -2866,17 +2444,17 @@ private fun MelodriftApp(
                     // The same step the back gesture takes — see [goBack] —
                     // offered on anything pushed over a tab.
                     onBack = when {
-                        route != null || detail != null || selectedMoodGenre != null -> goBack
+                        route != null || detail != null -> goBack
                         else -> null
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
                     // Only on the Search tab itself, not on anything pushed over it.
                     accessory = if (
-                        selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                        selectedTab == TAB_SEARCH && route == null && detail == null
                     ) {
                         {
                             // The search field lives up here in the bar, beside the
-                            // account photo, so it answers the nav bar's Search tap
+                            // settings button, so it answers the nav bar's Search tap
                             // itself: focus and keyboard, the way the page used to.
                             val keyboard = LocalSoftwareKeyboardController.current
                             LaunchedEffect(searchFocusRequested) {
@@ -2891,15 +2469,6 @@ private fun MelodriftApp(
                                 onQueryChange = viewModel::onQueryChange,
                                 onSubmit = viewModel::submitSearch,
                                 focusRequester = searchFieldFocus,
-                                placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.LIBRARY) {
-                                        SharedRes.string.search_library_hint
-                                    } else if (searchSource == SearchSource.ADDONS) {
-                                        SharedRes.string.search_addons_hint
-                                    } else {
-                                        SharedRes.string.search_hint
-                                    },
-                                ),
                             )
                         }
                     } else null,
@@ -3063,13 +2632,16 @@ private fun MelodriftApp(
                 // routes and release pages alike — goes with it.
                 val onTabSelected: (Int) -> Unit = { index ->
                     navigator.clear()
-                    viewModel.closeMoodGenre()
                     selectedTab = index
 
-                    // Every search tab tap resets the field, focuses it, and opens
-                    // the keyboard through SearchScreen's focus request.
+                    // Every search tab tap resets the field, requests audio access if
+                    // still ungranted, focuses it, and opens the keyboard.
                     if (index == TAB_SEARCH) {
+                        if (!LocalMediaRepository.hasStoragePermission(context)) {
+                            mediaPermissionLauncher.launch(mediaPermission)
+                        }
                         viewModel.onQueryChange("")
+                        viewModel.loadLibrarySongs()
                         searchFocusRequested = true
                     }
                 }
@@ -3080,7 +2652,7 @@ private fun MelodriftApp(
                 /** Scroll the current tab's list back to top when the active tab is tapped (excludes Search). */
                 val onActiveTabTap: () -> Unit = fun() {
                     // Capture overlay state at tap time, before any navigation handler clears it.
-                    if (route != null || detail != null || selectedMoodGenre != null) return
+                    if (route != null || detail != null) return
                     if (selectedTab == TAB_SEARCH) return
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
@@ -3220,7 +2792,6 @@ private fun MelodriftApp(
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },
                 onAddToQueue = { addToQueue(song); songActions = null },
-                onStartRadio = { startRadio(song); songActions = null },
                 onToggleLike = { toggleLikeOf(song) },
                 onToggleDislike = {
                     val previousStatus = viewModel.toggleDislike(song.videoId)
@@ -3729,7 +3300,6 @@ private fun MelodriftApp(
                 loading = false,
                 song = target,
                 startCreating = target == null,
-                offline = true,
                 onDismiss = dismiss,
                 onAdd = { picked ->
                     target?.let { song ->
@@ -3817,7 +3387,6 @@ private fun MelodriftApp(
                             )
                         }
                     },
-                onDownloadAll = null,
                 onShare = null,
                 isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
                 onTogglePin = pinnableId?.let { id ->
@@ -3852,7 +3421,6 @@ private fun MelodriftApp(
                         OfflinePlaylists.delete(p.browseId)
                     }
                 },
-                onDeleteDownload = null,
             )
         }
         // In a recompose scope of its own, as the track menu's is.
@@ -3920,7 +3488,10 @@ private fun MelodriftApp(
             ) { it },
         ) {
             OnboardingScreen(
-                onFinish = AppSettings::setOnboardingComplete,
+                onFinish = {
+                    viewModel.loadLibrarySongs()
+                    AppSettings.setOnboardingComplete()
+                },
             )
         }
 
@@ -4306,10 +3877,8 @@ private object PlayerSheetShape : Shape {
 }
 
 private const val TAB_HOME = 0
-private const val TAB_EXPLORE = 1
-private const val TAB_RADIO = 2
-private const val TAB_LIBRARY = 3
-private const val TAB_SEARCH = 4
+private const val TAB_LIBRARY = 1
+private const val TAB_SEARCH = 2
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

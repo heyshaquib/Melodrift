@@ -15,7 +15,6 @@ import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.playback.PlaybackPosition
 import dev.heyshaquib.melodrift.sharedui.resources.*
 import dev.heyshaquib.melodrift.ui.LyricsProviderState
-import dev.heyshaquib.melodrift.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import org.jetbrains.compose.resources.stringArrayResource
@@ -24,12 +23,12 @@ import org.jetbrains.compose.resources.stringResource
 // The player's lyrics and queue, standing on their own outside it: what a
 // window shows in a column beside the page, the way Apple Music's sidebar
 // does, while the player itself stays closed. The same pieces the landscape
-// player lays out in its right-hand pane, so a line lights, a row drags and a
-// translation arrives exactly as they do in there.
+// player lays out in its right-hand pane, so a line lights and a row drags
+// exactly as they do in there.
 
 /**
- * The lyric sheet with its provider line and its romanization and translation
- * toggles — the landscape player's lyrics pane, without the player around it.
+ * The lyric sheet with its source status line — the landscape player's lyrics
+ * pane, without the player around it.
  *
  * [position] is read only by the panel itself, for the same reason the player
  * passes it down as an object: a tick recomposes the lines, not this.
@@ -47,7 +46,6 @@ fun LyricsSidePanel(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = rememberHaptics()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val lyricsPlayhead = rememberLyricPlayhead(position)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
@@ -57,13 +55,12 @@ fun LyricsSidePanel(
     val lyricsLoadingText = remember(song.videoId, lyricsLoadingLines) {
         lyricsLoadingLines.randomOrNull().orEmpty()
     }
-    val lyricsTranslation = rememberLyricsTranslation(
-        trackId = song.videoId,
+    val displayedLyrics = lyrics.orEmpty()
+    val lyricsStatus = rememberLyricsStatus(
         lyrics = lyrics,
         lyricsSource = lyricsSource,
         lyricsUnavailable = lyricsUnavailable,
         loadingText = lyricsLoadingText,
-        haptics = haptics,
     )
     // The provider drawer frosts this column, not the page beside it.
     val haze = remember { HazeState() }
@@ -72,55 +69,31 @@ fun LyricsSidePanel(
     Box(modifier) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             LandscapeLyricsPane(
-                hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
+                hasLyrics = displayedLyrics.isNotEmpty(),
                 placeholder = if (lyricsUnavailable) {
                     stringResource(Res.string.lyrics_not_available)
                 } else {
                     lyricsLoadingText
                 },
-                status = lyricsTranslation.status,
+                status = lyricsStatus,
                 onStatusClick = { showLyricsProviders = true },
-                romanizationToggle = {
-                    RomanizationToggleButton(
-                        state = lyricsTranslation.romanizationState,
-                        showingRomanization = lyricsTranslation.showingRomanization,
-                        enabled = !lyrics.isNullOrEmpty(),
-                        onClick = lyricsTranslation.toggleRomanization,
-                    )
-                },
-                translationToggle = {
-                    TranslationToggleButton(
-                        state = lyricsTranslation.translationState,
-                        showingTranslation = lyricsTranslation.showingTranslation,
-                        enabled = !lyrics.isNullOrEmpty(),
-                        onClick = lyricsTranslation.toggleTranslation,
-                    )
-                },
             ) { panelModifier ->
-                LyricsTranslationMotion(
-                    trigger = lyricsTranslation.transition,
-                    reduceMotion = lyricsTranslation.reduceMotion,
-                    modifier = panelModifier,
-                ) { particleProgress ->
-                    // Controls always open, as in the landscape player: there
-                    // is no transport hidden behind these lines for a tap to
-                    // bring back.
-                    LyricsPanel(
-                        lines = lyrics.orEmpty(),
-                        subLines = lyricsTranslation.subLines,
-                        trackKey = song.videoId,
-                        playhead = lyricsPlayhead,
-                        looking = !lyricsUnavailable,
-                        isPlaying = isPlaying && position.advancing,
-                        onSeekToLine = seekToLyric,
-                        controlsOpen = true,
-                        onRevealControls = {},
-                        onHideControls = {},
-                        translationProgress = particleProgress,
-                        centerFocus = true,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                // Controls always open, as in the landscape player: there
+                // is no transport hidden behind these lines for a tap to
+                // bring back.
+                LyricsPanel(
+                    lines = displayedLyrics,
+                    trackKey = song.videoId,
+                    playhead = lyricsPlayhead,
+                    looking = !lyricsUnavailable,
+                    isPlaying = isPlaying && position.advancing,
+                    onSeekToLine = seekToLyric,
+                    controlsOpen = true,
+                    onRevealControls = {},
+                    onHideControls = {},
+                    centerFocus = true,
+                    modifier = panelModifier.fillMaxSize(),
+                )
             }
         }
         if (showLyricsProviders) {

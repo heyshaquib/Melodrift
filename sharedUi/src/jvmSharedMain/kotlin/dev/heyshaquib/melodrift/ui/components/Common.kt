@@ -27,7 +27,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
@@ -294,17 +293,6 @@ fun SongRow(
      * wash it stops being legible as a second line and starts disappearing.
      */
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    /**
-     * What the badge on an already-downloaded row is tinted, or null to leave
-     * those rows unmarked.
-     *
-     * Null is for the Downloads page itself, where every row qualifies and the
-     * badge would say nothing. The colour is a parameter for the same reason
-     * [subtitleColor] is: a page tinted from its artwork draws its accent from
-     * the sleeve, and the theme's primary against that wash is exactly the
-     * kind of thing that reads as pasted on.
-     */
-    downloadedTint: Color? = MaterialTheme.colorScheme.primary,
     /** Whether this row is the current item in the player's queue. */
     isCurrent: Boolean = false,
     /** Distinguishes active playback from the same current item while paused. */
@@ -313,18 +301,8 @@ fun SongRow(
     activeTint: Color = MaterialTheme.colorScheme.primary,
     /** Search results use artwork bars instead of the usual current-song icon. */
     searchPlayingStyle: Boolean = false,
-    /** True while a Downloads row belongs to the current multi-selection. */
+    /** True while a selection row belongs to the current multi-selection. */
     selected: Boolean = false,
-    /**
-     * Leads the artist line with the tier the row's source offered — Lossless,
-     * Hi-Res Lossless, Dolby Atmos, High quality — for lists where rows from
-     * different catalogues sit side by side: the Addons search.
-     */
-    showSourceQuality: Boolean = false,
-    /**
-     * A control of the page's own, drawn just ahead of the ⋮ — the Cached
-     * songs folder's per-track download button. Null on every other list.
-     */
     trailing: (@Composable () -> Unit)? = null,
 ) {
     SwipeToQueueBox(
@@ -339,13 +317,11 @@ fun SongRow(
             modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else modifier,
             trackNumber = trackNumber,
             subtitleColor = subtitleColor,
-            downloadedTint = downloadedTint,
             isCurrent = isCurrent,
             isPlaying = isPlaying,
             activeTint = activeTint,
             searchPlayingStyle = searchPlayingStyle,
             selected = selected,
-            showSourceQuality = showSourceQuality,
             trailing = trailing,
         )
     }
@@ -480,13 +456,11 @@ private fun SongRowContent(
     modifier: Modifier = Modifier,
     trackNumber: Int? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    downloadedTint: Color? = MaterialTheme.colorScheme.primary,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     activeTint: Color = MaterialTheme.colorScheme.primary,
     searchPlayingStyle: Boolean = false,
     selected: Boolean = false,
-    showSourceQuality: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val titleColor by animateColorAsState(
@@ -568,26 +542,13 @@ private fun SongRowContent(
                 song.artist.takeIf { it.isNotBlank() },
                 song.downloadFormat,
             ).joinToString(" · ")
-            val quality = if (showSourceQuality) song.sourceQualityBadge() else null
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (quality != null) {
-                    SourceQualityBadge(
-                        quality = quality,
-                        color = subtitleColor,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Text(
-                    text = if (quality != null && subtitle.isNotEmpty()) " · $subtitle" else subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = subtitleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (downloadedTint != null) {
-            DownloadedBadge(song.videoId, downloadedTint)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = subtitleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (selected) {
             Spacer(Modifier.width(8.dp))
@@ -757,31 +718,6 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
             }
         }
     }
-}
-
-/**
- * The mark on a row whose track is already on disk.
- *
- * Sized under the row's "more" glyph on purpose: this is a statement about the
- * track, not something to press, and a status mark that matches an affordance
- * in weight invites a tap that does nothing.
- *
- * Reads the downloads the app keeps in memory ([AppUiHost.downloadedIds]) rather than touching the filesystem — a list cannot
- * afford a file check per row, and the map is kept honest by the disk check
- * every real read of a download goes through. The cost of that trade is a row
- * that can claim a file a file manager has since deleted, until something asks
- * for it and the record is pruned.
- */
-@Composable
-fun DownloadedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier) {
-    if (videoId !in AppUi.host.downloadedIds()) return
-    Spacer(Modifier.width(8.dp))
-    Icon(
-        Icons.Rounded.DownloadDone,
-        contentDescription = stringResource(Res.string.downloaded),
-        tint = tint,
-        modifier = modifier.size(16.dp),
-    )
 }
 
 /**

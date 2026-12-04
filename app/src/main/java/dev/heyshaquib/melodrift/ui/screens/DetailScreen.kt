@@ -420,7 +420,6 @@ fun DetailScreen(
     }
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
 
-    val downloadedTint: Color? = null
     val fullBleedArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
 
     // Opening the search carries the page up to it, so the field lands just
@@ -507,7 +506,6 @@ fun DetailScreen(
                         // A folder's credit says where its tracks live, not who made them.
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
-                        onDownloadAll = null,
                     )
                 }
             }
@@ -646,7 +644,6 @@ fun DetailScreen(
                                                 palette = palette,
                                                 onClick = { onSongClick(top, top.indexOf(song)) },
                                                 onLongPress = { onSongLongPress(song) },
-                                                downloadedTint = downloadedTint,
                                                 isCurrent = isCurrentRow(song),
                                                 isPlaying = isCurrentRow(song) && isPlaying,
                                             )
@@ -689,7 +686,6 @@ fun DetailScreen(
                             // what the filter — or a sort — left standing.
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
                             subtitleColor = palette.onBackgroundVariant,
-                            downloadedTint = downloadedTint,
                             isCurrent = isCurrent,
                             isPlaying = isCurrent && isPlaying,
                             activeTint = palette.accent,
@@ -725,7 +721,6 @@ fun DetailScreen(
                         onClick = { onSongClick(suggested, index) },
                         onLongPress = { onSongLongPress(song) },
                         onAdd = { onAddSuggested(song) },
-                        downloadedTint = downloadedTint,
                         isCurrent = isSuggestedCurrent(song),
                         isPlaying = isSuggestedCurrent(song) && isPlaying,
                     )
@@ -824,8 +819,6 @@ private fun ReleaseHeader(
     onShuffle: () -> Unit,
     onArtistClick: ((String, String) -> Unit)?,
     onToggleLibrary: (() -> Unit)?,
-    /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
-    onDownloadAll: (() -> Unit)? = null,
 ) {
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
     // Every row on a release carries the same credit — see [pageCredit] — so
@@ -1732,7 +1725,6 @@ private fun CompactSongRow(
     palette: ArtworkPalette,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
-    downloadedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
@@ -1789,7 +1781,6 @@ private fun SuggestedSongRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onAdd: () -> Unit,
-    downloadedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {

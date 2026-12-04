@@ -71,7 +71,6 @@ import dev.heyshaquib.melodrift.data.model.ShelfItem
 import dev.heyshaquib.melodrift.data.model.ShelfLayout
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.TopPick
-import dev.heyshaquib.melodrift.data.model.TopPickMood
 import dev.heyshaquib.melodrift.data.model.UiState
 import java.util.Locale
 import dev.heyshaquib.melodrift.data.model.artworkAt
@@ -145,11 +144,7 @@ fun HomeScreen(
     listenerName: String? = null,
     onTopPickClick: ((TopPick, String) -> Unit)? = null,
     onTopPickLongPress: ((TopPick) -> Unit)? = null,
-    /** A Find Your Mood tile, and its name. The shelf is only drawn when this is set. */
-    onMoodClick: ((TopPickMood, String) -> Unit)? = null,
-    /** Find Your Mood's Show all: every mood and activity. */
-    onMoodsShowAll: () -> Unit = {},
-    /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
+    /** Whether the Top Picks artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
     replayYear: ReplayYearBadge? = null,
@@ -216,8 +211,6 @@ fun HomeScreen(
                     }
                     itemsIndexedShelves(
                         shelves = state.data,
-                        onMoodClick = onMoodClick,
-                        onMoodsShowAll = onMoodsShowAll,
                         onItemClick = onItemClick,
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
@@ -259,14 +252,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     onItemLongPress: ((ShelfItem) -> Unit)?,
     currentSong: Song?,
     isPlaying: Boolean,
-    onMoodClick: ((TopPickMood, String) -> Unit)? = null,
-    onMoodsShowAll: () -> Unit = {},
 ) {
     shelves.forEachIndexed { index, shelf ->
-        // Find Your Mood follows the lead shelf, as on Apple Music's Home.
-        if (index == 1 && onMoodClick != null) {
-            item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
-        }
         item(key = shelf.title + index) {
             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
             // Listen again and Quick picks are lists on the web player, as
@@ -656,10 +643,6 @@ internal fun localizeShelfSubtitle(subtitle: String): String {
             trimmed.equals("Từ cộng đồng", ignoreCase = true) ||
             trimmed.equals("コミュニティより", ignoreCase = true) ->
             stringResource(Res.string.shelf_from_the_community)
-        trimmed.equals("YouTube Charts", ignoreCase = true) ||
-            trimmed.equals("Bảng xếp hạng YouTube", ignoreCase = true) ||
-            trimmed.equals("YouTube チャート", ignoreCase = true) ->
-            stringResource(Res.string.shelf_youtube_charts)
         else -> subtitle
     }
 }

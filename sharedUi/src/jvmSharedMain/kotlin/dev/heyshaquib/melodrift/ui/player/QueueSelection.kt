@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** Personal library actions; none edits the playback queue or enters Undo history. */
-enum class QueueBulkAction { PLAYLIST, DOWNLOAD }
+enum class QueueBulkAction { PLAYLIST }
 
 internal val QueueTracks.rows: List<QueueTrack>
     get() = history + user + context + autoplay
@@ -170,7 +170,7 @@ internal fun QueueSelectionBar(
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
-            // Capped so the three actions stay grouped on tablets and unfolded foldables.
+            // Capped so the actions stay grouped on tablets and unfolded foldables.
             Row(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BulkActionButton(MelodriftIcons.Plus, stringResource(Res.string.queue_add_to_playlist), enabled) {
                     run { onAction(songs, QueueBulkAction.PLAYLIST) }
@@ -178,9 +178,6 @@ internal fun QueueSelectionBar(
                 BulkActionButton(Icons.Rounded.Delete, stringResource(Res.string.queue_selection_remove), enabled) {
                     val identities = selectedQueueEntryIdentities(selected, timeline)
                     run { onRemoveSelected(identities); true }
-                }
-                BulkActionButton(MelodriftIcons.Download, stringResource(Res.string.queue_download), enabled) {
-                    run { onAction(songs, QueueBulkAction.DOWNLOAD) }
                 }
             }
         }

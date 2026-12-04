@@ -334,8 +334,6 @@ internal fun LazyListScope.localFolderItems(
                     activeTint = palette.accent,
                     subtitleColor = palette.onBackgroundVariant,
                     rowBackground = Color.Transparent,
-                    // Every row here is on the device already.
-                    downloadedTint = null,
                     onClick = { songClick(index) },
                     onLongPress = { songHold(song) },
                     onMore = { onSongLongPress(song) },

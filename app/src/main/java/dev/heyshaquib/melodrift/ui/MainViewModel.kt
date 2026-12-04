@@ -19,21 +19,13 @@ import dev.heyshaquib.melodrift.data.model.HomeShelf
 import dev.heyshaquib.melodrift.data.model.LibraryPage
 import dev.heyshaquib.melodrift.data.model.LibraryState
 import dev.heyshaquib.melodrift.data.model.LikeStatus
-import dev.heyshaquib.melodrift.data.model.MoodGenre
-import dev.heyshaquib.melodrift.data.model.MoodGenreSection
 import dev.heyshaquib.melodrift.data.model.PLAYLISTS_SHELF
 import dev.heyshaquib.melodrift.data.model.PlaylistPrivacy
-import dev.heyshaquib.melodrift.data.model.SearchFilter
-import dev.heyshaquib.melodrift.data.model.SearchResult
 import dev.heyshaquib.melodrift.data.model.ShelfItem
-import dev.heyshaquib.melodrift.data.model.KeyedMix
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.SongMenu
 import dev.heyshaquib.melodrift.data.model.UiState
 import dev.heyshaquib.melodrift.data.model.UserPlaylist
-import dev.heyshaquib.melodrift.data.model.SearchHistoryEntity
-import dev.heyshaquib.melodrift.data.model.EntityType
-import dev.heyshaquib.melodrift.data.settings.SearchHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,9 +46,6 @@ import dev.heyshaquib.melodrift.data.OfflinePlaylists
 import dev.heyshaquib.melodrift.data.matchesSearch
 import java.util.concurrent.ConcurrentHashMap
 
-/** What the Search tab searches: YouTube Music, or the Local Music folder on this device. */
-enum class SearchSource { YOUTUBE, LIBRARY, ADDONS }
-
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Success(emptyList()))
@@ -72,65 +61,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _topPicksLoading = MutableStateFlow(false)
     val topPicksLoading: StateFlow<Boolean> = _topPicksLoading.asStateFlow()
 
-    private val _explore = MutableStateFlow<UiState<List<MoodGenreSection>>>(
-        UiState.Error(app.getString(R.string.nothing_to_explore)),
-    )
-    val explore: StateFlow<UiState<List<MoodGenreSection>>> = _explore.asStateFlow()
-
-    private val _mixes = MutableStateFlow<UiState<List<KeyedMix>>>(UiState.Success(emptyList()))
-    val mixes: StateFlow<UiState<List<KeyedMix>>> = _mixes.asStateFlow()
-
-    private val _selectedMoodGenre = MutableStateFlow<MoodGenre?>(null)
-    val selectedMoodGenre: StateFlow<MoodGenre?> = _selectedMoodGenre.asStateFlow()
-
-    private val _moodGenreShelves = MutableStateFlow<UiState<List<HomeShelf>>>(
-        UiState.Error(app.getString(R.string.nothing_to_explore)),
-    )
-    val moodGenreShelves: StateFlow<UiState<List<HomeShelf>>> = _moodGenreShelves.asStateFlow()
-
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _results = MutableStateFlow<UiState<List<SearchResult>>?>(null)
-    val results: StateFlow<UiState<List<SearchResult>>?> = _results.asStateFlow()
-
-    private val _filter = MutableStateFlow(SearchFilter.ALL)
-    val filter: StateFlow<SearchFilter> = _filter.asStateFlow()
-
-    private val _searchLoadingMore = MutableStateFlow(false)
-    val searchLoadingMore: StateFlow<Boolean> = _searchLoadingMore.asStateFlow()
-
-    /** Increments once per first-page request so the UI can reset its list. */
+    /** Increments once per search submission/clear so the UI can reset its list. */
     private val _searchScrollReset = MutableStateFlow(0)
     val searchScrollReset: StateFlow<Int> = _searchScrollReset.asStateFlow()
 
-    private val _suggestions = MutableStateFlow<List<String>>(emptyList())
-    val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
-
-    private val _typeaheadResults = MutableStateFlow<List<SearchResult>>(emptyList())
-    val typeaheadResults: StateFlow<List<SearchResult>> = _typeaheadResults.asStateFlow()
-
-    /** Where the Search tab looks — defaults to on-device library in offline mode. */
-    private val _searchSource = MutableStateFlow(SearchSource.LIBRARY)
-    val searchSource: StateFlow<SearchSource> = _searchSource.asStateFlow()
-
-    private val _addonResults = MutableStateFlow<UiState<List<Song>>?>(null)
-    val addonResults: StateFlow<UiState<List<Song>>?> = _addonResults.asStateFlow()
-
-    val addonSearchHistory: StateFlow<List<String>> = SearchHistory.addonRecent
-
-    fun removeAddonSearch(query: String) = SearchHistory.removeAddonQuery(query)
-
-    fun clearAddonSearchHistory() = SearchHistory.clearAddonQueries()
-
-    /** Every track in the Local Music folder, read when the Library source is picked. */
+    /** Every track in the Local Music library, read for on-device Search. */
     private val _librarySongs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
 
     /**
-     * The Library source's answer for the current query: the Local Music
-     * folder narrowed by the same match its own filter box uses, so the two
-     * places never disagree about what is on the device. Null while the field
-     * is empty — there is nothing asked yet.
+     * Local search results matching [query]. Null while the query is blank.
      */
     val libraryResults: StateFlow<UiState<List<Song>>?> = combine(_librarySongs, _query) { state, query ->
         val term = query.trim()
@@ -589,35 +531,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onHomeShown() = Unit
 
-    enum class Feed { HOME, EXPLORE, LIBRARY, MIXES }
+    enum class Feed { HOME, LIBRARY }
 
     private val _refreshing = MutableStateFlow(emptySet<Feed>())
     val refreshing: StateFlow<Set<Feed>> = _refreshing.asStateFlow()
 
     fun refresh(feed: Feed) = Unit
-
-    fun loadExplore() {
-        _explore.value = UiState.Error(text(R.string.nothing_to_explore))
-    }
-
-    fun onExploreShown() = Unit
-
-    fun loadMixes() {
-        _mixes.value = UiState.Success(emptyList())
-    }
-
-    fun onMixesShown() = Unit
-
-    fun openMoodGenre(item: MoodGenre) {
-        _selectedMoodGenre.value = item
-        _moodGenreShelves.value = UiState.Error(text(R.string.nothing_to_explore))
-    }
-
-    fun closeMoodGenre(): Boolean {
-        if (_selectedMoodGenre.value == null) return false
-        _selectedMoodGenre.value = null
-        return true
-    }
 
     /** Tapping a tab should leave any pushed page behind. */
     fun clearDetail() {
@@ -638,149 +557,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadLibrary() = Unit
 
     fun loadHistory() {
-        _history.value = UiState.Error(text(R.string.history_empty))
+        _history.value = UiState.Success(emptyList())
     }
 
     fun removeFromHistory(token: String, onSuccess: () -> Unit = {}, onFailure: (Throwable) -> Unit = {}) {
         onFailure(IllegalStateException("offline"))
     }
 
-    /** Recent searches, kept on device as rich entity records. */
-    val searchHistory: StateFlow<List<SearchHistoryEntity>> = SearchHistory.recent
-
-    /**
-     * Records a full entity payload in the history — used when the user taps
-     * a suggestion, result row, or typeahead card so the recents list shows
-     * real artwork and metadata instead of raw text.
-     */
-    fun recordEntity(entity: SearchHistoryEntity) = SearchHistory.record(entity)
-
-    /**
-     * Records a track entity from a search hit.
-     * Checks _typeaheadResults first (live media while typing), then _results
-     * (committed search). Falls back to recording the raw query if no song data
-     * is available.
-     */
-    fun recordSearch() {
-        val q = _query.value.trim()
-        if (q.isEmpty()) return
-        // Prefer typeahead results — they are live and always available while typing.
-        val fromTypeahead = _typeaheadResults.value.firstOrNull {
-            it is SearchResult.TopTrack || it is SearchResult.Track
-        }
-        if (fromTypeahead is SearchResult.Track) {
-            recordEntity(SearchHistoryEntity(
-                id = fromTypeahead.song.videoId,
-                title = fromTypeahead.song.title,
-                subtitle = listOfNotNull(fromTypeahead.song.artist).joinToString(" · "),
-                artworkUrl = fromTypeahead.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-            return
-        }
-        if (fromTypeahead is SearchResult.TopTrack) {
-            recordEntity(SearchHistoryEntity(
-                id = fromTypeahead.song.videoId,
-                title = fromTypeahead.song.title,
-                subtitle = listOfNotNull(fromTypeahead.song.artist).joinToString(" · "),
-                artworkUrl = fromTypeahead.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-            return
-        }
-        // Fall back to committed search results.
-        val topResult = (_results.value as? UiState.Success)?.data?.firstOrNull {
-            it is SearchResult.TopTrack || it is SearchResult.Track
-        }
-        if (topResult is SearchResult.Track) {
-            recordEntity(SearchHistoryEntity(
-                id = topResult.song.videoId,
-                title = topResult.song.title,
-                subtitle = listOfNotNull(topResult.song.artist).joinToString(" · "),
-                artworkUrl = topResult.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-        } else if (topResult is SearchResult.TopTrack) {
-            recordEntity(SearchHistoryEntity(
-                id = topResult.song.videoId,
-                title = topResult.song.title,
-                subtitle = listOfNotNull(topResult.song.artist).joinToString(" · "),
-                artworkUrl = topResult.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-        } else {
-            // Fallback: record as a raw-text entity for backwards compatibility
-            recordEntity(SearchHistoryEntity(
-                id = "q:$q",
-                title = q,
-                subtitle = "",
-                artworkUrl = null,
-                entityType = EntityType.TRACK,
-            ))
-        }
-    }
-
-    /**
-     * Runs a term the user picked out of a list rather than typed — a recent
-     * search, or one of [suggestions] — and floats it to the top of the
-     * history. Picking is as deliberate as submitting, so it searches on the
-     * spot.
-     *
-     * Recording happens downstream via [recordSearch] when the user actually
-     * interacts with a result (taps a song, album, or artist card), which
-     * ensures the saved entity carries real artwork and metadata instead of
-     * a blank placeholder.
-     */
     fun searchFor(term: String) {
         _query.value = term
-        _suggestions.value = emptyList()
-        _typeaheadResults.value = emptyList()
-        submitSearch()
+        _searchScrollReset.value += 1
+        loadLibrarySongs()
     }
-
-    fun removeSearch(id: String) = SearchHistory.remove(id)
-
-    fun clearSearchHistory() = SearchHistory.clear()
 
     fun onQueryChange(newValue: String) {
         _query.value = newValue
         if (newValue.isBlank()) {
-            _suggestions.value = emptyList()
-            _typeaheadResults.value = emptyList()
-            _results.value = null
-            _addonResults.value = null
             _searchScrollReset.value += 1
         }
     }
 
     fun submitSearch() {
-        val q = _query.value.trim()
-        if (q.isEmpty() || _searchSource.value == SearchSource.LIBRARY) return
-        _suggestions.value = emptyList()
-        _typeaheadResults.value = emptyList()
-        if (_searchSource.value == SearchSource.ADDONS) {
-            _addonResults.value = UiState.Error(text(R.string.search_addons_none))
-            return
-        }
-        _results.value = UiState.Error(text(R.string.no_results))
-    }
-
-    fun setSearchSource(source: SearchSource) {
-        if (_searchSource.value == source) return
-        _searchSource.value = source
-        _suggestions.value = emptyList()
-        _typeaheadResults.value = emptyList()
-        _searchScrollReset.value += 1
-        when (source) {
-            SearchSource.LIBRARY -> loadLibrarySongs()
-            SearchSource.YOUTUBE, SearchSource.ADDONS -> if (_query.value.isNotBlank()) submitSearch()
-        }
+        if (_query.value.isBlank()) return
+        loadLibrarySongs()
     }
 
     /**
-     * Reads the Local Music folder for the Library source. Re-read on every
-     * switch to it, so files added since — or a permission granted since —
-     * are in the next answer; the last list stays up meanwhile.
+     * Reads the Local Music folder for on-device Search. Re-read so newly
+     * added files or newly granted storage permissions appear immediately.
      */
     fun loadLibrarySongs() {
         viewModelScope.launch {
@@ -798,13 +602,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
-    fun onFilterChange(value: SearchFilter) {
-        if (_filter.value == value) return
-        _filter.value = value
-    }
-
-    fun loadMoreSearchResults() = Unit
 
     companion object {
         fun browseTypeOf(browseId: String, fallback: BrowseType = BrowseType.OTHER): BrowseType = when {

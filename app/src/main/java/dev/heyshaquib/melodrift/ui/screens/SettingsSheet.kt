@@ -624,15 +624,15 @@ fun SettingsScreen(
                     }
                 }
             }
-            // The weights Automix analyses with live outside the APK (see
-            // AutomixModels): switching Automix on fetches them by itself,
-            // and this row lets them be fetched ahead of time, retried after
-            // a failure, or removed to free the space.
+            // The weights Automix analyses with are bundled inside the APK (see
+            // AutomixModels): switching Automix on unpacks them automatically,
+            // and this row lets them be unpacked ahead of time, retried after a
+            // failure, or removed to free space.
             val automixModelTitle = stringResource(R.string.automix_model)
-            row(automixModelTitle, "automix", "model", "download", "storage", "free space") {
+            row(automixModelTitle, "automix", "model", "unpack", "storage", "free space") {
                 val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
                 when (val model = automixModels) {
-                    is AutomixModels.State.Downloading -> SettingsRow(
+                    is AutomixModels.State.Unpacking -> SettingsRow(
                         icon = SfIcons.Download,
                         title = automixModelTitle,
                         subtitle = stringResource(
@@ -652,7 +652,7 @@ fun SettingsScreen(
                                 stringResource(R.string.retry),
                             )
                         },
-                        onClick = AutomixModels::download,
+                        onClick = AutomixModels::unpack,
                         trailing = {},
                     )
                     AutomixModels.State.Ready -> SettingsRow(
@@ -677,7 +677,7 @@ fun SettingsScreen(
                                 stringResource(R.string.automix_model_download, modelMb),
                             )
                         },
-                        onClick = AutomixModels::download,
+                        onClick = AutomixModels::unpack,
                         trailing = {},
                     )
                 }
@@ -1404,7 +1404,7 @@ fun SettingsScreen(
     }
 
     // Deleting also turns Automix off: left on, its next analysis pass would
-    // simply download the model again.
+    // simply unpack the model again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAutomixModel = false },

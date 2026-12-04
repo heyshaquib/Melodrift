@@ -31,7 +31,7 @@ object AutomixModels {
     sealed interface State {
         data object Ready : State
         data object Missing : State
-        data class Downloading(val fraction: Float) : State
+        data class Unpacking(val fraction: Float) : State
         data object Failed : State
     }
 
@@ -71,7 +71,7 @@ object AutomixModels {
         throw FileNotFoundException("${model.fileName} is not unpacked")
     }
 
-    fun download() = unpackMissing()
+    fun unpack() = unpackMissing()
 
     fun delete(): Boolean {
         synchronized(lock) {
@@ -103,12 +103,12 @@ object AutomixModels {
                 val missing = ALL.filterNot(::isPresent)
                 val total = missing.sumOf { it.bytes }.coerceAtLeast(1L).toFloat()
                 var done = 0L
-                _state.value = State.Downloading(0f)
+                _state.value = State.Unpacking(0f)
                 try {
                     for (model in missing) {
                         val target = fileFor(model) ?: continue
                         unpackFromAssets(model, target) { read ->
-                            _state.value = State.Downloading(((done + read) / total).coerceIn(0f, 1f))
+                            _state.value = State.Unpacking(((done + read) / total).coerceIn(0f, 1f))
                         }
                         done += model.bytes
                     }

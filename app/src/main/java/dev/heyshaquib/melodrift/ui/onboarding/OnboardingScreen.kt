@@ -1,5 +1,9 @@
 package dev.heyshaquib.melodrift.ui.onboarding
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,17 +29,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.data.LocalMediaRepository
 import dev.heyshaquib.melodrift.sharedui.resources.Res
 import dev.heyshaquib.melodrift.sharedui.resources.ic_logo
 import dev.heyshaquib.melodrift.ui.player.MESH_CYCLE_MILLIS
@@ -54,7 +64,22 @@ fun OnboardingScreen(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val palette = cyclingMeshPalette(WelcomeMeshPalettes)
+    var hasAudioPermission by remember {
+        mutableStateOf(LocalMediaRepository.hasStoragePermission(context))
+    }
+    val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasAudioPermission = granted || LocalMediaRepository.hasStoragePermission(context)
+        if (hasAudioPermission) onFinish()
+    }
 
     Box(
         modifier
@@ -100,7 +125,7 @@ fun OnboardingScreen(
                 )
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    text = "Welcome to Melodrift",
+                    text = stringResource(R.string.onboarding_local_title),
                     style = MaterialTheme.typography.displayLarge.copy(
                         fontSize = 40.sp,
                         lineHeight = 44.sp,
@@ -110,7 +135,7 @@ fun OnboardingScreen(
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "Your private, local-first hi-res music player.",
+                    text = stringResource(R.string.onboarding_local_subtitle),
                     style = MaterialTheme.typography.bodyLarge,
                     fontSize = 17.sp,
                     lineHeight = 23.sp,
@@ -119,11 +144,25 @@ fun OnboardingScreen(
 
                 Spacer(Modifier.weight(1f))
 
-                PillButton(
-                    label = "Get started",
-                    onClick = onFinish,
-                    primary = true,
-                )
+                if (hasAudioPermission) {
+                    PillButton(
+                        label = stringResource(R.string.onboarding_get_started),
+                        onClick = onFinish,
+                        primary = true,
+                    )
+                } else {
+                    PillButton(
+                        label = stringResource(R.string.onboarding_allow_library),
+                        onClick = { permissionLauncher.launch(audioPermission) },
+                        primary = true,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    PillButton(
+                        label = stringResource(R.string.onboarding_skip),
+                        onClick = onFinish,
+                        primary = false,
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }

@@ -33,9 +33,6 @@ import dev.heyshaquib.melodrift.ui.icons.SfIcons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -101,9 +98,8 @@ import kotlinx.coroutines.launch
  * than one list, and a sheet that closed on the first tap meant opening it
  * again for each. [onAdd] gets every ticked playlist at once.
  *
- * [offline] is the same sheet over the device's own playlists, for a track
- * that is a file on it: nothing is saved to the account, so the new-playlist
- * form says where it goes instead and has no visibility to pick.
+ * All playlists live locally on this device, so the new-playlist form notes
+ * where they are saved and skips remote visibility options.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,7 +111,6 @@ fun PlaylistPickerSheet(
     onDismiss: () -> Unit,
     song: Song? = null,
     startCreating: Boolean = false,
-    offline: Boolean = false,
     headerTitle: String? = null,
     songs: List<Song> = emptyList(),
 ) {
@@ -174,7 +169,6 @@ fun PlaylistPickerSheet(
                     onBack = if (startCreating) null else ({ creating = false }),
                     onClose = { closeAfter {} },
                     onCreate = { name, privacy -> closeAfter { onCreate(name, privacy) } },
-                    offline = offline,
                 )
             } else {
                 SheetTopBar(
@@ -417,10 +411,8 @@ private fun NewPlaylistForm(
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
     onCreate: (String, PlaylistPrivacy) -> Unit,
-    offline: Boolean,
 ) {
     var name by remember { mutableStateOf("") }
-    var privacy by remember { mutableStateOf(PlaylistPrivacy.PRIVATE) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
@@ -431,7 +423,7 @@ private fun NewPlaylistForm(
     val submit: () -> Unit = {
         if (name.isNotBlank()) {
             focusManager.clearFocus()
-            onCreate(name, privacy)
+            onCreate(name, PlaylistPrivacy.PRIVATE)
         }
     }
 
@@ -454,9 +446,7 @@ private fun NewPlaylistForm(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = stringResource(
-                            if (offline) R.string.saved_on_this_device else R.string.saved_to_youtube_music_account,
-                        ),
+                        text = stringResource(R.string.saved_on_this_device),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -513,27 +503,6 @@ private fun NewPlaylistForm(
                 }
             }
         }
-
-        // A playlist on the device is seen by whoever holds the device.
-        if (!offline) {
-            SheetHeading(stringResource(R.string.who_can_see_it).uppercase(Locale.getDefault()))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PlaylistPrivacy.entries.forEach { option ->
-                    PrivacyPill(
-                        icon = option.icon,
-                        label = option.label,
-                        selected = option == privacy,
-                        onClick = { privacy = option },
-                    )
-                }
-            }
-        }
-
     }
 }
 
@@ -625,59 +594,5 @@ internal fun RenamePlaylistForm(
             Text(stringResource(R.string.save_name))
         }
         Spacer(Modifier.height(28.dp))
-    }
-}
-
-/**
- * The glyph that says what a visibility actually means — a padlock, a shared
- * link, a globe. Three words that all sound like degrees of the same thing
- * read much faster as three different shapes.
- */
-private val PlaylistPrivacy.icon: ImageVector
-    get() = when (this) {
-        PlaylistPrivacy.PRIVATE -> Icons.Rounded.Lock
-        PlaylistPrivacy.UNLISTED -> Icons.Rounded.Link
-        PlaylistPrivacy.PUBLIC -> Icons.Rounded.Public
-    }
-
-/** The search filters' pill, carrying an icon ahead of its label. */
-@Composable
-private fun PrivacyPill(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val content = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-            )
-            .clickable(onClick = onClick)
-            .padding(start = 11.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = content,
-        )
     }
 }

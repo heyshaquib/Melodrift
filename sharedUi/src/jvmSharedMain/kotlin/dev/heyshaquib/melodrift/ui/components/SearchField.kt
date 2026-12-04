@@ -60,7 +60,7 @@ fun SearchField(
     onSubmit: () -> Unit,
     focusRequester: FocusRequester = remember { FocusRequester() },
     /** What the empty field says it is for — the one part that changes per screen. */
-    placeholder: String = stringResource(Res.string.search_hint),
+    placeholder: String = stringResource(Res.string.search_library_hint),
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current

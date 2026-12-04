@@ -39,7 +39,6 @@ fun HistoryScreen(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
-    onRetry: () -> Unit,
     contentPadding: PaddingValues,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
@@ -54,15 +53,17 @@ fun HistoryScreen(
             is UiState.Loading -> songListSkeleton(count = 10, keyPrefix = "skeleton:history")
 
             is UiState.Error -> item(key = "history:message") {
-                MessageState(
-                    message = state.message,
-                    actionLabel = stringResource(R.string.try_again),
-                    onAction = onRetry,
-                )
+                MessageState(message = state.message)
             }
 
             is UiState.Success -> {
                 val songs = state.data
+                if (songs.isEmpty()) {
+                    item(key = "history:empty") {
+                        MessageState(message = stringResource(R.string.history_empty))
+                    }
+                    return@LazyColumn
+                }
                 val isCurrentRow = playingRowMatcher(songs, currentSong)
                 // The videoId alone is not a key here: the feed is deduplicated
                 // on it, but a list keyed on something that could repeat is one

@@ -64,19 +64,6 @@ data class BrowseTarget(
      * on that page, so there they are left off the menu.
      */
     val fromCard: Boolean = true,
-    /**
-     * The id this release is recorded under in [dev.heyshaquib.melodrift.download.Downloads.collections],
-     * when it was downloaded whole — set so [onDelete] in the caller can offer
-     * "Delete download" alongside (or instead of) deleting the account's own
-     * copy.
-     *
-     * Left for the caller to resolve rather than derived here: a card off the
-     * Local Music screen has no browse id to derive it from at all (see
-     * `albumEntries` in `LocalMusicScreen`), while a real page's id needs
-     * `Downloads.recordIdOf` run on it first for a downloaded playlist. Both are
-     * questions about the download record, not about what this menu is.
-     */
-    val downloadId: String? = null,
 )
 
 /**
@@ -110,49 +97,23 @@ fun BrowseActionsMenu(
     onAddToPlaylists: (() -> Unit)? = null,
     /** Null where the menu was opened from the page it would navigate to. */
     onOpen: (() -> Unit)? = null,
-    onDownloadAll: (() -> Unit)? = null,
     /**
-     * Shares the release's own YouTube Music link — the album/playlist
-     * counterpart to a track's own Share tile in [SongActionsMenu]. Null for
-     * anything with no such link to share: an artist card, or a page built
-     * from something other than a real browse id (a Local Music grouping).
+     * Shares the release's own link, when available.
      */
     onShare: (() -> Unit)? = null,
     /**
-     * Set whenever [target] is a playlist, regardless of who owns it — pinning
-     * doesn't touch the account, only what sits at the top of this device's
-     * Library tab. Null everywhere else (albums, artists), where "pin" has
-     * nothing to mean.
+     * Set whenever [target] is a playlist.
      */
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
     onRename: ((String) -> Unit)? = null,
-    /**
-     * Opens the reorder page for one of the account's own playlists — set
-     * under the same rule as [onRename], since YouTube refuses to rearrange a
-     * playlist the account only saved.
-     */
     onReorder: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
-    /**
-     * Removes the files this release was downloaded as, when it was downloaded
-     * whole — see [BrowseTarget.downloadId]. Independent of [onDelete]: that one
-     * deletes the playlist from the account, this one only ever touches what's
-     * on the device, so both can be offered together for an owned playlist that
-     * also happens to be downloaded.
-     */
-    onDeleteDownload: (() -> Unit)? = null,
-    /**
-     * Rename: a text field and its keyboard have no place on a menu floating
-     * over the page, so the row hands the job to the host, which raises a
-     * sheet holding only the form — this, composed again with [startRenaming].
-     */
     onRenameInSheet: (() -> Unit)? = null,
     startRenaming: Boolean = false,
 ) {
     var renaming by remember { mutableStateOf(startRenaming) }
     var confirmingDelete by remember { mutableStateOf(false) }
-    var confirmingDeleteDownload by remember { mutableStateOf(false) }
 
     val playlist = target.playlist
     if (renaming && playlist != null && onRename != null) {
@@ -240,20 +201,6 @@ fun BrowseActionsMenu(
                     )
                 } else {
                     ActionRow(SfIcons.Trash, stringResource(R.string.delete_playlist)) { confirmingDelete = true }
-                }
-            }
-            if (onDeleteDownload != null) {
-                if (confirmingDeleteDownload) {
-                    ActionRow(
-                        icon = SfIcons.Trash,
-                        label = stringResource(R.string.delete_download_confirmation, target.title),
-                        tint = MaterialTheme.colorScheme.error,
-                        onClick = onDeleteDownload,
-                    )
-                } else {
-                    ActionRow(SfIcons.Trash, stringResource(R.string.delete_download)) {
-                        confirmingDeleteDownload = true
-                    }
                 }
             }
         }

@@ -85,7 +85,6 @@ fun QueuePlaylistPicker(
         playlists = choices,
         loading = loading,
         songs = selected,
-        offline = device,
         onDismiss = cancel,
         onAdd = { picked ->
             if (!submitted && !finished) {
