@@ -60,9 +60,13 @@
         <item>Lyrics are coming together</item>
         <item>Almost found the words</item>
     </string-array>
+    <string name="import_lyrics_file">Import .lrc or .ttml</string>
+    <string name="import_lyrics_file_detail">Attach synced or plain lyrics to this track</string>
+    <string name="remove_imported_lyrics">Remove imported lyrics</string>
     <string name="lyrics_not_available">Lyrics not available</string>
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
+    <string name="lyrics_offset_this_track">Saved for this track · Default %1$s</string>
     <string name="lyrics_offset_reset">Reset</string>
     <string name="lyrics_provider_current">Current source</string>
     <string name="lyrics_provider_fetching">Checking local file…</string>
@@ -116,12 +120,21 @@
     <string name="play_next">Play next</string>
     <string name="playlist">playlist</string>
     <string name="playlists">Playlists</string>
+    <string name="remove">Remove</string>
     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
     <string name="retry">Retry</string>
     <string name="search">Search</string>
-    <string name="search_library_empty">Search the songs in your Local Music folder.</string>
-    <string name="search_library_hint">Songs, Artists and Albums</string>
+    <string name="search_filter_all">All</string>
+    <string name="search_filter_albums">Albums</string>
+    <string name="search_filter_artists">Artists</string>
+    <string name="search_filter_folders">Folders</string>
+    <string name="search_filter_playlists">Playlists</string>
+    <string name="search_filter_songs">Songs</string>
+    <string name="search_folder_subtitle">Folder</string>
+    <string name="search_library_empty">Search your library, albums, artists, playlists, and folders.</string>
+    <string name="search_library_hint">Songs, Albums, Artists and Playlists</string>
     <string name="search_library_no_results">Nothing in Local Music matches “%1$s”.</string>
+    <string name="search_recent_searches">Recent searches</string>
     <string name="selected">Selected</string>
     <string name="share">Share</string>
     <string name="shelf_artists_on_the_rise">Artists on the rise</string>
@@ -138,6 +151,7 @@
     <string name="shelf_mixed_for_you">Mixed for you</string>
     <string name="shelf_new_releases">New releases</string>
     <string name="shelf_quick_picks">Quick picks</string>
+    <string name="shelf_recently_added">Recently added</string>
     <string name="shelf_recents">Recents</string>
     <string name="shelf_recommended_music_videos">Recommended music videos</string>
     <string name="shelf_shorts">Shorts</string>

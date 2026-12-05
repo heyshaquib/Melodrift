@@ -44,10 +44,14 @@ fun LyricsSidePanel(
     onSelectLyricsProvider: (LyricsSource) -> Unit,
     lyricsUnavailable: Boolean,
     onSeek: (Long) -> Unit,
+    hasImportedLyrics: Boolean = false,
+    onImportLyricsFile: (() -> Unit)? = null,
+    onClearImportedLyrics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
-    val lyricsPlayhead = rememberLyricPlayhead(position)
+    val lyricsTrackKey = song.localUri ?: song.videoId
+    val lyricsOffsetMs by rememberLyricsOffsetMs(lyricsTrackKey)
+    val lyricsPlayhead = rememberLyricPlayhead(position, lyricsTrackKey)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
         onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
     }
@@ -77,6 +81,7 @@ fun LyricsSidePanel(
                 },
                 status = lyricsStatus,
                 onStatusClick = { showLyricsProviders = true },
+                onImportLyricsFile = onImportLyricsFile,
             ) { panelModifier ->
                 // Controls always open, as in the landscape player: there
                 // is no transport hidden behind these lines for a tap to
@@ -103,6 +108,9 @@ fun LyricsSidePanel(
                 states = lyricsProviderStates,
                 onSelect = onSelectLyricsProvider,
                 onDismiss = { showLyricsProviders = false },
+                hasImportedLyrics = hasImportedLyrics,
+                onImportLyricsFile = onImportLyricsFile,
+                onClearImportedLyrics = onClearImportedLyrics,
             )
         }
     }

@@ -80,7 +80,7 @@ class AndroidAutoMediaLibraryTest {
         assertNotNull("Children list must not be null", items)
         assertTrue("Top-level children must not be empty", items!!.isNotEmpty())
 
-        val expectedRootOrder = listOf("quick_picks", "recents", "playlists", "liked", "more")
+        val expectedRootOrder = listOf("local_music", "recent", "albums", "artists", "liked", "playlists")
         assertEquals("Root must expose the pinned Android Auto folders", expectedRootOrder, items.map { it.mediaId })
         items.forEach {
             assertTrue("Root child ${it.mediaId} must be browsable", it.mediaMetadata.isBrowsable == true)
@@ -89,7 +89,7 @@ class AndroidAutoMediaLibraryTest {
 
     @Test
     fun testGetItem() = runBlocking {
-        for (id in listOf("quick_picks", "recents", "playlists", "liked", "more")) {
+        for (id in listOf("local_music", "recent", "albums", "artists", "liked", "playlists")) {
             val itemResult = withContext(Dispatchers.Main) {
                 mediaBrowser.getItem(id).get(10, TimeUnit.SECONDS)
             }

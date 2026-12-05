@@ -527,6 +527,8 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
 internal fun localizeShelfTitle(title: String): String {
     val trimmed = title.trim()
     return when {
+        trimmed.equals("Recently added", ignoreCase = true) ->
+            stringResource(Res.string.shelf_recently_added)
         trimmed.equals("Recents", ignoreCase = true) ||
             trimmed.equals("Recently played", ignoreCase = true) ||
             trimmed.equals("Gần đây", ignoreCase = true) ||

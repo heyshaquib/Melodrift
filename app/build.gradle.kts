@@ -7,6 +7,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.devtools.ksp")
 }
 
 /**
@@ -225,6 +226,13 @@ dependencies {
 
     // ---- Serialization (playlists, stats, backup JSON) ----
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+
+    // ---- Local index, playlists, lyrics, loudness & analysis persistence (Room) ----
+    val roomVersion = "2.8.4"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
+    testImplementation("androidx.room:room-testing:$roomVersion")
 
     // ---- Automix: on-device beat/downbeat model (Beat This!, MIT-licensed) ----
     // onnxruntime-android 1.28.0 with libonnxruntime.so rebuilt from the same

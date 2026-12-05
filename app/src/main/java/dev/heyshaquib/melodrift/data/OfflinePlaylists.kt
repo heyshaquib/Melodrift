@@ -74,12 +74,19 @@ object OfflinePlaylists {
         if (this::prefs.isInitialized) return
         this.likedTitle = likedTitle
         prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        publish(load())
+        publish(load(), notifyRoom = false)
         // Everything after what was just read, however soon it comes: a like
         // made before this collector is up is still the newest state when it is.
         val loaded = _playlists.value
         io.launch {
             playlists.filter { it !== loaded }.conflate().collect { persist(it) }
+        }
+    }
+
+    internal fun restoreFromDatabase(restored: List<OfflinePlaylist>) {
+        if (restored.isEmpty()) return
+        synchronized(lock) {
+            publish(restored, notifyRoom = false)
         }
     }
 
@@ -168,16 +175,34 @@ object OfflinePlaylists {
         mutate { list -> list.filterNot { it.id == id } }
     }
 
+    /** Reorders songs within an offline playlist (except Liked, or reordered explicitly). */
+    fun reorder(browseId: String, reordered: List<Song>): Boolean {
+        val id = browseId.removePrefix(PREFIX)
+        if (id == LIKED_ID) return false
+        var updated = false
+        mutate { list ->
+            list.map { playlist ->
+                if (playlist.id != id) return@map playlist
+                updated = true
+                playlist.copy(songs = reordered.filter { it.localUri != null }.distinctBy { it.localUri }.map { it.stored() })
+            }
+        }
+        return updated
+    }
+
     private inline fun mutate(change: (List<OfflinePlaylist>) -> List<OfflinePlaylist>) {
-        synchronized(lock) { publish(change(_playlists.value)) }
+        synchronized(lock) { publish(change(_playlists.value), notifyRoom = true) }
     }
 
     /** Sets the list and the liked set together, Liked pinned first. */
-    private fun publish(list: List<OfflinePlaylist>) {
+    private fun publish(list: List<OfflinePlaylist>, notifyRoom: Boolean = true) {
         val liked = list.firstOrNull { it.isLiked } ?: OfflinePlaylist(LIKED_ID, likedTitle, emptyList())
         val ordered = listOf(liked.copy(title = likedTitle)) + list.filterNot { it.isLiked }
         _playlists.value = ordered
         _liked.value = liked.songs.mapNotNullTo(HashSet()) { it.localUri }
+        if (notifyRoom) {
+            dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.syncPlaylistsAsync(ordered)
+        }
     }
 
     /**
@@ -221,6 +246,7 @@ object OfflinePlaylists {
     }
 
     private fun persist(list: List<OfflinePlaylist>) {
+        if (!this::prefs.isInitialized) return
         runCatching {
             val array = JSONArray()
             list.forEach { playlist ->
@@ -235,6 +261,7 @@ object OfflinePlaylists {
             }
             prefs.edit().putString(KEY_PLAYLISTS, array.toString()).apply()
         }.onFailure { DebugLog.w("Melodrift", "Offline playlists not saved: ${it.message}") }
+        dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.syncPlaylistsAsync(list)
     }
 
     private fun Song.toJson(): JSONObject = JSONObject().apply {

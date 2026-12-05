@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -58,6 +60,9 @@ internal fun LyricsProviderSheet(
     states: Map<LyricsSource, LyricsProviderState>,
     onSelect: (LyricsSource) -> Unit,
     onDismiss: () -> Unit,
+    hasImportedLyrics: Boolean = false,
+    onImportLyricsFile: (() -> Unit)? = null,
+    onClearImportedLyrics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val savedOrder by PlayerSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
@@ -88,6 +93,87 @@ internal fun LyricsProviderSheet(
                         onSelect(source)
                         if (wasFound) onDismiss()
                     },
+                )
+            }
+            if (onImportLyricsFile != null) {
+                LyricsActionRow(
+                    icon = Icons.Rounded.Add,
+                    title = stringResource(Res.string.import_lyrics_file),
+                    detail = stringResource(Res.string.import_lyrics_file_detail),
+                    onClick = {
+                        onDismiss()
+                        onImportLyricsFile()
+                    },
+                )
+            }
+            if (hasImportedLyrics && onClearImportedLyrics != null) {
+                LyricsActionRow(
+                    icon = Icons.Rounded.DeleteOutline,
+                    title = stringResource(Res.string.remove_imported_lyrics),
+                    detail = null,
+                    onClick = {
+                        onClearImportedLyrics()
+                        onDismiss()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    detail: String?,
+    onClick: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ROW_SHAPE)
+            .background(Color.White.copy(alpha = 0.05f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                haptics.play(Haptic.Select)
+                onClick()
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.9f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

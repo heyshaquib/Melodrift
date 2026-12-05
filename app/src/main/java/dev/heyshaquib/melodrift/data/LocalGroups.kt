@@ -86,13 +86,31 @@ object LocalGroups {
 
     fun isDirectory(browseId: String?): Boolean = parse(browseId)?.kind == FOLDER
 
+    /** Splits credited artist strings (e.g. `"A, B & C"`) into individual local credits without breaking `"AC/DC"`. */
+    fun splitArtistNames(credit: String?): List<String> {
+        val raw = credit?.trim().orEmpty()
+        if (raw.isEmpty() || raw == "Unknown Artist") return emptyList()
+        return raw.split(CREDIT_SEPARATOR)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    }
+
+    private val CREDIT_SEPARATOR = Regex(
+        """\s*(?:,|;|×|\uFF06)\s*|\s+(?:&|feat\.?|ft\.?|featuring|with|x)\s+""",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** The rows of [folderSongs] the grouping [browseId] names, in the order its page lists them. */
     fun songsOf(browseId: String, folderSongs: List<Song>): List<Song> {
         val group = parse(browseId) ?: return emptyList()
         return when (group.kind) {
             ALBUM -> folderSongs.filter { it.albumName == group.name }.sortedForAlbum()
             FOLDER -> folderSongs.filter { it.directory() == group.name }.sortedByTitle()
-            else -> folderSongs.filter { it.artist == group.name }.sortedByTitle()
+            else -> folderSongs.filter { song ->
+                song.artist == group.name ||
+                    splitArtistNames(song.artist).any { it.equals(group.name, ignoreCase = true) }
+            }.sortedByTitle()
         }
     }
 
@@ -115,10 +133,21 @@ object LocalGroups {
      * The Artists tab, by name. No cover of their own: a track's sleeve is not
      * a picture of whoever made it, so the page opens on a placeholder.
      */
-    fun artistsOf(folderId: String, songs: List<Song>): List<LocalGroup> =
-        songs.groupBy { it.artist }
-            .map { (name, group) -> artist(folderId, name, group) }
+    fun artistsOf(folderId: String, songs: List<Song>): List<LocalGroup> {
+        val buckets = linkedMapOf<String, MutableList<Song>>()
+        val displayNames = linkedMapOf<String, String>()
+        songs.forEach { song ->
+            val names = splitArtistNames(song.artist).ifEmpty { listOf(song.artist) }
+            names.forEach { name ->
+                val key = name.lowercase(Locale.ROOT)
+                displayNames.putIfAbsent(key, name)
+                buckets.getOrPut(key) { mutableListOf() }.add(song)
+            }
+        }
+        return buckets.entries
+            .map { (key, group) -> artist(folderId, displayNames.getValue(key), group.distinctBy { it.videoId }) }
             .sortedBy { it.title.lowercase(Locale.ROOT) }
+    }
 
     /**
      * The Folders tab: every directory on the device holding any of [songs],

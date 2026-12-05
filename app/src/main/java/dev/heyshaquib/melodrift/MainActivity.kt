@@ -126,6 +126,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.NerdStats
 import dev.heyshaquib.melodrift.data.TrackLog
 import dev.heyshaquib.melodrift.data.model.BrowseType
@@ -139,6 +140,7 @@ import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.UiState
 import dev.heyshaquib.melodrift.data.model.withoutVideos
 import dev.heyshaquib.melodrift.data.model.UserPlaylist
+import dev.heyshaquib.melodrift.data.model.toSong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -587,6 +589,16 @@ private fun MelodriftApp(
     var showAppLanguage by remember { mutableStateOf(false) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
+    var pendingLyricsImportTrackKey by remember { mutableStateOf<String?>(null) }
+    val lyricsImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val trackKey = pendingLyricsImportTrackKey ?: return@rememberLauncherForActivityResult
+        pendingLyricsImportTrackKey = null
+        if (uri != null) {
+            viewModel.importLyricsForTrack(trackKey, uri)
+        }
+    }
     /**
      * Whether the track menu that is up was opened from the player.
      *
@@ -747,11 +759,16 @@ private fun MelodriftApp(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val libraryState by viewModel.library.collectAsStateWithLifecycle()
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
+    val localSearchResults by viewModel.localSearchResults.collectAsStateWithLifecycle()
+    val searchFilter by viewModel.searchFilter.collectAsStateWithLifecycle()
+    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
     val lyricsChecked by viewModel.lyricsChecked.collectAsStateWithLifecycle()
+    val hasImportedLyrics by viewModel.hasImportedLyrics.collectAsStateWithLifecycle()
     val lyricsProviderStates by viewModel.lyricsProviderStates.collectAsStateWithLifecycle()
+    val lyricsRevision by LocalIndexStore.lyricsRevision.collectAsStateWithLifecycle()
     val searchScrollReset by viewModel.searchScrollReset.collectAsStateWithLifecycle()
     val releaseLibrary by viewModel.releaseLibrary.collectAsStateWithLifecycle()
     // Local Music, Downloads and the other device folders draw as release
@@ -874,21 +891,17 @@ private fun MelodriftApp(
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     LaunchedEffect(
         player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
-        lyricsSourceOrder, prioritizeSyllableSync,
+        lyricsSourceOrder, prioritizeSyllableSync, lyricsRevision,
     ) {
         player.song?.let {
             viewModel.loadLyrics(
                 it.videoId,
                 it.title,
                 it.artist,
-                // The player's own length, and the catalogue's where it has
-                // none yet. Paused, ExoPlayer never finishes preparing the
-                // track it was skipped to, so it reports no duration at all —
-                // and a lookup that waits for one waits for ever, which left
-                // the lyrics of a paused track loading until it was played.
                 player.durationMs.takeIf { ms -> ms > 0L } ?: it.durationMillis(),
                 it.albumName,
                 it.localUri,
+                lyricsRevision,
             )
         }
     }
@@ -1071,6 +1084,7 @@ private fun MelodriftApp(
      * as a standalone one-off queue.
      */
     val playRadio: (Song, QueueSource) -> Unit = { song, source ->
+        val resolved = viewModel.resolveSong(song)
         playRequestGeneration++
         scope.launch {
             val c = controller ?: return@launch
@@ -1080,7 +1094,7 @@ private fun MelodriftApp(
             val oneOffQueue = QueueCoordinator.buildOneOffQueue(
                 currentTimeline = currentTimeline,
                 currentIndex = currentIndex,
-                tappedSong = song,
+                tappedSong = resolved,
                 source = source,
             )
             c.playSongs(oneOffQueue, 0)
@@ -1268,6 +1282,18 @@ private fun MelodriftApp(
                 navigator.clear()
                 selectedTab = TAB_SEARCH
                 viewModel.searchFor(request.query)
+                if (request.play) {
+                    scope.launch {
+                        val match = viewModel.resolvePlayFromSearch(request.query)
+                        if (match != null && match.first.isNotEmpty()) {
+                            playFrom(
+                                match.first,
+                                0,
+                                QueueSource(match.second, PlaybackSourceType.SEARCH, request.query),
+                            )
+                        }
+                    }
+                }
             }
             // "Play music", nothing named. The playback service restores its
             // bounded queue before the controller connects, so this resumes
@@ -1322,12 +1348,14 @@ private fun MelodriftApp(
 
     val shelfSong: (ShelfItem) -> Song? = { item ->
         item.videoId?.let { videoId ->
-            Song(
-                videoId = videoId,
-                title = item.title,
-                artist = item.subtitle,
-                thumbnailUrl = item.thumbnailUrl,
-                isVideo = item.isVideo,
+            viewModel.resolveSong(
+                Song(
+                    videoId = videoId,
+                    title = item.title,
+                    artist = item.subtitle,
+                    thumbnailUrl = item.thumbnailUrl,
+                    isVideo = item.isVideo,
+                ),
             )
         }
     }
@@ -1766,6 +1794,16 @@ private fun MelodriftApp(
             lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
             lyricsOffsetOpen = showLyricsOffset,
             onDismissLyricsOffset = { showLyricsOffset = false },
+            hasImportedLyrics = hasImportedLyrics,
+            onImportLyricsFile = {
+                val trackKey = song.localUri ?: song.videoId
+                pendingLyricsImportTrackKey = trackKey
+                lyricsImportLauncher.launch(arrayOf("*/*"))
+            },
+            onClearImportedLyrics = {
+                val trackKey = song.localUri ?: song.videoId
+                viewModel.clearImportedLyricsForTrack(trackKey)
+            },
             onClearQueue = {
                 // Keep what's playing and context/autoplay; drop user-queued tracks.
                 controller?.let { c ->
@@ -2017,6 +2055,10 @@ private fun MelodriftApp(
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
                                 contentPadding = listPadding,
+                                onRescanLocalMusic = {
+                                    viewModel.loadLibrarySongs()
+                                    viewModel.loadHome(showRefresh = true)
+                                },
                             )
                         } else if (page != null) {
                             val folder = if (page.browseId.isDeviceFolder()) {
@@ -2239,8 +2281,26 @@ private fun MelodriftApp(
                                 topPicks = topPicks,
                                 topPicksLoading = topPicksLoading,
                                 listenerName = null,
-                                // Neither shelf is drawn without its callback.
-                                onTopPickClick = null,
+                                onTopPickClick = { pick, cardTitle ->
+                                    if (pick.kind == TopPickKind.LATEST_RELEASE && pick.browseId != null) {
+                                        viewModel.openDetail(
+                                            browseId = pick.browseId!!,
+                                            title = pick.title,
+                                            subtitle = pick.subtitle,
+                                            thumbnailUrl = pick.images.firstOrNull(),
+                                            type = BrowseType.ALBUM,
+                                        )
+                                    } else {
+                                        val stationSongs = viewModel.songsForTopPick(pick)
+                                        if (stationSongs.isNotEmpty()) {
+                                            playFrom(
+                                                stationSongs,
+                                                0,
+                                                QueueSource(cardTitle, PlaybackSourceType.HOME, pick.browseId),
+                                            )
+                                        }
+                                    }
+                                },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
@@ -2270,6 +2330,7 @@ private fun MelodriftApp(
                                 onFocusHandled = { searchFocusRequested = false },
                                 libraryResults = libraryResults,
                                 onSongClick = { songs, index ->
+                                    songs.getOrNull(index)?.let(viewModel::recordSearchSong)
                                     playFrom(
                                         songs,
                                         index,
@@ -2285,6 +2346,56 @@ private fun MelodriftApp(
                                 contentPadding = listPadding,
                                 topPadding = topBarHeight() + 4.dp,
                                 showField = false,
+                                localSearchResults = localSearchResults,
+                                activeFilter = searchFilter,
+                                onFilterChange = viewModel::setSearchFilter,
+                                recentHistory = searchHistory,
+                                onHistoryClick = { entry ->
+                                    val asSong = entry.toSong()
+                                    when {
+                                        entry.id.startsWith("q:") -> viewModel.searchFor(entry.title)
+                                        asSong != null -> {
+                                            viewModel.recordSearchSong(asSong)
+                                            playRadio(
+                                                asSong,
+                                                QueueSource(
+                                                    context.getString(R.string.local_music),
+                                                    PlaybackSourceType.SEARCH,
+                                                    entry.id,
+                                                ),
+                                            )
+                                        }
+                                        else -> viewModel.openDetail(
+                                            browseId = entry.id,
+                                            title = entry.title,
+                                            subtitle = entry.subtitle,
+                                            thumbnailUrl = entry.artworkUrl,
+                                        )
+                                    }
+                                },
+                                onHistoryRemove = viewModel::removeSearchHistory,
+                                onClearHistory = viewModel::clearSearchHistory,
+                                onGroupClick = { group ->
+                                    viewModel.recordSearchGroup(group)
+                                    viewModel.openDetail(
+                                        browseId = group.browseId,
+                                        title = group.title,
+                                        subtitle = group.subtitle,
+                                        thumbnailUrl = group.thumbnailUrl,
+                                        type = group.type,
+                                    )
+                                },
+                                onGroupLongPress = { group ->
+                                    onShelfLongPress(
+                                        ShelfItem(
+                                            title = group.title,
+                                            subtitle = group.subtitle,
+                                            thumbnailUrl = group.thumbnailUrl,
+                                            videoId = null,
+                                            browseId = group.browseId,
+                                        ),
+                                    )
+                                },
                             )
                             else -> LibraryScreen(
                                 state = libraryState,
@@ -3343,7 +3454,8 @@ private fun MelodriftApp(
             // page to be pinned to that would still mean anything off-device.
             val pinnableId = target.browseId?.takeIf {
                 target.type == BrowseType.PLAYLIST &&
-                    !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX)
+                    !OfflinePlaylists.isLikedPage(it) &&
+                    !it.startsWith(LocalGroups.PREFIX)
             }
             // One of the offline player's own playlists, which are the user's
             // to rename and delete — all but Liked, which is the app's.
@@ -3412,7 +3524,24 @@ private fun MelodriftApp(
                         viewModel.retitleDetail(p.browseId, name.trim())
                     }
                 },
-                onReorder = null,
+                onReorder = offlineEditable?.takeIf { it.songs.size >= 2 && detail?.browseId == it.browseId }?.let { p ->
+                    val userPlaylist = UserPlaylist(playlistId = p.browseId, title = p.title, subtitle = "", thumbnailUrl = null)
+                    val openReorder: () -> Unit = {
+                        browseActions = null
+                        reorderTarget = userPlaylist
+                        reorderSaving = false
+                        reorderEntries = UiState.Loading
+                        viewModel.loadPlaylistEntries(userPlaylist) { result ->
+                            if (reorderTarget == userPlaylist) {
+                                reorderEntries = result.fold(
+                                    onSuccess = { UiState.Success(it) },
+                                    onFailure = { UiState.Error(it.message ?: context.getString(R.string.no_tracks_here)) },
+                                )
+                            }
+                        }
+                    }
+                    openReorder
+                },
                 onDelete = offlineEditable?.let { p ->
                     {
                         browseActions = null

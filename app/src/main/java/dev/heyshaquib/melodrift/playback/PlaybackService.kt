@@ -82,8 +82,11 @@ import dev.heyshaquib.melodrift.playback.audio.bluetooth.BluetoothAudioTracker
 import dev.heyshaquib.melodrift.playback.audio.bluetooth.BluetoothTelemetry
 import dev.heyshaquib.melodrift.MainActivity
 import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.data.LocalGroups
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
 import dev.heyshaquib.melodrift.data.OfflinePlaylists
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
+import dev.heyshaquib.melodrift.data.stats.ListeningStats
 import dev.heyshaquib.melodrift.data.lyrics.EmbeddedLyrics
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricsRepository
@@ -3718,6 +3721,12 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
+            LocalIndexStore.lyricsRevision.drop(1).collect {
+                loadLyricsForCurrentTrack()
+                updateLyricSubtitle()
+            }
+        }
+        scope.launch {
             AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
         }
         scope.launch {
@@ -3820,8 +3829,8 @@ class PlaybackService : MediaLibraryService() {
         if (AppSettings.loudnessOffOnSpeaker.value &&
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
-        mediaId?.takeIf { it.isNotBlank() } ?: return null
-        return null
+        val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
+        return LocalLoudnessResolver.gainMb(id)
     }
 
     /**
@@ -3830,8 +3839,16 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun setupLoudness(mediaId: String?) {
         val exoPlayer = player ?: return
-        activeLoudness().track(mediaId, nextMediaIdOf(exoPlayer))
+        val nextId = nextMediaIdOf(exoPlayer)
+        activeLoudness().track(mediaId, nextId)
         publishLoudnessFor(mediaId)
+        LocalLoudnessResolver.ensureResolved(this, mediaId, nextId) { resolvedId ->
+            scope.launch(Dispatchers.Main) {
+                if (player?.currentMediaItem?.mediaId == resolvedId) {
+                    publishLoudnessFor(resolvedId)
+                }
+            }
+        }
     }
 
     /** The track [exoPlayer] will move onto gaplessly, if any. */
@@ -3842,7 +3859,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun publishLoudnessFor(mediaId: String?) {
-        AudioOutputStatus.publishLoudness(gainDb = null, lufs = null)
+        val id = mediaId?.takeIf { it.isNotBlank() }
+        val info = LocalLoudnessResolver.loudnessInfo(id)
+        val activeMb = loudnessGainMb(id)
+        val gainDb = activeMb?.let { it / 100f }
+        AudioOutputStatus.publishLoudness(gainDb = gainDb, lufs = info?.lufs)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
@@ -3926,28 +3947,18 @@ class PlaybackService : MediaLibraryService() {
             return
         }
 
-        val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
-
         serviceLyricsJob?.cancel()
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
             val localUri = currentSong.localUri
-            val embedded = localUri?.let { EmbeddedLyrics.forUri(this@PlaybackService, it) }
-            // The file's plain words don't end the lookup: a source may have
-            // them synced, which is all a lock-screen line can follow.
-            var lines: List<LyricLine>? = embedded?.takeIf(EmbeddedLyrics::isSynced)
-            if (lines == null) {
-                val found = LyricsRepository.lyrics(
-                    videoId = currentSong.videoId,
-                    title = currentSong.title,
-                    artist = currentSong.artist,
-                    durationMs = trackDurationMs,
-                    album = currentSong.albumName,
-                    sources = AppSettings.lyricsSources.value,
-                    order = AppSettings.lyricsSourceOrder.value,
-                    prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
-                )
-                lines = found?.lines?.takeIf(EmbeddedLyrics::isSynced) ?: embedded ?: found?.lines
+            val localPathHint = LocalIndexStore.track(currentSong.videoId)?.localPath
+            val options = localUri?.let {
+                EmbeddedLyrics.resolveLocalOptions(this@PlaybackService, it, localPathHint)
             }
+            val lines = options?.best(
+                allowed = AppSettings.lyricsSources.value,
+                order = AppSettings.lyricsSourceOrder.value,
+                prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+            )?.lines?.takeIf(EmbeddedLyrics::isSynced)
             withContext(Dispatchers.Main) {
                 serviceLyrics = lines
                 if (player?.isPlaying == true) {
@@ -3977,7 +3988,12 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
         val lines = serviceLyrics
-        val pos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
+        val rawPos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
+        val offsetMs = LocalIndexStore.effectiveLyricOffsetMs(
+            currentSong.localUri ?: currentSong.videoId,
+            AppSettings.lyricsOffsetMs.value,
+        )
+        val pos = (rawPos - offsetMs.toLong()).coerceAtLeast(0L)
         val subtitleText = if (lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
             val idx = lines.indexOfLast { it.timeMs <= pos }
             val currentLine = lines.getOrNull(idx)
@@ -4546,13 +4562,88 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future(Dispatchers.IO) {
-            val isGridFolder = parentId == MEDIA_ROOT_ID || parentId == MEDIA_PLAYLISTS_ID
+            val isGridFolder = parentId == MEDIA_ROOT_ID ||
+                parentId == MEDIA_PLAYLISTS_ID ||
+                parentId == MEDIA_ALBUMS_ID ||
+                parentId == MEDIA_ARTISTS_ID
             val items: List<MediaItem> = when (parentId) {
                 MEDIA_ROOT_ID -> listOf(
                     createFolderItem(MEDIA_LOCAL_MUSIC_ID, getString(R.string.local_music), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
+                    createFolderItem(MEDIA_RECENTLY_PLAYED_ID, getString(R.string.auto_recent), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
+                    createFolderItem(MEDIA_ALBUMS_ID, getString(R.string.albums), folderType = MediaMetadata.FOLDER_TYPE_ALBUMS, isGrid = true),
+                    createFolderItem(MEDIA_ARTISTS_ID, getString(R.string.artists), folderType = MediaMetadata.FOLDER_TYPE_ARTISTS, isGrid = true),
                     createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
                     createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS, isGrid = true),
                 )
+                MEDIA_RECENTLY_PLAYED_ID -> {
+                    val recents = ListeningStats.recentTrackStats(MAX_AUTO_PAGE_SIZE).mapNotNull { stat ->
+                        LocalIndexStore.resolveSong(stat.trackKey) ?: Song(
+                            videoId = stat.trackKey,
+                            title = stat.title,
+                            artist = stat.artist,
+                            thumbnailUrl = null,
+                            localUri = stat.trackKey.takeIf { it.startsWith("content://") || it.startsWith("file://") },
+                        )
+                    }
+                    recents.forEach { songCache[it.videoId] = it }
+                    if (recents.isNotEmpty()) {
+                        autoBrowseItems(recents, QueueSource(getString(R.string.auto_recent), PlaybackSourceType.HISTORY))
+                    } else {
+                        listOf(
+                            createInfoItem(
+                                "msg:empty_recent",
+                                getString(R.string.auto_empty_recent_title),
+                                getString(R.string.auto_empty_recent_subtitle),
+                            ),
+                        )
+                    }
+                }
+                MEDIA_ALBUMS_ID -> {
+                    val local = LocalMediaRepository.getLocalMusic(this@PlaybackService)
+                    val albums = LocalGroups.albumsOf("local:all", local)
+                    if (albums.isNotEmpty()) {
+                        albums.map { album ->
+                            createGridPlaylistItem(
+                                mediaId = "auto_album:${album.browseId}",
+                                title = album.title,
+                                subtitle = album.subtitle,
+                                artworkUrl = album.thumbnailUrl,
+                                folderType = MediaMetadata.FOLDER_TYPE_ALBUMS,
+                            )
+                        }
+                    } else {
+                        listOf(
+                            createInfoItem(
+                                "msg:empty_albums",
+                                getString(R.string.auto_empty_albums_title),
+                                getString(R.string.auto_empty_albums_subtitle),
+                            ),
+                        )
+                    }
+                }
+                MEDIA_ARTISTS_ID -> {
+                    val local = LocalMediaRepository.getLocalMusic(this@PlaybackService)
+                    val artists = LocalGroups.artistsOf("local:all", local)
+                    if (artists.isNotEmpty()) {
+                        artists.map { artist ->
+                            createGridPlaylistItem(
+                                mediaId = "auto_artist:${artist.browseId}",
+                                title = artist.title,
+                                subtitle = artist.subtitle,
+                                artworkUrl = artist.thumbnailUrl,
+                                folderType = MediaMetadata.FOLDER_TYPE_ARTISTS,
+                            )
+                        }
+                    } else {
+                        listOf(
+                            createInfoItem(
+                                "msg:empty_artists",
+                                getString(R.string.auto_empty_artists_title),
+                                getString(R.string.auto_empty_artists_subtitle),
+                            ),
+                        )
+                    }
+                }
                 MEDIA_LIKED_ID -> {
                     val liked = OfflinePlaylists.get(OfflinePlaylists.PREFIX + OfflinePlaylists.LIKED_ID)?.songs.orEmpty()
                     liked.forEach { songCache[it.videoId] = it }
@@ -4620,6 +4711,30 @@ class PlaybackService : MediaLibraryService() {
                                 emptyList()
                             }
                         }
+                        parentId.startsWith("auto_album:") -> {
+                            val browseId = parentId.removePrefix("auto_album:")
+                            val local = LocalMediaRepository.getLocalMusic(this@PlaybackService)
+                            val group = LocalGroups.groupOf(browseId, local)
+                            val songs = group?.songs.orEmpty()
+                            songs.forEach { songCache[it.videoId] = it }
+                            if (songs.isNotEmpty()) {
+                                autoBrowseItems(songs, QueueSource(group?.title ?: getString(R.string.albums), PlaybackSourceType.BROWSE, browseId))
+                            } else {
+                                emptyList()
+                            }
+                        }
+                        parentId.startsWith("auto_artist:") -> {
+                            val browseId = parentId.removePrefix("auto_artist:")
+                            val local = LocalMediaRepository.getLocalMusic(this@PlaybackService)
+                            val group = LocalGroups.groupOf(browseId, local)
+                            val songs = group?.songs.orEmpty()
+                            songs.forEach { songCache[it.videoId] = it }
+                            if (songs.isNotEmpty()) {
+                                autoBrowseItems(songs, QueueSource(group?.title ?: getString(R.string.artists), PlaybackSourceType.BROWSE, browseId))
+                            } else {
+                                emptyList()
+                            }
+                        }
                         else -> {
                             val cachedSong = songCache[parentId]
                             if (cachedSong != null) listOf(cachedSong.toMediaItem()) else emptyList()
@@ -4664,6 +4779,9 @@ class PlaybackService : MediaLibraryService() {
                 MEDIA_PLAYLISTS_ID -> createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS, isGrid = true)
                 MEDIA_LIKED_ID -> createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
                 MEDIA_LOCAL_MUSIC_ID -> createFolderItem(MEDIA_LOCAL_MUSIC_ID, getString(R.string.local_music))
+                MEDIA_RECENTLY_PLAYED_ID -> createFolderItem(MEDIA_RECENTLY_PLAYED_ID, getString(R.string.auto_recent))
+                MEDIA_ALBUMS_ID -> createFolderItem(MEDIA_ALBUMS_ID, getString(R.string.albums), folderType = MediaMetadata.FOLDER_TYPE_ALBUMS, isGrid = true)
+                MEDIA_ARTISTS_ID -> createFolderItem(MEDIA_ARTISTS_ID, getString(R.string.artists), folderType = MediaMetadata.FOLDER_TYPE_ARTISTS, isGrid = true)
                 else -> {
                     if (mediaId.startsWith("msg:")) {
                         createInfoItem(
@@ -4678,6 +4796,16 @@ class PlaybackService : MediaLibraryService() {
                             mediaId = mediaId,
                             title = pl?.title ?: getString(R.string.playlists),
                             folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS,
+                        )
+                    } else if (mediaId.startsWith("auto_album:") || mediaId.startsWith("auto_artist:")) {
+                        val isAlbum = mediaId.startsWith("auto_album:")
+                        val browseId = mediaId.substringAfter(':')
+                        val title = LocalGroups.groupOf(browseId, LocalMediaRepository.getLocalMusic(this@PlaybackService))?.title
+                            ?: getString(if (isAlbum) R.string.albums else R.string.artists)
+                        createGridPlaylistItem(
+                            mediaId = mediaId,
+                            title = title,
+                            folderType = if (isAlbum) MediaMetadata.FOLDER_TYPE_ALBUMS else MediaMetadata.FOLDER_TYPE_ARTISTS,
                         )
                     } else {
                         val cached = songCache[mediaId]
@@ -4854,6 +4982,20 @@ class PlaybackService : MediaLibraryService() {
                         songs.forEach { songCache[it.videoId] = it }
                         resolved.addAll(songs.map { it.toMediaItem() })
                     }
+                    id.startsWith("auto_album:") || id.startsWith("auto_artist:") -> {
+                        val browseId = id.substringAfter(':')
+                        val local = LocalMediaRepository.getLocalMusic(this@PlaybackService)
+                        val songs = LocalGroups.groupOf(browseId, local)?.songs.orEmpty()
+                        songs.forEach { songCache[it.videoId] = it }
+                        resolved.addAll(songs.map { it.toMediaItem() })
+                    }
+                    id == MEDIA_RECENTLY_PLAYED_ID -> {
+                        val recents = ListeningStats.recentTrackStats(MAX_AUTO_PAGE_SIZE).mapNotNull { stat ->
+                            LocalIndexStore.resolveSong(stat.trackKey)
+                        }
+                        recents.forEach { songCache[it.videoId] = it }
+                        resolved.addAll(recents.map { it.toMediaItem() })
+                    }
                     id == MEDIA_LIKED_ID -> {
                         val songs = OfflinePlaylists.get(OfflinePlaylists.PREFIX + OfflinePlaylists.LIKED_ID)?.songs.orEmpty()
                         songs.forEach { songCache[it.videoId] = it }
@@ -4947,14 +5089,18 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun searchAll(query: String): Pair<List<Song>, List<BrowseItem>> {
         val safeQuery = query.trim().take(MAX_AUTO_SEARCH_QUERY_CHARS)
         if (safeQuery.isEmpty()) return emptyList<Song>() to emptyList()
-        val songs = LocalMediaRepository.getLocalMusic(this@PlaybackService)
+        val local = LocalMediaRepository.getLocalMusic(this@PlaybackService)
+        val songs = local
             .filter {
+                val trackKey = it.localUri ?: it.videoId
+                val genreMatch = LocalIndexStore.track(trackKey)?.genre?.contains(safeQuery, ignoreCase = true) == true
                 it.title.contains(safeQuery, ignoreCase = true) ||
                     it.artist.contains(safeQuery, ignoreCase = true) ||
-                    (it.albumName?.contains(safeQuery, ignoreCase = true) == true)
+                    (it.albumName?.contains(safeQuery, ignoreCase = true) == true) ||
+                    genreMatch
             }
             .distinctBy { it.videoId }
-        val browses = OfflinePlaylists.playlists.value
+        val playlistBrowses = OfflinePlaylists.playlists.value
             .filter { !it.isLiked && it.title.contains(safeQuery, ignoreCase = true) }
             .map { pl ->
                 BrowseItem(
@@ -4965,7 +5111,29 @@ class PlaybackService : MediaLibraryService() {
                     type = BrowseType.PLAYLIST,
                 )
             }
-        return songs to browses
+        val albumBrowses = LocalGroups.albumsOf("local:all", local)
+            .filter { it.title.contains(safeQuery, ignoreCase = true) || it.subtitle.contains(safeQuery, ignoreCase = true) }
+            .map { album ->
+                BrowseItem(
+                    browseId = "auto_album:${album.browseId}",
+                    title = album.title,
+                    subtitle = album.subtitle,
+                    thumbnailUrl = album.thumbnailUrl,
+                    type = BrowseType.ALBUM,
+                )
+            }
+        val artistBrowses = LocalGroups.artistsOf("local:all", local)
+            .filter { it.title.contains(safeQuery, ignoreCase = true) }
+            .map { artist ->
+                BrowseItem(
+                    browseId = "auto_artist:${artist.browseId}",
+                    title = artist.title,
+                    subtitle = artist.subtitle,
+                    thumbnailUrl = artist.thumbnailUrl,
+                    type = BrowseType.ARTIST,
+                )
+            }
+        return songs to (artistBrowses + albumBrowses + playlistBrowses)
     }
 
     private fun storeSearchResults(query: String, songs: List<Song>, browses: List<BrowseItem>) {
@@ -4984,7 +5152,11 @@ class PlaybackService : MediaLibraryService() {
         title = item.title,
         subtitle = item.subtitle,
         artworkUrl = item.thumbnailUrl,
-        folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS,
+        folderType = when (item.type) {
+            BrowseType.ALBUM -> MediaMetadata.FOLDER_TYPE_ALBUMS
+            BrowseType.ARTIST -> MediaMetadata.FOLDER_TYPE_ARTISTS
+            else -> MediaMetadata.FOLDER_TYPE_PLAYLISTS
+        },
     )
 
     private fun createFolderItem(
@@ -5058,12 +5230,18 @@ class PlaybackService : MediaLibraryService() {
         const val MEDIA_PLAYLISTS_ID = "playlists"
         const val MEDIA_LIKED_ID = "liked"
         const val MEDIA_LOCAL_MUSIC_ID = "local_music"
+        const val MEDIA_RECENTLY_PLAYED_ID = "recent"
+        const val MEDIA_ALBUMS_ID = "albums"
+        const val MEDIA_ARTISTS_ID = "artists"
         const val MAX_AUTO_PAGE_SIZE = 50
         const val MAX_AUTO_SEARCH_QUERY_CHARS = 200
         const val MAX_AUTO_SEARCH_CACHE_ENTRIES = 20
 
         val ROOT_CHILDREN: List<String> = listOf(
             MEDIA_LOCAL_MUSIC_ID,
+            MEDIA_RECENTLY_PLAYED_ID,
+            MEDIA_ALBUMS_ID,
+            MEDIA_ARTISTS_ID,
             MEDIA_LIKED_ID,
             MEDIA_PLAYLISTS_ID,
         )

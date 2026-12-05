@@ -3,6 +3,12 @@ package dev.heyshaquib.melodrift.data.stats
 import android.content.Context
 import android.net.Uri
 import dev.heyshaquib.melodrift.BuildConfig
+import dev.heyshaquib.melodrift.data.OfflinePlaylist
+import dev.heyshaquib.melodrift.data.OfflinePlaylists
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
+import dev.heyshaquib.melodrift.data.localdb.TrackAnalysisEntity
+import dev.heyshaquib.melodrift.data.localdb.TrackLyricsEntity
+import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.SearchHistory
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +95,63 @@ object Backup {
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun writeTo(out: OutputStream, pretty: Boolean): Int = withContext(Dispatchers.IO) {
         val buckets = ListeningStats.exportAll()
+        val playlists = OfflinePlaylists.playlists.value.map { playlist ->
+            BackupPlaylist(
+                id = playlist.id,
+                title = playlist.title,
+                songs = playlist.songs.map { song ->
+                    val indexed = song.localUri?.let { LocalIndexStore.track(it) }
+                    BackupPlaylistSong(
+                        title = song.title,
+                        artist = song.artist,
+                        albumName = song.albumName,
+                        durationText = song.durationText,
+                        thumbnailUrl = song.thumbnailUrl,
+                        localUri = song.localUri ?: song.videoId,
+                        localPath = song.localPath ?: indexed?.localPath,
+                        dateAddedSeconds = song.localDateAddedSeconds,
+                        dateModifiedSeconds = song.localDateModifiedSeconds,
+                        trackNumber = song.trackNumber,
+                        metadataHash = indexed?.metadataHash,
+                    )
+                },
+            )
+        }
+        val lyrics = runCatching {
+            LocalIndexStore.exportLyricsEntries().map { entry ->
+                BackupLyrics(
+                    trackKey = entry.trackKey,
+                    importedFormat = entry.importedFormat,
+                    importedRaw = entry.importedRaw,
+                    importedLabel = entry.importedLabel,
+                    importedAtMs = entry.importedAtMs,
+                    lyricOffsetMs = entry.lyricOffsetMs,
+                )
+            }
+        }.getOrDefault(emptyList())
+        val analysis = runCatching {
+            LocalIndexStore.exportAnalysisEntries().map { entry ->
+                BackupAnalysis(
+                    trackKey = entry.trackKey,
+                    replayGainTrackDb = entry.replayGainTrackDb,
+                    replayGainAlbumDb = entry.replayGainAlbumDb,
+                    replayGainPeak = entry.replayGainPeak,
+                    r128TrackGainDb = entry.r128TrackGainDb,
+                    iTunNormDb = entry.iTunNormDb,
+                    measuredLufs = entry.measuredLufs,
+                    measuredPeakLinear = entry.measuredPeakLinear,
+                    recommendedGainDb = entry.recommendedGainDb,
+                    bpm = entry.bpm,
+                    musicalKey = entry.musicalKey,
+                    genreTag = entry.genreTag,
+                    bitrateBps = entry.bitrateBps,
+                    sampleRateHz = entry.sampleRateHz,
+                    channelCount = entry.channelCount,
+                    codecName = entry.codecName,
+                    bitDepth = entry.bitDepth,
+                )
+            }
+        }.getOrDefault(emptyList())
         val file = BackupFile(
             versionName = BuildConfig.VERSION_NAME,
             exportedAt = Instant.now().toString(),
@@ -96,6 +159,9 @@ object Backup {
                 PrefValue.of(value)?.let { key to it }
             }.toMap(),
             listening = buckets,
+            playlists = playlists,
+            lyrics = lyrics,
+            analysis = analysis,
         )
         (if (pretty) json else compactJson).encodeToStream(BackupFile.serializer(), file, out)
         out.flush()
@@ -137,6 +203,73 @@ object Backup {
         // Shares AppSettings' preference file, so it has already been
         // overwritten by the line above — it just doesn't know yet.
         SearchHistory.reload()
+        if (file.playlists.isNotEmpty()) {
+            val restored = file.playlists.map { pl ->
+                OfflinePlaylist(
+                    id = pl.id,
+                    title = pl.title,
+                    songs = pl.songs.map { row ->
+                        Song(
+                            videoId = row.localUri,
+                            title = row.title,
+                            artist = row.artist,
+                            thumbnailUrl = row.thumbnailUrl,
+                            durationText = row.durationText,
+                            albumName = row.albumName,
+                            localUri = row.localUri,
+                            localPath = row.localPath,
+                            localDateAddedSeconds = row.dateAddedSeconds,
+                            localDateModifiedSeconds = row.dateModifiedSeconds,
+                            trackNumber = row.trackNumber,
+                        )
+                    },
+                )
+            }
+            OfflinePlaylists.restoreFromDatabase(restored)
+        }
+        if (file.lyrics.isNotEmpty()) {
+            runCatching {
+                LocalIndexStore.importLyricsEntries(
+                    file.lyrics.map {
+                        TrackLyricsEntity(
+                            trackKey = it.trackKey,
+                            importedFormat = it.importedFormat,
+                            importedRaw = it.importedRaw,
+                            importedLabel = it.importedLabel,
+                            importedAtMs = it.importedAtMs,
+                            lyricOffsetMs = it.lyricOffsetMs,
+                        )
+                    },
+                )
+            }
+        }
+        if (file.analysis.isNotEmpty()) {
+            runCatching {
+                LocalIndexStore.importAnalysisEntries(
+                    file.analysis.map {
+                        TrackAnalysisEntity(
+                            trackKey = it.trackKey,
+                            replayGainTrackDb = it.replayGainTrackDb,
+                            replayGainAlbumDb = it.replayGainAlbumDb,
+                            replayGainPeak = it.replayGainPeak,
+                            r128TrackGainDb = it.r128TrackGainDb,
+                            iTunNormDb = it.iTunNormDb,
+                            measuredLufs = it.measuredLufs,
+                            measuredPeakLinear = it.measuredPeakLinear,
+                            recommendedGainDb = it.recommendedGainDb,
+                            bpm = it.bpm,
+                            musicalKey = it.musicalKey,
+                            genreTag = it.genreTag,
+                            bitrateBps = it.bitrateBps,
+                            sampleRateHz = it.sampleRateHz,
+                            channelCount = it.channelCount,
+                            codecName = it.codecName,
+                            bitDepth = it.bitDepth,
+                        )
+                    },
+                )
+            }
+        }
         Summary(
             months = file.listening.size,
             settings = file.settings.size,
@@ -160,7 +293,7 @@ object Backup {
      * from a *newer* schema is refused rather than partially read; one from an
      * older schema is read as-is, since every field has a default.
      */
-    private const val SCHEMA_VERSION = 1
+    private const val SCHEMA_VERSION = 2
 
     @Serializable
     data class BackupFile(
@@ -171,6 +304,62 @@ object Backup {
         val exportedAt: String = "",
         val settings: Map<String, PrefValue> = emptyMap(),
         val listening: List<StoredBucket> = emptyList(),
+        val playlists: List<BackupPlaylist> = emptyList(),
+        val lyrics: List<BackupLyrics> = emptyList(),
+        val analysis: List<BackupAnalysis> = emptyList(),
+    )
+
+    @Serializable
+    data class BackupPlaylist(
+        val id: String,
+        val title: String,
+        val songs: List<BackupPlaylistSong> = emptyList(),
+    )
+
+    @Serializable
+    data class BackupPlaylistSong(
+        val title: String,
+        val artist: String,
+        val albumName: String? = null,
+        val durationText: String? = null,
+        val thumbnailUrl: String? = null,
+        val localUri: String,
+        val localPath: String? = null,
+        val dateAddedSeconds: Long? = null,
+        val dateModifiedSeconds: Long? = null,
+        val trackNumber: Int? = null,
+        val metadataHash: String? = null,
+    )
+
+    @Serializable
+    data class BackupLyrics(
+        val trackKey: String,
+        val importedFormat: String? = null,
+        val importedRaw: String? = null,
+        val importedLabel: String? = null,
+        val importedAtMs: Long? = null,
+        val lyricOffsetMs: Int? = null,
+    )
+
+    @Serializable
+    data class BackupAnalysis(
+        val trackKey: String,
+        val replayGainTrackDb: Float? = null,
+        val replayGainAlbumDb: Float? = null,
+        val replayGainPeak: Float? = null,
+        val r128TrackGainDb: Float? = null,
+        val iTunNormDb: Float? = null,
+        val measuredLufs: Float? = null,
+        val measuredPeakLinear: Float? = null,
+        val recommendedGainDb: Float? = null,
+        val bpm: Double? = null,
+        val musicalKey: String? = null,
+        val genreTag: String? = null,
+        val bitrateBps: Int? = null,
+        val sampleRateHz: Int? = null,
+        val channelCount: Int? = null,
+        val codecName: String? = null,
+        val bitDepth: Int? = null,
     )
 
     /** One preference, with the type it has to be restored as. */

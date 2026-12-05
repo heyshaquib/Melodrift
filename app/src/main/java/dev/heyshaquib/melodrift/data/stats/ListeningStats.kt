@@ -2,6 +2,8 @@ package dev.heyshaquib.melodrift.data.stats
 
 import android.content.Context
 import android.util.Log
+import dev.heyshaquib.melodrift.data.LocalPlayedTrack
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -131,7 +133,7 @@ object ListeningStats {
      * watching the track rather than here — see [ListeningRecorder], which holds
      * the same threshold the scrobbler uses.
      */
-    fun record(song: Song, playedMs: Long, countsAsPlay: Boolean) {
+    fun record(song: Song, playedMs: Long, countsAsPlay: Boolean, genre: String? = null) {
         if (!ready) return
         if (playedMs <= 0 && !countsAsPlay) return
         if (song.videoId.isBlank()) return
@@ -230,6 +232,37 @@ object ListeningStats {
             bucket.hours[at.hour] += playedMs
             val day = at.dayOfMonth
             bucket.days[day] = (bucket.days[day] ?: 0L) + playedMs
+
+            val trackKey = song.localUri ?: song.videoId
+            val resolvedGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
+                ?: runCatching {
+                    LocalIndexStore.track(trackKey)?.genre?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: LocalIndexStore.analysis(trackKey)?.genreTag?.trim()?.takeIf { it.isNotEmpty() }
+                }.getOrNull()
+            resolvedGenre?.split(',', ';')
+                ?.firstOrNull()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { genreName ->
+                    val key = genreName.lowercase(Locale.ROOT)
+                    var entry = bucket.genres[key]
+                    if (entry == null) {
+                        entry = NameEntry(name = genreName, sub = primaryArtist(song.artist))
+                        bucket.genres[key] = entry
+                    } else if (entry.sub.isNullOrBlank()) {
+                        val artist = primaryArtist(song.artist)
+                        if (!artist.isNullOrBlank()) {
+                            entry = entry.copy(sub = artist)
+                            bucket.genres[key] = entry
+                        }
+                    }
+                    entry.ms += playedMs
+                    if (countsAsPlay) entry.plays++
+                    entry.days.computeIfAbsent(dayKey) { DayStats() }.also { d ->
+                        d.ms += playedMs
+                        if (countsAsPlay) d.plays++
+                    }
+                }
             dirty = true
         }
     }
@@ -408,6 +441,39 @@ object ListeningStats {
         ReplayYearData(year, summary, dayMs, monthTops, busiestDaySong)
     }
 
+    suspend fun recentTrackStats(limit: Int = 100): List<LocalPlayedTrack> = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext emptyList()
+        flushAndAwait()
+        val merged = HashMap<String, TrackEntry>()
+        allMonths().forEach { month ->
+            bucketsOf(month).forEach { bucket ->
+                bucket.tracks.forEach { entry ->
+                    merged.merge(mergeKey(entry), entry.copy(days = entry.days.mapValuesTo(mutableMapOf()) { it.value.copy() })) { a, b ->
+                        a.also { it.absorb(b) }
+                    }
+                }
+            }
+        }
+        merged.values
+            .sortedWith(
+                compareByDescending<TrackEntry> { it.last }
+                    .thenByDescending { it.days.keys.maxOrNull().orEmpty() }
+                    .thenByDescending { it.ms },
+            )
+            .take(limit)
+            .map { entry ->
+                LocalPlayedTrack(
+                    trackKey = entry.id,
+                    title = entry.title,
+                    artist = entry.artist,
+                    ms = entry.ms,
+                    plays = entry.plays,
+                    lastPlayedMs = entry.last,
+                    lastDay = entry.days.keys.maxOrNull(),
+                )
+            }
+    }
+
     /** This device's copy of [month], then every other device's. See [summary]. */
     private fun bucketsOf(month: YearMonth): List<StoredBucket> =
         listOfNotNull(read(month.toString()))
@@ -458,6 +524,7 @@ object ListeningStats {
         bucket.tracks.trimTo(MAX_TRACKS) { it.ms }
         bucket.artists.trimTo(MAX_NAMES) { it.ms }
         bucket.albums.trimTo(MAX_NAMES) { it.ms }
+        bucket.genres.trimTo(MAX_NAMES) { it.ms }
     }
 
     /**
@@ -550,12 +617,14 @@ object ListeningStats {
         val trackDays: MutableMap<String, DayStats> = mutableMapOf(),
         val artistDays: MutableMap<String, DayStats> = mutableMapOf(),
         val albumDays: MutableMap<String, DayStats> = mutableMapOf(),
+        val genres: MutableMap<String, NameEntry> = mutableMapOf(),
     ) {
         fun snapshot() = StoredBucket(
             month = key,
             tracks = tracks.values.toList(),
             artists = artists.map { (key, entry) -> entry.copy(key = key) },
             albums = albums.map { (key, entry) -> entry.copy(key = key) },
+            genres = genres.map { (key, entry) -> entry.copy(key = key) },
             hours = hours.toList(),
             days = days.toMap(),
             trackDays = trackDays.mapValues { it.value },
@@ -574,6 +643,7 @@ object ListeningStats {
                     .map { it.copy(name = primaryArtist(it.name) ?: it.name) }
                     .mergedBy(LinkedHashMap()) { it.name.lowercase(Locale.ROOT) },
                 albums = stored.albums.mergedBy(LinkedHashMap()) { albumKey(it.id, it.name, it.sub.orEmpty()) },
+                genres = stored.genres.mergedBy(LinkedHashMap()) { it.name.lowercase(Locale.ROOT) },
                 hours = LongArray(24) { stored.hours.getOrElse(it) { 0L } },
                 days = stored.days.toMutableMap(),
                 trackDays = stored.trackDays?.toMutableMap() ?: mutableMapOf(),
@@ -588,6 +658,7 @@ object ListeningStats {
         val tracks = HashMap<String, TrackEntry>()
         val artists = HashMap<String, NameEntry>()
         val albums = HashMap<String, NameEntry>()
+        val genres = HashMap<String, NameEntry>()
         val hours = LongArray(24)
         val days = HashMap<String, Long>()
         /** Per-day sub-buckets for tracks. Key: "YYYY-MM-DD". */
@@ -609,6 +680,9 @@ object ListeningStats {
             bucket.albums.forEach { entry ->
                 val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
                 albums.merge(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
+            }
+            bucket.genres.forEach { entry ->
+                genres.merge(entry.name.lowercase(Locale.ROOT), entry.copy()) { a, b -> a.also { it.absorb(b) } }
             }
             repeat(24) { hours[it] += bucket.hours.getOrElse(it) { 0L } }
             bucket.days.forEach { (day, ms) ->
@@ -644,6 +718,9 @@ object ListeningStats {
             bucket.albums.forEach { entry ->
                 val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
                 albums.merge(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
+            }
+            bucket.genres.forEach { entry ->
+                genres.merge(entry.name.lowercase(Locale.ROOT), entry.copy()) { a, b -> a.also { it.absorb(b) } }
             }
             // Merge day-level sub-buckets for the flat days map and cross-month totals.
             addDaySubs(bucket)
@@ -764,7 +841,23 @@ object ListeningStats {
                     .map { RankedEntry(it.name, it.sub, it.art, it.id, it.ms, it.plays) }
             }
 
-            val rankedGenres = emptyList<RankedEntry>()
+            val rankedGenres = if (weekRange != null) {
+                genres.values
+                    .mapNotNull { entry ->
+                        val (ms, plays) = entry.weekRange(weekRange)
+                        if (ms > 0) entry to (ms to plays) else null
+                    }
+                    .sortedWith(compareByDescending<Pair<NameEntry, Pair<Long, Int>>> { it.second.first }
+                        .thenByDescending { it.second.second })
+                    .map { (entry, msPlays) ->
+                        val (ms, plays) = msPlays
+                        RankedEntry(entry.name, entry.sub, null, null, ms, plays)
+                    }
+            } else {
+                genres.values
+                    .sortedWith(compareByDescending<NameEntry> { it.ms }.thenByDescending { it.plays })
+                    .map { RankedEntry(it.name, it.sub, null, null, it.ms, it.plays) }
+            }
 
             val busiest = days.entries.maxByOrNull { it.value }
             return ReplaySummary(
@@ -1049,6 +1142,7 @@ data class StoredBucket(
     val tracks: List<TrackEntry> = emptyList(),
     val artists: List<NameEntry> = emptyList(),
     val albums: List<NameEntry> = emptyList(),
+    val genres: List<NameEntry> = emptyList(),
     /** Milliseconds played per hour of the day, 0..23. */
     val hours: List<Long> = List(24) { 0L },
     /** Milliseconds played per day of the month. */

@@ -114,7 +114,7 @@ class ReplayYear(val data: ReplayYearData) {
         fun next(): Song? = claim(rest.firstOrNull { it.videoId !in used })
         fun prefer(song: Song?): Song? = claim(free(song)) ?: next()
 
-        val genreArtist: String? = null
+        val genreArtist: String? = summary.genres.firstOrNull()?.subtitle
         val topAlbum = summary.albums.firstOrNull()?.title
         fun byOutsideTop(artist: String?): Song? =
             artist?.let { topSongBy(songs, it, used + top) }

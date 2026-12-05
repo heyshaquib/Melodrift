@@ -909,6 +909,9 @@ fun NowPlayingScreen(
     lyricsUnavailable: Boolean,
     lyricsOffsetOpen: Boolean,
     onDismissLyricsOffset: () -> Unit,
+    hasImportedLyrics: Boolean = false,
+    onImportLyricsFile: (() -> Unit)? = null,
+    onClearImportedLyrics: (() -> Unit)? = null,
     /** The width of the window the player is in — see [fullBleedArtworkAvailable]. */
     windowWidth: Dp,
     /**
@@ -969,10 +972,11 @@ fun NowPlayingScreen(
 
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by PlayerSettings.hideLyricsPreview.collectAsStateWithLifecycle()
-    val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val lyricsTrackKey = song.localUri ?: song.videoId
+    val lyricsOffsetMs by rememberLyricsOffsetMs(lyricsTrackKey)
     // A lambda, not a value: read by the lyric strip and panel in scopes of
     // their own, so a tick recomposes them and not the player around them.
-    val lyricsPlayhead = rememberLyricPlayhead(position)
+    val lyricsPlayhead = rememberLyricPlayhead(position, lyricsTrackKey)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
         onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
     }
@@ -1810,6 +1814,9 @@ fun NowPlayingScreen(
                 states = lyricsProviderStates,
                 onSelect = onSelectLyricsProvider,
                 onDismiss = { showLyricsProviders = false },
+                hasImportedLyrics = hasImportedLyrics,
+                onImportLyricsFile = onImportLyricsFile,
+                onClearImportedLyrics = onClearImportedLyrics,
             )
         }
         if (showAudioPipeline) {
@@ -1823,6 +1830,7 @@ fun NowPlayingScreen(
             LyricsOffsetSheet(
                 hazeState = playerHaze,
                 onDismiss = onDismissLyricsOffset,
+                trackKey = lyricsTrackKey,
             )
         }
         lyricsShare?.let { request ->
@@ -2384,6 +2392,7 @@ fun NowPlayingScreen(
                                     hazeState = queueHaze,
                                 )
                             },
+                            onImportLyricsFile = onImportLyricsFile,
                         ) { panelModifier ->
                             // [controlsOpen] is a constant `true`: that flag
                             // exists because the portrait player hides its
@@ -3985,6 +3994,7 @@ fun NowPlayingScreen(
                                 picked = lyricPicker.picks,
                                 onPickLine = lyricPicker.pick,
                                 onTogglePick = lyricPicker.toggle,
+                                onImportLyricsFile = onImportLyricsFile,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(top = HEADER_HEIGHT)

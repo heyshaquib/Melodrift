@@ -155,6 +155,7 @@ interface PlayerSettingsSource {
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
+    val lyricsRevision: StateFlow<Long> get() = defaultLyricsRevision
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
@@ -196,6 +197,12 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun lyricsOffsetMsFor(trackKey: String?): Int = lyricsOffsetMs.value
+    fun hasTrackLyricsOffset(trackKey: String?): Boolean = false
+    fun setLyricsOffsetMsForTrack(trackKey: String?, value: Int) = setLyricsOffsetMs(value)
+    fun clearTrackLyricsOffset(trackKey: String?) {
+        if (trackKey.isNullOrBlank()) setLyricsOffsetMs(0) else setLyricsOffsetMsForTrack(trackKey, 0)
+    }
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }
@@ -205,6 +212,7 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
+private val defaultLyricsRevision: StateFlow<Long> = MutableStateFlow(0L)
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000

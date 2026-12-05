@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.canvas.CanvasArtwork
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.settings.AppSettings
@@ -85,6 +86,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val playerTheme get() = AppSettings.playerTheme
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
+        override val lyricsRevision get() = LocalIndexStore.lyricsRevision
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
         override val streamCeilingOverride get() = AppSettings.streamCeilingOverride
@@ -113,6 +115,25 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun lyricsOffsetMsFor(trackKey: String?): Int =
+            LocalIndexStore.effectiveLyricOffsetMs(trackKey, AppSettings.lyricsOffsetMs.value)
+        override fun hasTrackLyricsOffset(trackKey: String?): Boolean =
+            LocalIndexStore.trackLyricOffsetOverride(trackKey) != null
+        override fun setLyricsOffsetMsForTrack(trackKey: String?, value: Int) {
+            val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+            if (trackKey.isNullOrBlank()) {
+                AppSettings.setLyricsOffsetMs(normalized)
+            } else {
+                LocalIndexStore.setTrackLyricOffsetMs(trackKey, normalized)
+            }
+        }
+        override fun clearTrackLyricsOffset(trackKey: String?) {
+            if (trackKey.isNullOrBlank()) {
+                AppSettings.setLyricsOffsetMs(0)
+            } else {
+                LocalIndexStore.setTrackLyricOffsetMs(trackKey, null)
+            }
+        }
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open
         }

@@ -151,6 +151,10 @@ import dev.heyshaquib.melodrift.ui.performance.resolvePerformanceRefreshRate
 import dev.heyshaquib.melodrift.ui.performance.supportedPerformanceRefreshRates
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
 import dev.heyshaquib.melodrift.data.NerdStats
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
+import dev.heyshaquib.melodrift.playback.LocalLoudnessResolver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.OutputPcmMode
 import dev.heyshaquib.melodrift.data.settings.BitPerfectMode
@@ -203,6 +207,7 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    onRescanLocalMusic: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -286,6 +291,10 @@ fun SettingsScreen(
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
+    var rescanningLibrary by remember { mutableStateOf(false) }
+    val scanCount by LocalIndexStore.lastScanCount.collectAsStateWithLifecycle()
+    val relinkedCount by LocalIndexStore.lastRelinkedCount.collectAsStateWithLifecycle()
+    val loudnessScan by LocalLoudnessResolver.scanProgress.collectAsStateWithLifecycle()
     val backupScope = rememberCoroutineScope()
 
     val batterySettingsLauncher = rememberLauncherForActivityResult(
@@ -304,6 +313,7 @@ fun SettingsScreen(
             )
         }
         AppSettings.setLocalMusicFolderUri(folder.toString())
+        onRescanLocalMusic?.invoke()
     }
 
     /**
@@ -1083,7 +1093,10 @@ fun SettingsScreen(
                         icon = SfIcons.LibraryMusic,
                         title = useAllAudioFoldersTitle,
                         subtitle = stringResource(R.string.use_all_audio_folders_subtitle),
-                        onClick = { AppSettings.setLocalMusicFolderUri("") },
+                        onClick = {
+                            AppSettings.setLocalMusicFolderUri("")
+                            onRescanLocalMusic?.invoke()
+                        },
                     )
                 }
             }
@@ -1100,6 +1113,67 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
+                )
+            }
+            val rescanLibraryTitle = stringResource(R.string.rescan_local_library)
+            row(rescanLibraryTitle, "rescan", "scan", "refresh", "index", "relink") {
+                val rescanSubtitle = when {
+                    rescanningLibrary -> stringResource(R.string.rescanning_library)
+                    relinkedCount > 0 -> stringResource(R.string.rescan_local_library_relinked, scanCount, relinkedCount)
+                    else -> stringResource(R.string.rescan_local_library_subtitle, scanCount)
+                }
+                SettingsRow(
+                    icon = SfIcons.Cached,
+                    title = rescanLibraryTitle,
+                    subtitle = rescanSubtitle,
+                    onClick = {
+                        if (rescanningLibrary) return@SettingsRow
+                        if (!LocalMediaRepository.hasStoragePermission(context)) {
+                            Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
+                            return@SettingsRow
+                        }
+                        rescanningLibrary = true
+                        backupScope.launch {
+                            val songs = withContext(Dispatchers.IO) {
+                                runCatching { LocalMediaRepository.getLocalMusic(context) }.getOrNull()
+                            }
+                            rescanningLibrary = false
+                            onRescanLocalMusic?.invoke()
+                            val count = songs?.size ?: LocalIndexStore.lastScanCount.value
+                            val relinked = LocalIndexStore.lastRelinkedCount.value
+                            val msg = if (relinked > 0) {
+                                context.getString(R.string.rescan_complete_relinked, count, relinked)
+                            } else {
+                                context.getString(R.string.rescan_complete, count)
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
+            val analyzeLoudnessTitle = stringResource(R.string.analyze_loudness_tags)
+            row(analyzeLoudnessTitle, "loudness", "replaygain", "r128", "lufs", "gain") {
+                val analyzeSubtitle = when {
+                    loudnessScan.scanning -> stringResource(
+                        R.string.analyze_loudness_progress,
+                        loudnessScan.completed,
+                        loudnessScan.total,
+                    )
+                    loudnessScan.total > 0 -> stringResource(
+                        R.string.analyze_loudness_complete,
+                        loudnessScan.completed,
+                    )
+                    else -> stringResource(R.string.analyze_loudness_tags_subtitle)
+                }
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = analyzeLoudnessTitle,
+                    subtitle = analyzeSubtitle,
+                    onClick = {
+                        if (!loudnessScan.scanning) {
+                            LocalLoudnessResolver.scanLibraryAsync(context)
+                        }
+                    },
                 )
             }
         }

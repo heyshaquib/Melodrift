@@ -67,6 +67,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
         migrateScriptOnlyAppLocale()
         AppSettings.init(this)
+        dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.init(this)
         AutomixModels.install(this)
         LosslessOutput.init(this)
         SearchHistory.init(this)

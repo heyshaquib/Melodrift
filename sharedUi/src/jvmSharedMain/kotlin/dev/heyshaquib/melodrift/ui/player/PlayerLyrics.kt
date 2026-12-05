@@ -691,8 +691,21 @@ internal class LyricPlayhead(
 }
 
 @Composable
-internal fun rememberLyricPlayhead(position: PlaybackPosition): LyricPlayhead {
-    val offset = PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+internal fun rememberLyricsOffsetMs(trackKey: String? = null): State<Int> {
+    val globalOffset by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val revision by PlayerSettings.lyricsRevision.collectAsStateWithLifecycle()
+    val resolved = remember(trackKey, globalOffset, revision) {
+        PlayerSettings.lyricsOffsetMsFor(trackKey)
+    }
+    return rememberUpdatedState(resolved)
+}
+
+@Composable
+internal fun rememberLyricPlayhead(
+    position: PlaybackPosition,
+    trackKey: String? = null,
+): LyricPlayhead {
+    val offset = rememberLyricsOffsetMs(trackKey)
     return remember(position, offset) { LyricPlayhead(position, offset) }
 }
 
@@ -1647,6 +1660,7 @@ internal fun LyricsPanel(
     onPickLine: (Int) -> Unit = {},
     /** Tap while picking: add or drop that line. */
     onTogglePick: (Int) -> Unit = {},
+    onImportLyricsFile: (() -> Unit)? = null,
     /**
      * Holds the sung line in the middle of the panel rather than at its top.
      * For the wide layouts — TV, landscape, tablet — where a column of lyrics
@@ -1880,18 +1894,39 @@ internal fun LyricsPanel(
     }
 
     if (lines.isEmpty()) {
-        val empty = modifier.revealLyricsControlsOnTap(!controlsOpen, onBottomHalfTap)
         // "None" is a finding, and it is only worth reporting once the lookup
         // has actually come back with it.
         if (looking) {
-            LyricsSkeleton(empty)
+            LyricsSkeleton(modifier.revealLyricsControlsOnTap(!controlsOpen, onBottomHalfTap))
         } else {
-            Box(empty, contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(Res.string.no_lyrics_for_track),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.6f),
+            Box(modifier, contentAlignment = Alignment.Center) {
+                // Keep the bottom-half control reveal in a sibling background layer so its
+                // Initial pointer pass cannot consume taps meant for the centered import pill.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .revealLyricsControlsOnTap(!controlsOpen, onBottomHalfTap),
                 )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(Res.string.no_lyrics_for_track),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.6f),
+                    )
+                    if (onImportLyricsFile != null) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = stringResource(Res.string.import_lyrics_file),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .clickable { onImportLyricsFile() }
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                        )
+                    }
+                }
             }
         }
         return

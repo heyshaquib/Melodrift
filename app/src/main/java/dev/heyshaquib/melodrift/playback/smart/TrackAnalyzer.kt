@@ -190,6 +190,11 @@ class TrackAnalyzer(private val context: Context) {
             val stored = store.load(trackId) ?: return@execute
             Log.d(TAG, "Restored analysis for $trackId: bpm=${stored.bpm} conf=${stored.beatConfidence}")
             results.putIfAbsent(trackId, stored)
+            dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.recordAudioFeatures(
+                trackKey = trackId,
+                bpm = stored.bpm,
+                musicalKey = null,
+            )
         }
     }
 
@@ -249,6 +254,11 @@ class TrackAnalyzer(private val context: Context) {
                 if (whole != null) {
                     results[trackId] = whole
                     shortDecodes.remove(trackId)
+                    dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.recordAudioFeatures(
+                        trackKey = trackId,
+                        bpm = whole.bpm,
+                        musicalKey = whole.key,
+                    )
                     store.save(trackId, whole)
                     restoreAttempted.add(trackId)
                 } else if (outcome.decodedShort &&

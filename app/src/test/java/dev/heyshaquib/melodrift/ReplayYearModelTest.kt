@@ -163,4 +163,37 @@ class ReplayYearModelTest {
             if (first != null) assertNotEquals("$a then $b", first, full.clips[b]?.videoId)
         }
     }
+
+    @Test
+    fun genreCardPrefersGenreLeadArtistOutsideTopFive() {
+        val long = List(10) { i ->
+            val artist = if (i == 7) "GenreSpecialist" else listOf("Lead", "Second", "Third", "Fourth")[i % 4]
+            RankedSong(song("cccccccccc%02d".format(i), artist), 15_000_000L - i * 1_000_000L, 60 - i)
+        }
+        val summaryWithGenreArtist = ReplaySummary(
+            period = ReplayPeriod.THIS_YEAR,
+            label = "2026",
+            totalMs = long.sumOf { it.ms },
+            totalPlays = long.sumOf { it.plays },
+            songs = long,
+            artists = listOf("Lead", "Second", "Third", "Fourth").mapIndexed { i, a ->
+                RankedEntry(a, null, null, null, 1_000L * (10 - i), 10 - i)
+            },
+            albums = List(3) { RankedEntry("Album $it", "x", null, null, 100L, 1) },
+            genres = listOf(RankedEntry("Indie Rock", "GenreSpecialist", null, null, 5_000L, 5)),
+            hourOfDay = List(24) { if (it == 21) 100L else 10L },
+            busiestDay = "2026-03-14",
+            busiestDayMs = 3_600_000L,
+            distinctSongs = long.size,
+            distinctArtists = 5,
+            distinctAlbums = 3,
+            since = "2026-01",
+        )
+
+        val full = year(summaryWithGenreArtist, months = 4)
+
+        assertTrue(YearSlide.GENRES in full.slides)
+        assertEquals("GenreSpecialist", full.clips[YearSlide.GENRES]?.artist)
+        assertEquals("cccccccccc07", full.clips[YearSlide.GENRES]?.videoId)
+    }
 }

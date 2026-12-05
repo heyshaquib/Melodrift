@@ -22,10 +22,23 @@ class BucketMathTest {
 
     private fun artist(name: String, ms: Long, plays: Int) = NameEntry(name = name, ms = ms, plays = plays)
 
-    private fun bucket(vararg tracks: TrackEntry, hour: Int = 20) = StoredBucket(
+    private fun genre(name: String, ms: Long, plays: Int, sub: String? = null, day: String = "2026-11-03") = NameEntry(
+        name = name,
+        sub = sub,
+        ms = ms,
+        plays = plays,
+        days = mutableMapOf(day to DayStats(ms, plays)),
+    )
+
+    private fun bucket(
+        vararg tracks: TrackEntry,
+        hour: Int = 20,
+        genres: List<NameEntry> = emptyList(),
+    ) = StoredBucket(
         month = "2026-11",
         tracks = tracks.toList(),
         artists = listOf(artist("Artist", tracks.sumOf { it.ms }, tracks.sumOf { it.plays })),
+        genres = genres,
         hours = List(24) { if (it == hour) tracks.sumOf { t -> t.ms } else 0L },
         days = mapOf(3 to tracks.sumOf { it.ms }),
         trackDays = mapOf("2026-11-03" to DayStats(tracks.sumOf { it.ms }, tracks.sumOf { it.plays })),
@@ -133,5 +146,34 @@ class BucketMathTest {
 
         assertEquals(ListeningStats.mergeKey(phoneFile), ListeningStats.mergeKey(tabletFile))
         assertEquals("dQw4w9WgXcQ", ListeningStats.mergeKey(streamed))
+    }
+
+    @Test
+    fun plus_and_minus_aggregateGenresCaseInsensitively() {
+        val phone = bucket(
+            track("a", 2_000, 2),
+            genres = listOf(genre("Synthpop", 2_000, 2, sub = "Artist A"), genre("Rock", 1_000, 1, sub = "Artist B")),
+        )
+        val tablet = bucket(
+            track("b", 1_500, 1),
+            genres = listOf(genre("synthpop", 1_500, 1)),
+        )
+
+        val sum = BucketMath.plus(phone, tablet)
+        assertEquals(2, sum.genres.size)
+        val synthpop = sum.genres.single { it.name.equals("Synthpop", ignoreCase = true) }
+        assertEquals(3_500L, synthpop.ms)
+        assertEquals(3, synthpop.plays)
+        assertEquals("Artist A", synthpop.sub)
+        assertEquals(DayStats(3_500L, 3), synthpop.days["2026-11-03"])
+
+        val delta = BucketMath.minus(sum, phone)
+        assertEquals(1, delta.genres.size)
+        val deltaSynthpop = delta.genres.single()
+        assertEquals(1_500L, deltaSynthpop.ms)
+        assertEquals(1, deltaSynthpop.plays)
+        assertEquals(DayStats(1_500L, 1), deltaSynthpop.days["2026-11-03"])
+
+        assertEquals(sum, BucketMath.decode(BucketMath.canonicalBytes(sum)))
     }
 }

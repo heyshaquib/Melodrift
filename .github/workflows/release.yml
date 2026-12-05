@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'New version name (e.g. 1.0.1) — release tag will be created as v<version>'
+        description: 'New version name (e.g. 1.2.3) — release tag will be created as v<version>'
         required: true
         type: string
 

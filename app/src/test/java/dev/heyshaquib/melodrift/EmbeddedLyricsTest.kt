@@ -228,6 +228,54 @@ class EmbeddedLyricsTest {
         assertNull(EmbeddedLyrics.sidecar(null))
     }
 
+    @Test
+    fun `sibling ttml and lrc sidecars resolve for ordinary local music files`() {
+        val dir = createTempDirectory("sidecar-local").toFile().also(File::deleteOnExit)
+        val audio = File(dir, "track_one.mp3").apply { writeBytes(ByteArray(32)) }
+        File(dir, "track_one.lrc").writeText(lrc)
+
+        val lrcPair = EmbeddedLyrics.sidecarFilePair(audio.path)
+        assertEquals("track_one.lrc", lrcPair?.second)
+        assertEquals(lrc, lrcPair?.first)
+
+        // TTML sidecar takes priority over LRC when both exist beside the audio file.
+        val ttml = "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"1.0s\" end=\"2.5s\">ttml line</p></div></body></tt>"
+        File(dir, "track_one.ttml").writeText(ttml)
+        val ttmlPair = EmbeddedLyrics.sidecarFilePair(audio.path)
+        assertEquals("track_one.ttml", ttmlPair?.second)
+        assertEquals("ttml line", EmbeddedLyrics.linesOf(ttmlPair!!.first)?.single()?.text)
+    }
+
+    @Test
+    fun `utf16 bom and latin1 lrc byte decoding handle legacy encodings`() {
+        val utf16Bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + "[00:02.00]héllo UTF16".toByteArray(Charsets.UTF_16LE)
+        assertEquals("[00:02.00]héllo UTF16", EmbeddedLyrics.decodeLyricsBytes(utf16Bytes))
+
+        val cp1252Bytes = "[00:02.00]caf\u00E9".toByteArray(java.nio.charset.Charset.forName("windows-1252"))
+        assertEquals("[00:02.00]café", EmbeddedLyrics.decodeLyricsBytes(cp1252Bytes))
+    }
+
+    @Test
+    fun `mp3 SYLT frame parses line-synced and newline-delimited word timestamps`() {
+        val entries = byteArrayOf(3) + "eng".toByteArray() + byteArrayOf(2, 1, 0) + // utf8, eng, ms, lyrics, empty desc
+            "First synced".toByteArray(Charsets.UTF_8) + byteArrayOf(0) + u32be(1500) +
+            "Second synced".toByteArray(Charsets.UTF_8) + byteArrayOf(0) + u32be(4200)
+        val frameSize = entries.size
+        val frame = "SYLT".toByteArray() + u32be(frameSize) + byteArrayOf(0, 0) + entries
+        val tag = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0) +
+            syncsafe(frame.size) + frame + ByteArray(8)
+
+        val decoded = EmbeddedLyrics.fromBytes(tag)!!
+        val lines = EmbeddedLyrics.linesOf(decoded)!!
+        assertTrue(EmbeddedLyrics.isSynced(lines))
+        assertEquals(listOf("First synced", "Second synced"), lines.map { it.text })
+        assertEquals(listOf(1500L, 4200L), lines.map { it.timeMs })
+    }
+
+    private fun u32be(v: Int): ByteArray = byteArrayOf(
+        (v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte(),
+    )
+
     /** A package directory holding a playlist plus whatever [files] the case needs. */
     private fun packageDir(vararg files: Pair<String, String>): File {
         val root = createTempDirectory("offline").toFile().also(File::deleteOnExit)

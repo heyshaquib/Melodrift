@@ -2,12 +2,19 @@ package dev.heyshaquib.melodrift.data.lyrics
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import dev.heyshaquib.melodrift.data.DebugLog as Log
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
+import java.util.Locale
 
 /**
  * The lyrics already sitting inside a downloaded file.
@@ -59,34 +66,169 @@ object EmbeddedLyrics {
      */
     private const val MAX_TAG_BYTES = 8 * 1024 * 1024
 
-    /**
-     * The lyrics inside [uriString], or null when it has none worth showing.
-     *
-     * Touches the filesystem, so it runs on [Dispatchers.IO] regardless of
-     * where it is called from.
-     */
-    suspend fun forUri(context: Context, uriString: String): List<LyricLine>? =
-        withContext(Dispatchers.IO) {
-            val raw = runCatching { read(context, Uri.parse(uriString)) }
-                .onFailure { Log.d(TAG, "no embedded lyrics in $uriString: ${it.message}") }
-                .getOrNull()
-                ?: return@withContext null
-            // The same last pass the network sources get, so a downloaded track
-            // and a streamed one draw their backing vocals the same way.
-            linesOf(raw)?.withBackgroundVocals()
+    data class LocalLyricsHit(
+        val source: LyricsSource,
+        val lines: List<LyricLine>,
+        val label: String,
+    )
+
+    data class LocalLyricsOptions(
+        val imported: LocalLyricsHit? = null,
+        val sidecar: LocalLyricsHit? = null,
+        val embedded: LocalLyricsHit? = null,
+    ) {
+        fun forSource(source: LyricsSource): LocalLyricsHit? = when (source) {
+            LyricsSource.LOCAL_FILE -> imported ?: sidecar
+            LyricsSource.EMBEDDED -> embedded
         }
 
+        fun best(
+            allowed: Set<LyricsSource> = LyricsSource.entries.toSet(),
+            order: List<LyricsSource> = LyricsSource.entries,
+            prioritizeSyllableSync: Boolean = false,
+        ): LocalLyricsHit? {
+            if (imported != null && LyricsSource.LOCAL_FILE in allowed) return imported
+            val candidates = order.distinct().filter { it in allowed }.mapNotNull { forSource(it) }
+            if (candidates.isEmpty()) return null
+            if (!prioritizeSyllableSync) {
+                return candidates.firstOrNull { isSynced(it.lines) } ?: candidates.first()
+            }
+            return candidates.firstOrNull { hit -> hit.lines.any { it.isWordSynced } }
+                ?: candidates.firstOrNull { isSynced(it.lines) }
+                ?: candidates.first()
+        }
+    }
+
     /**
-     * [raw] as lines: LRC where it is stamped, else the words as plain,
-     * unsynced lines — which is how most taggers store lyrics, and what an
-     * MP3's `USLT` usually holds (#1020). Null when there is nothing to show.
+     * Resolves user-imported, sibling sidecar (.ttml/.lrc/.txt), and embedded tag
+     * lyrics for a local track on [Dispatchers.IO].
+     */
+    suspend fun resolveLocalOptions(
+        context: Context,
+        uriString: String,
+        localPathHint: String? = null,
+    ): LocalLyricsOptions = withContext(Dispatchers.IO) {
+        val importedEntity = LocalIndexStore.lyrics(uriString)
+        val imported = importedEntity?.importedRaw
+            ?.let(::linesOf)
+            ?.withBackgroundVocals()
+            ?.let { lines ->
+                LocalLyricsHit(
+                    source = LyricsSource.LOCAL_FILE,
+                    lines = lines,
+                    label = importedEntity.importedLabel ?: "Imported file",
+                )
+            }
+
+        val uri = Uri.parse(uriString)
+        val sidecarHit = runCatching { readSidecar(context, uri, localPathHint) }
+            .onFailure { Log.d(TAG, "no sidecar lyrics for $uriString: ${it.message}") }
+            .getOrNull()
+            ?.let { (raw, name) ->
+                linesOf(raw)?.withBackgroundVocals()?.let { lines ->
+                    LocalLyricsHit(
+                        source = LyricsSource.LOCAL_FILE,
+                        lines = lines,
+                        label = name,
+                    )
+                }
+            }
+
+        val embeddedHit = runCatching { open(context, uri)?.use { fromBytes(it.readAtMost(MAX_TAG_BYTES)) } }
+            .onFailure { Log.d(TAG, "no embedded lyrics in $uriString: ${it.message}") }
+            .getOrNull()
+            ?.let(::linesOf)
+            ?.withBackgroundVocals()
+            ?.let { lines ->
+                LocalLyricsHit(
+                    source = LyricsSource.EMBEDDED,
+                    lines = lines,
+                    label = "Embedded tags",
+                )
+            }
+
+        LocalLyricsOptions(
+            imported = imported,
+            sidecar = sidecarHit,
+            embedded = embeddedHit,
+        )
+    }
+
+    /**
+     * The best local lyrics for [uriString], or null when none exist.
+     */
+    suspend fun forUri(context: Context, uriString: String): List<LyricLine>? =
+        resolveLocalOptions(context, uriString, LocalIndexStore.track(uriString)?.localPath)
+            .best()
+            ?.lines
+
+    /**
+     * Decodes [bytes] using BOM detection and strict UTF-8 validation, falling
+     * back to Windows-1252 / ISO-8859-1 so legacy LRC files never turn to tofu.
+     */
+    internal fun decodeLyricsBytes(bytes: ByteArray): String? {
+        if (bytes.isEmpty()) return null
+        val (charset, offset) = when {
+            bytes.size >= 4 &&
+                bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() &&
+                bytes[2] == 0x00.toByte() && bytes[3] == 0x00.toByte() ->
+                Charset.forName("UTF-32LE") to 4
+            bytes.size >= 4 &&
+                bytes[0] == 0x00.toByte() && bytes[1] == 0x00.toByte() &&
+                bytes[2] == 0xFE.toByte() && bytes[3] == 0xFF.toByte() ->
+                Charset.forName("UTF-32BE") to 4
+            bytes.size >= 3 &&
+                bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte() ->
+                Charsets.UTF_8 to 3
+            bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() ->
+                Charsets.UTF_16LE to 2
+            bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() ->
+                Charsets.UTF_16BE to 2
+            else -> null to 0
+        }
+        if (charset != null) {
+            return String(bytes, offset, bytes.size - offset, charset).takeIf { it.isNotBlank() }
+        }
+        val strictUtf8 = runCatching {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        }.getOrNull()
+        if (strictUtf8 != null) return strictUtf8.takeIf { it.isNotBlank() }
+        return String(bytes, runCatching { Charset.forName("windows-1252") }.getOrDefault(Charsets.ISO_8859_1))
+            .takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * [raw] as lines: TTML, Karaoke LRC, Enhanced LRC, standard LRC, or plain
+     * unsynced lines. Null when there is nothing to show.
      */
     internal fun linesOf(raw: String): List<LyricLine>? {
-        val synced = LrcParser.parseLrc(raw).takeIf { lines -> lines.any { it.text.isNotBlank() } }
-        if (synced != null) return synced
-        // An LRC header with no stamped lines under it (`[ar:…]`, `[ti:…]`,
-        // `[length:…]`) is metadata, not words to sing.
-        return raw.lineSequence().map { it.trim() }
+        val cleaned = raw.replace("\uFEFF", "").trim()
+        if (cleaned.isEmpty()) return null
+        if (cleaned.contains("<tt", ignoreCase = true) ||
+            cleaned.contains("www.w3.org/ns/ttml", ignoreCase = true)
+        ) {
+            val ttmlLines = ProviderLyrics.parse(cleaned)
+            if (!ttmlLines.isNullOrEmpty()) return ttmlLines
+        }
+        if (KaraokeLrc.looksLike(cleaned)) {
+            val qrc = KaraokeLrc.parse(cleaned).takeIf { lines -> lines.any { it.text.isNotBlank() } }
+            if (qrc != null) return qrc
+        }
+        val offsetTagMs = LRC_OFFSET_TAG.find(cleaned)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val enhanced = EnhancedLrc.parse(cleaned).takeIf { lines -> lines.any { it.isWordSynced && it.text.isNotBlank() } }
+        val synced = enhanced ?: LrcParser.parseLrc(cleaned).takeIf { lines -> lines.any { it.text.isNotBlank() } }
+        if (synced != null) {
+            return if (offsetTagMs == 0L) {
+                synced
+            } else {
+                synced.map { line -> line.copy(timeMs = (line.timeMs - offsetTagMs).coerceAtLeast(0L)) }
+            }
+        }
+        return cleaned.lineSequence().map { it.trim() }
             .filter { it.isNotEmpty() && !LRC_ID_TAG.matches(it) }
             .map { LyricLine(0L, it) }.toList().ifEmpty { null }
     }
@@ -98,35 +240,146 @@ object EmbeddedLyrics {
      */
     fun isSynced(lines: List<LyricLine>): Boolean = lines.any { it.timeMs > 0L }
 
-    /** The raw LRC text for the file, preferring this app's word-timed field. */
-    private fun read(context: Context, uri: Uri): String? =
-        sidecar(uri.path.takeIf { uri.scheme == "file" })
-            ?: open(context, uri)?.use { fromBytes(it.readAtMost(MAX_TAG_BYTES)) }
-
     /**
-     * The `lyrics.lrc` written next to the offline package playlist at [path].
-     *
-     * Recognised by the playlist rather than by the directory it sits in: the
-     * package lives under a path this module has no business knowing, and a
-     * local `.m3u8` is only ever one of these packages — nothing else in the
-     * app saves a playlist to disk. What the sidecar holds is the enhanced A2
-     * form where the download found one, which is why it is preferred over a
-     * container search rather than used as a fallback to it.
-     *
-     * Takes the path rather than the `Uri` it came out of so the pairing with
-     * the writers can be tested on a real directory, without a device.
+     * Discovers sibling `.ttml`, `.lrc`, or `.txt` files beside [uri] via direct
+     * filesystem access or persisted SAF tree grants on scoped storage.
      */
+    private fun readSidecar(context: Context, uri: Uri, localPathHint: String?): Pair<String, String>? {
+        val resolvedPath = localPathHint?.takeIf { it.isNotBlank() }
+            ?: if (uri.scheme == "file") uri.path else resolveMediaStorePath(context, uri)
+        if (!resolvedPath.isNullOrBlank()) {
+            sidecarFilePair(resolvedPath)?.let { return it }
+            readSidecarViaSaf(context, resolvedPath)?.let { return it }
+        }
+        return null
+    }
+
+    private fun resolveMediaStorePath(context: Context, uri: Uri): String? {
+        if (uri.authority != MediaStore.AUTHORITY) return null
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
+            }
+        }.getOrNull()
+    }
+
+    /** Returns (decodedContent, fileName) for sibling sidecars on disk. */
+    internal fun sidecarFilePair(path: String?): Pair<String, String>? {
+        val target = path?.let(::File) ?: return null
+        val parent = target.parentFile ?: return null
+        if (!parent.isDirectory) return null
+        val candidates = if (target.name.endsWith(".m3u8", ignoreCase = true)) {
+            listOf("lyrics.lrc")
+        } else {
+            sidecarCandidateNames(target.name)
+        }
+        for (name in candidates) {
+            val file = File(parent, name)
+            if (!file.isFile || file.length() !in 1..MAX_TAG_BYTES.toLong()) continue
+            val decoded = runCatching { decodeLyricsBytes(file.readBytes()) }.getOrNull()
+            if (!decoded.isNullOrBlank()) return decoded to file.name
+        }
+        return null
+    }
+
     internal fun sidecar(path: String?): String? {
         val playlist = path?.let(::File)?.takeIf { it.name.endsWith(".m3u8", ignoreCase = true) }
             ?: return null
         val file = File(playlist.parentFile ?: return null, "lyrics.lrc")
-        // Bounded for the same reason [MAX_TAG_BYTES] is: this is read into a
-        // string, and the size on disk is the only thing that says how big one.
         if (!file.isFile || file.length() !in 1..MAX_TAG_BYTES.toLong()) return null
-        return runCatching { file.readText() }
+        return runCatching { decodeLyricsBytes(file.readBytes()) }
             .onFailure { Log.d(TAG, "could not read $file: ${it.message}") }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
+    }
+
+    internal fun sidecarCandidateNames(audioFileName: String): List<String> {
+        val stem = audioFileName.substringBeforeLast('.')
+        return listOf(
+            "$stem.ttml",
+            "$stem.lrc",
+            "$audioFileName.lrc",
+            "$stem.txt",
+        ).distinct()
+    }
+
+    private fun readSidecarViaSaf(context: Context, audioPath: String): Pair<String, String>? {
+        val normalizedAudio = audioPath.replace('\\', '/')
+        val fileName = normalizedAudio.substringAfterLast('/')
+        val parentPath = normalizedAudio.substringBeforeLast('/', "")
+        val relativeParent = when {
+            parentPath.startsWith("/storage/emulated/0/") -> parentPath.removePrefix("/storage/emulated/0/")
+            parentPath == "/storage/emulated/0" -> ""
+            parentPath.startsWith("/storage/") -> parentPath.removePrefix("/storage/").substringAfter('/', "")
+            else -> return null
+        }
+        val candidateNames = sidecarCandidateNames(fileName)
+        val grants = runCatching { context.contentResolver.persistedUriPermissions }.getOrNull() ?: return null
+        for (perm in grants) {
+            if (!perm.isReadPermission) continue
+            val treeUri = perm.uri
+            val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: continue
+            val treeRel = treeDocId.substringAfter(':', "").trim('/')
+            val subPath = when {
+                treeRel.isEmpty() -> relativeParent
+                relativeParent.equals(treeRel, ignoreCase = true) -> ""
+                relativeParent.startsWith("$treeRel/", ignoreCase = true) ->
+                    relativeParent.substring(treeRel.length + 1)
+                else -> continue
+            }
+            val segments = subPath.split('/').filter { it.isNotEmpty() }
+            var currentDocId = treeDocId
+            var navigated = true
+            for (segment in segments) {
+                currentDocId = findChildDocumentId(context, treeUri, currentDocId, segment, wantDirectory = true) ?: run {
+                    navigated = false
+                    break
+                }
+            }
+            if (!navigated) continue
+            for (name in candidateNames) {
+                val docId = findChildDocumentId(context, treeUri, currentDocId, name, wantDirectory = false) ?: continue
+                val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                val decoded = runCatching {
+                    context.contentResolver.openInputStream(docUri)?.use { input ->
+                        decodeLyricsBytes(input.readAtMost(MAX_TAG_BYTES))
+                    }
+                }.getOrNull()
+                if (!decoded.isNullOrBlank()) return decoded to name
+            }
+        }
+        return null
+    }
+
+    private fun findChildDocumentId(
+        context: Context,
+        treeUri: Uri,
+        parentDocId: String,
+        targetName: String,
+        wantDirectory: Boolean,
+    ): String? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        return runCatching {
+            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                val idIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameIdx) ?: continue
+                    val mime = cursor.getString(mimeIdx) ?: ""
+                    val isDir = mime == DocumentsContract.Document.MIME_TYPE_DIR
+                    if (isDir == wantDirectory && name.equals(targetName, ignoreCase = true)) {
+                        return@use cursor.getString(idIdx)
+                    }
+                }
+                null
+            }
+        }.getOrNull()
     }
 
     /**
@@ -393,7 +646,12 @@ object EmbeddedLyrics {
         }
         val idLength = if (major == 2) 3 else 4
         val headerLength = if (major == 2) 6 else 10
-        val wanted = if (major == 2) "ULT" else "USLT"
+        val usltId = if (major == 2) "ULT" else "USLT"
+        val syltId = if (major == 2) "SLT" else "SYLT"
+        var bestWordSynced: String? = null
+        var bestSylt: String? = null
+        var bestUsltSynced: String? = null
+        var bestPlain: String? = null
         while (at in 0..bytes.size - headerLength) {
             if (bytes[at] == 0.toByte()) break // padding
             val id = String(bytes, at, idLength, Charsets.ISO_8859_1)
@@ -405,10 +663,143 @@ object EmbeddedLyrics {
             }
             val body = at + headerLength
             if (size <= 0 || body + size > bytes.size) break
-            if (id == wanted) usltText(bytes, body, body + size)?.let { return it }
+            if (id == usltId) {
+                usltText(bytes, body, body + size)?.let { text ->
+                    val parsed = linesOf(text)
+                    when {
+                        parsed?.any { it.isWordSynced } == true -> if (bestWordSynced == null) bestWordSynced = text
+                        parsed != null && isSynced(parsed) -> if (bestUsltSynced == null) bestUsltSynced = text
+                        bestPlain == null -> bestPlain = text
+                    }
+                }
+            } else if (id == syltId) {
+                syltToLrc(bytes, body, body + size)?.let { lrc ->
+                    if (bestSylt == null) bestSylt = lrc
+                }
+            }
             at = body + size
         }
-        return null
+        return bestWordSynced ?: bestSylt ?: bestUsltSynced ?: bestPlain
+    }
+
+    /** encoding, 3-char language, 1-byte time format (2 = ms), 1-byte content type, terminated desc, then entries. */
+    internal fun syltToLrc(bytes: ByteArray, from: Int, until: Int): String? {
+        if (until - from < 7) return null
+        val encoding = bytes[from].toInt() and 0xFF
+        val charset = when (encoding) {
+            0 -> Charsets.ISO_8859_1
+            1 -> Charsets.UTF_16
+            2 -> Charsets.UTF_16BE
+            3 -> Charsets.UTF_8
+            else -> return null
+        }
+        val timeFormat = bytes[from + 4].toInt() and 0xFF
+        if (timeFormat != 2) return null // 2 = milliseconds
+        val contentType = bytes[from + 5].toInt() and 0xFF
+        if (contentType != 0 && contentType != 1 && contentType != 2) return null
+        val wide = charset == Charsets.UTF_16 || charset == Charsets.UTF_16BE
+        var at = from + 6
+        // Skip description terminator
+        while (at < until) {
+            if (!wide && bytes[at] == 0.toByte()) { at += 1; break }
+            if (wide && at + 1 < until && bytes[at] == 0.toByte() && bytes[at + 1] == 0.toByte()) { at += 2; break }
+            at += if (wide) 2 else 1
+        }
+        if (at >= until) return null
+
+        val entries = ArrayList<Pair<String, Long>>()
+        while (at < until) {
+            val textStart = at
+            var textEnd = -1
+            while (at < until) {
+                if (!wide && bytes[at] == 0.toByte()) {
+                    textEnd = at
+                    at += 1
+                    break
+                }
+                if (wide && at + 1 < until && bytes[at] == 0.toByte() && bytes[at + 1] == 0.toByte()) {
+                    textEnd = at
+                    at += 2
+                    break
+                }
+                at += if (wide) 2 else 1
+            }
+            if (textEnd < 0 || at + 4 > until) break
+            val text = String(bytes, textStart, textEnd - textStart, charset).trimEnd('\u0000')
+            val tsMs = readU32(bytes, at)
+            at += 4
+            entries += text to tsMs
+        }
+        if (entries.isEmpty()) return null
+
+        val hasNewlineDelimiters = entries.any { (t, _) -> '\n' in t || '\r' in t }
+        if (!hasNewlineDelimiters) {
+            return entries.mapNotNull { (t, ms) ->
+                val cleaned = t.trim()
+                if (cleaned.isEmpty()) null else "${formatLrcTimestamp(ms)}$cleaned"
+            }.joinToString("\n").takeIf { it.isNotBlank() }
+        }
+
+        val lines = ArrayList<String>()
+        var lineStartMs = -1L
+        val wordRuns = ArrayList<Pair<Long, String>>()
+        fun flushLine() {
+            if (lineStartMs >= 0L) {
+                val combinedText = wordRuns.joinToString("") { it.second }.trim()
+                if (combinedText.isNotEmpty()) {
+                    if (wordRuns.size > 1) {
+                        val enhanced = buildString {
+                            append(formatLrcTimestamp(lineStartMs))
+                            wordRuns.forEach { (ms, seg) ->
+                                val cleanSeg = seg.replace("\r", "").replace("\n", "")
+                                if (cleanSeg.isNotEmpty()) {
+                                    append(formatEnhancedTimestamp(ms))
+                                    append(cleanSeg)
+                                }
+                            }
+                        }
+                        lines += enhanced
+                    } else {
+                        lines += "${formatLrcTimestamp(lineStartMs)}$combinedText"
+                    }
+                }
+            }
+            lineStartMs = -1L
+            wordRuns.clear()
+        }
+
+        for ((rawText, tsMs) in entries) {
+            val normalized = rawText.replace("\r\n", "\n").replace('\r', '\n')
+            val parts = normalized.split('\n')
+            parts.forEachIndexed { idx, part ->
+                if (idx > 0) flushLine()
+                if (part.isNotEmpty()) {
+                    if (lineStartMs < 0L) lineStartMs = tsMs
+                    wordRuns += tsMs to part
+                }
+            }
+            if (normalized.endsWith("\n")) {
+                flushLine()
+            }
+        }
+        flushLine()
+        return lines.joinToString("\n").takeIf { it.isNotBlank() }
+    }
+
+    private fun formatLrcTimestamp(ms: Long): String {
+        val clamped = ms.coerceAtLeast(0L)
+        val minutes = clamped / 60_000
+        val seconds = (clamped % 60_000) / 1_000
+        val millis = clamped % 1_000
+        return String.format(Locale.ROOT, "[%02d:%02d.%03d]", minutes, seconds, millis)
+    }
+
+    private fun formatEnhancedTimestamp(ms: Long): String {
+        val clamped = ms.coerceAtLeast(0L)
+        val minutes = clamped / 60_000
+        val seconds = (clamped % 60_000) / 1_000
+        val millis = clamped % 1_000
+        return String.format(Locale.ROOT, "<%02d:%02d.%03d>", minutes, seconds, millis)
     }
 
     /** encoding, three-letter language, a terminated description, then the lyrics. */
@@ -487,6 +878,7 @@ object EmbeddedLyrics {
     private val FLAC_MAGIC = "fLaC".toByteArray(Charsets.US_ASCII)
     private val ID3_MAGIC = "ID3".toByteArray(Charsets.US_ASCII)
     private val LRC_ID_TAG = Regex("""\[[A-Za-z#]+:[^\]]*]""")
+    private val LRC_OFFSET_TAG = Regex("""\[offset:([+-]?\d+)]""", RegexOption.IGNORE_CASE)
     private val MATROSKA_MAGIC = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
     private val DATA_ATOM = "data".toByteArray(Charsets.ISO_8859_1)
     private val LYR_ATOM = byteArrayOf(0xA9.toByte()) + "lyr".toByteArray(Charsets.ISO_8859_1)

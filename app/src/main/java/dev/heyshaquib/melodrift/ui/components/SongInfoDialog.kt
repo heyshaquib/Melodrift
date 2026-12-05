@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.ui.components
 
+import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,28 +11,53 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
+import dev.heyshaquib.melodrift.data.localdb.TrackAnalysisEntity
+import dev.heyshaquib.melodrift.data.localdb.TrackEntity
 import dev.heyshaquib.melodrift.data.model.Song
+import dev.heyshaquib.melodrift.data.stats.ListeningStats
+import dev.heyshaquib.melodrift.playback.LocalLoudnessResolver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import kotlin.math.roundToInt
 
-// Shows available offline track metadata cleanly without network lookups.
-
+/** Shows rich on-device metadata, audio format, loudness, tempo/key, size, and play stats. */
 @Composable
 internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
     val creditsScroll = rememberScrollState()
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val context = LocalContext.current
+    val trackKey = song.localUri ?: song.videoId
+    val revision by LocalIndexStore.indexRevision.collectAsStateWithLifecycle()
+
+    val indexedTrack = remember(trackKey, revision) { LocalIndexStore.track(trackKey) }
+    val indexedAnalysis = remember(trackKey, revision) { LocalIndexStore.analysis(trackKey) }
+
+    val statsSnapshot by produceState<Pair<Int, Long>?>(initialValue = null, trackKey, song.title, song.artist) {
+        value = withContext(Dispatchers.IO) {
+            if (trackKey.startsWith("content://") || trackKey.startsWith("file://")) {
+                LocalLoudnessResolver.resolveTrack(context, trackKey)
+            }
+            val recent = ListeningStats.recentTrackStats(250)
+            val matched = recent.firstOrNull {
+                it.trackKey == trackKey ||
+                    (it.title.equals(song.title, ignoreCase = true) && it.artist.equals(song.artist, ignoreCase = true))
+            }
+            if (matched != null) matched.plays to matched.ms else 0 to 0L
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
@@ -74,8 +100,21 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
             }
 
             AlertRule()
-            Column(Modifier.fillMaxWidth().verticalScroll(creditsScroll)) {
-                SongInfoStandardRows(song)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(creditsScroll),
+            ) {
+                SongInfoRows(
+                    song = song,
+                    track = indexedTrack,
+                    analysis = indexedAnalysis,
+                    stats = statsSnapshot,
+                    fileSizeFormatted = indexedTrack?.fileSizeBytes?.takeIf { it > 0L }?.let {
+                        Formatter.formatShortFileSize(context, it)
+                    },
+                )
             }
             AlertRule()
             AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
@@ -84,12 +123,102 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SongInfoStandardRows(song: Song) {
+private fun SongInfoRows(
+    song: Song,
+    track: TrackEntity?,
+    analysis: TrackAnalysisEntity?,
+    stats: Pair<Int, Long>?,
+    fileSizeFormatted: String?,
+) {
     val unavailable = stringResource(R.string.song_info_unavailable)
     SongInfoRow(
         label = stringResource(R.string.song_info_album),
-        value = song.albumName?.takeIf { it.isNotBlank() } ?: unavailable,
+        value = song.albumName?.takeIf { it.isNotBlank() }
+            ?: track?.albumName?.takeIf { it.isNotBlank() }
+            ?: unavailable,
     )
+
+    val genre = track?.genre?.takeIf { it.isNotBlank() }
+        ?: analysis?.genreTag?.takeIf { it.isNotBlank() }
+    if (genre != null) {
+        SongInfoRow(
+            label = stringResource(R.string.song_info_genre),
+            value = genre,
+        )
+    }
+
+    track?.year?.takeIf { it > 0 }?.let { year ->
+        SongInfoRow(
+            label = stringResource(R.string.song_info_year),
+            value = year.toString(),
+        )
+    }
+
+    formatSummary(track, analysis)?.let { formatText ->
+        SongInfoRow(
+            label = stringResource(R.string.song_info_format),
+            value = formatText,
+        )
+    }
+
+    loudnessSummary(analysis)?.let { loudnessText ->
+        SongInfoRow(
+            label = stringResource(R.string.song_info_loudness),
+            value = loudnessText,
+        )
+    }
+
+    tempoKeySummary(analysis)?.let { tempoKey ->
+        SongInfoRow(
+            label = stringResource(R.string.song_info_tempo_key),
+            value = tempoKey,
+        )
+    }
+
+    if (fileSizeFormatted != null) {
+        SongInfoRow(
+            label = stringResource(R.string.song_info_file_size),
+            value = fileSizeFormatted,
+        )
+    }
+
+    if (stats != null && (stats.first > 0 || stats.second >= 60_000L)) {
+        val (plays, ms) = stats
+        val mins = (ms / 60_000L).toInt()
+        val label = if (mins > 0) "$plays · $mins min" else plays.toString()
+        SongInfoRow(
+            label = stringResource(R.string.song_info_plays),
+            value = label,
+        )
+    }
+}
+
+private fun formatSummary(track: TrackEntity?, analysis: TrackAnalysisEntity?): String? {
+    val codec = analysis?.codecName?.takeIf { it.isNotBlank() }
+        ?: track?.mimeType?.substringAfter('/')?.uppercase(Locale.ROOT)
+    val bitDepth = analysis?.bitDepth?.takeIf { it > 0 }?.let { "$it-bit" }
+    val sampleRate = (analysis?.sampleRateHz ?: track?.sampleRateHz)?.takeIf { it > 0 }?.let { hz ->
+        if (hz % 1000 == 0) "${hz / 1000} kHz" else String.format(Locale.US, "%.1f kHz", hz / 1000.0)
+    }
+    val bitrate = (analysis?.bitrateBps ?: track?.bitrateBps)?.takeIf { it > 0 }?.let { bps ->
+        "${(bps / 1000.0).roundToInt()} kbps"
+    }
+    val parts = listOfNotNull(codec, bitDepth, sampleRate, bitrate)
+    return if (parts.isEmpty()) null else parts.joinToString(" · ")
+}
+
+private fun loudnessSummary(analysis: TrackAnalysisEntity?): String? {
+    analysis ?: return null
+    val gain = analysis.recommendedGainDb?.let { String.format(Locale.US, "%+.1f dB", it) }
+    val lufs = analysis.measuredLufs?.let { String.format(Locale.US, "%.1f LUFS", it) }
+    return listOfNotNull(gain, lufs).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+private fun tempoKeySummary(analysis: TrackAnalysisEntity?): String? {
+    analysis ?: return null
+    val bpm = analysis.bpm?.takeIf { it > 0.0 }?.let { "${it.roundToInt()} BPM" }
+    val key = analysis.musicalKey?.takeIf { it.isNotBlank() }
+    return listOfNotNull(bpm, key).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 /** Label on the left, value on the right; a small spinner stands in for the value while it loads. */
@@ -125,27 +254,5 @@ private fun SongInfoRow(label: String, value: String?) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SongInfoCreditRow(role: String, names: String) {
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = role,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
-            color = onSurface.copy(alpha = 0.6f),
-        )
-        Text(
-            text = names,
-            modifier = Modifier.padding(top = 2.dp),
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-            color = onSurface,
-        )
     }
 }

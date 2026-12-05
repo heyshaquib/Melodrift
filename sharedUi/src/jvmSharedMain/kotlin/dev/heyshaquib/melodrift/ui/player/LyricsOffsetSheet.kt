@@ -75,9 +75,15 @@ private const val DismissDragFraction = 0.25f
 internal fun LyricsOffsetSheet(
     hazeState: HazeState,
     onDismiss: () -> Unit,
+    trackKey: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val offsetMs by rememberLyricsOffsetMs(trackKey)
+    val globalOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val revision by PlayerSettings.lyricsRevision.collectAsStateWithLifecycle()
+    val hasTrackOverride = remember(trackKey, revision) {
+        PlayerSettings.hasTrackLyricsOffset(trackKey)
+    }
     val haptics = rememberHaptics()
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
@@ -170,7 +176,11 @@ internal fun LyricsOffsetSheet(
                     modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
                 )
                 Text(
-                    text = stringResource(Res.string.lyrics_offset_description),
+                    text = if (hasTrackOverride) {
+                        stringResource(Res.string.lyrics_offset_this_track, formatOffset(globalOffsetMs))
+                    } else {
+                        stringResource(Res.string.lyrics_offset_description)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.55f),
                     modifier = Modifier
@@ -205,11 +215,11 @@ internal fun LyricsOffsetSheet(
                             enabled = offsetMs > MIN_LYRICS_OFFSET_MS,
                         ) {
                             haptics.play(Haptic.Select)
-                            PlayerSettings.setLyricsOffsetMs(offsetMs - StepMs)
+                            PlayerSettings.setLyricsOffsetMsForTrack(trackKey, offsetMs - StepMs)
                         }
                         ThinSlider(
                             value = offsetToFraction(offsetMs),
-                            onValueChange = { PlayerSettings.setLyricsOffsetMs(fractionToOffset(it)) },
+                            onValueChange = { PlayerSettings.setLyricsOffsetMsForTrack(trackKey, fractionToOffset(it)) },
                             idleHeight = 6.dp,
                             activeHeight = 10.dp,
                             modifier = Modifier.weight(1f),
@@ -220,21 +230,26 @@ internal fun LyricsOffsetSheet(
                             enabled = offsetMs < MAX_LYRICS_OFFSET_MS,
                         ) {
                             haptics.play(Haptic.Select)
-                            PlayerSettings.setLyricsOffsetMs(offsetMs + StepMs)
+                            PlayerSettings.setLyricsOffsetMsForTrack(trackKey, offsetMs + StepMs)
                         }
                     }
                 }
 
+                val canReset = hasTrackOverride || offsetMs != 0
                 Text(
                     text = stringResource(Res.string.lyrics_offset_reset),
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = if (offsetMs == 0) 0.35f else 0.8f),
+                    color = Color.White.copy(alpha = if (canReset) 0.8f else 0.35f),
                     modifier = Modifier
                         .padding(top = 12.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = offsetMs != 0) {
+                        .clickable(enabled = canReset) {
                             haptics.play(Haptic.Tap)
-                            PlayerSettings.setLyricsOffsetMs(0)
+                            if (hasTrackOverride || globalOffsetMs == 0) {
+                                PlayerSettings.clearTrackLyricsOffset(trackKey)
+                            } else {
+                                PlayerSettings.setLyricsOffsetMsForTrack(trackKey, 0)
+                            }
                         }
                         .padding(horizontal = 18.dp, vertical = 9.dp),
                 )
