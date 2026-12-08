@@ -549,8 +549,6 @@
     <string name="this_year">This year</string>
     <string name="all_time">All time</string>
 
-    <!-- Listen together -->
-
     <string name="vietnamese">Vietnamese</string>
 
     <string name="output_precision">Output precision</string>
@@ -621,15 +619,12 @@
     <string name="song_info">Song Info</string>
     <string name="song_info_album">Album</string>
     <string name="song_info_unavailable">Not available</string>
-    <!-- Settings: Melodrift for Wear OS -->
     <string name="queue_removed_song">Removed %1$s</string>
     <string name="queue_undo_action">Undo</string>
     <string name="queue_cleared">Queue cleared</string>
     <string name="queue_selected_count">%1$d selected</string>
     <string name="queue_playlist_added">Added %1$d of %2$d songs</string>
     <string name="queue_playlist_partial">%1$s (%2$d incompatible, %3$d already present, %4$d failed)</string>
-    <!-- Google Drive backup (DriveBackupScreen) -->
-    <!-- Google Drive sync across devices (DriveBackupScreen, DriveDevicesScreen) -->
 
     <!-- Replay year story -->
     <string name="replay_year_open">Open your Replay %1$s</string>
@@ -718,4 +713,9 @@
     <string name="auto_empty_albums_subtitle">Add albums to your Local Music folder</string>
     <string name="auto_empty_artists_title">No local artists</string>
     <string name="auto_empty_artists_subtitle">Add music files to your Local Music folder</string>
+    <string name="about_and_licenses">About &amp; Licenses</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · Offline GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">Local-only offline music player. Plays only audio files stored on this device with zero network access, streaming, or accounts.</string>
+    <string name="about_credits_heading">Credits &amp; Open-Source Components</string>
 </resources>

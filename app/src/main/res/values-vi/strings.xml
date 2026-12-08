@@ -735,4 +735,9 @@
     <string name="auto_empty_albums_subtitle">Thêm album vào thư mục Nhạc cục bộ của bạn</string>
     <string name="auto_empty_artists_title">Không có nghệ sĩ cục bộ</string>
     <string name="auto_empty_artists_subtitle">Thêm tệp nhạc vào thư mục Nhạc cục bộ của bạn</string>
+    <string name="about_and_licenses">Giới thiệu &amp; Giấy phép</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · Ngoại tuyến GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">Trình phát nhạc ngoại tuyến chỉ phát tệp cục bộ. Chỉ phát các tệp âm thanh lưu trên thiết bị này, không truy cập mạng, phát trực tuyến hay tài khoản.</string>
+    <string name="about_credits_heading">Ghi nhận &amp; Thành phần mã nguồn mở</string>
 </resources>

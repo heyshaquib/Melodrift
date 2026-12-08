@@ -40,3 +40,13 @@
 # Our own @Serializable models, whole: kotlinx.serialization's bundled rules
 # cover the generated serializers, and keeping the classes too costs little.
 -keep @kotlinx.serialization.Serializable class dev.heyshaquib.melodrift.** { *; }
+
+# Strip Kotlin Intrinsics runtime null-check parameter names in release builds.
+-assumenosideeffects class kotlin.jvm.internal.Intrinsics {
+    public static void checkExpressionValueIsNotNull(...);
+    public static void checkNotNullExpressionValue(...);
+    public static void checkReturnedValueIsNotNull(...);
+    public static void checkFieldIsNotNull(...);
+    public static void checkParameterIsNotNull(...);
+    public static void checkNotNullParameter(...);
+}

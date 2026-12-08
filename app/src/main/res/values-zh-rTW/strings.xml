@@ -762,4 +762,9 @@
     <string name="auto_empty_albums_subtitle">請將專輯加入您的本機音樂資料夾</string>
     <string name="auto_empty_artists_title">沒有本機藝人</string>
     <string name="auto_empty_artists_subtitle">請將音樂檔案加入您的本機音樂資料夾</string>
+    <string name="about_and_licenses">關於與授權</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · 離線 GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">純本地離線音樂播放器。僅播放儲存在此裝置上的音訊檔案，無網路存取、串流或帳號。</string>
+    <string name="about_credits_heading">致謝與開源元件</string>
 </resources>

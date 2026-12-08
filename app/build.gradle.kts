@@ -137,10 +137,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging {
-        resources {
-            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
-            pickFirsts += setOf("META-INF/LICENSE.md", "META-INF/LICENSE.txt", "META-INF/NOTICE.md")
+        jniLibs {
+            // Compress native .so libraries in APKs to cut download sizes across per-ABI
+            // and universal builds; Android extracts them cleanly at install time.
+            useLegacyPackaging = true
         }
+        resources {
+            excludes += setOf(
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/README.md",
+                "/META-INF/NOTICE.md",
+            )
+            pickFirsts += setOf("META-INF/LICENSE.md", "META-INF/LICENSE.txt")
+        }
+    }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildFeatures {
         compose = true

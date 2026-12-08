@@ -814,4 +814,9 @@
     <string name="auto_empty_albums_subtitle">Dodaj albumy do folderu Muzyka lokalna</string>
     <string name="auto_empty_artists_title">Brak lokalnych wykonawców</string>
     <string name="auto_empty_artists_subtitle">Dodaj pliki muzyczne do folderu Muzyka lokalna</string>
+    <string name="about_and_licenses">Informacje i licencje</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · Offline GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">Lokalny odtwarzacz muzyki offline. Odtwarza wyłącznie pliki audio zapisane na tym urządzeniu bez dostępu do sieci, streamingu i kont.</string>
+    <string name="about_credits_heading">Autorzy i komponenty open source</string>
 </resources>

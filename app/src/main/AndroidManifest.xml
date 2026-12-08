@@ -132,9 +132,8 @@
                   the assistant, Android Auto's media list and the OEM pickers
                   that put up "Complete action using" all ask for
                   MAIN/APP_MUSIC by name and list whoever answers — a launcher
-                  entry alone is not enough, which is why BitChord was missing
-                  from that dialog while every other player on the device was in
-                  it.
+                  entry alone is not enough, which is why a music app is omitted
+                  from that dialog unless it declares APP_MUSIC.
                 -->
                 <category android:name="android.intent.category.APP_MUSIC" />
             </intent-filter>

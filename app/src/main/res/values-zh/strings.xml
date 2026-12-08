@@ -762,4 +762,9 @@
     <string name="auto_empty_albums_subtitle">请将专辑添加到您的“本地音乐”文件夹</string>
     <string name="auto_empty_artists_title">没有本地艺人</string>
     <string name="auto_empty_artists_subtitle">请将音乐文件添加到您的“本地音乐”文件夹</string>
+    <string name="about_and_licenses">关于与许可</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · 离线 GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">纯本地离线音乐播放器。仅播放存储在此设备上的音频文件，无网络访问、流媒体或账号。</string>
+    <string name="about_credits_heading">致谢与开源组件</string>
 </resources>

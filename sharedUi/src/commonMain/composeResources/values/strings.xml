@@ -130,7 +130,6 @@
     <string name="search_filter_folders">Folders</string>
     <string name="search_filter_playlists">Playlists</string>
     <string name="search_filter_songs">Songs</string>
-    <string name="search_folder_subtitle">Folder</string>
     <string name="search_library_empty">Search your library, albums, artists, playlists, and folders.</string>
     <string name="search_library_hint">Songs, Albums, Artists and Playlists</string>
     <string name="search_library_no_results">Nothing in Local Music matches “%1$s”.</string>

@@ -7,8 +7,8 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /**
- * The Quick Settings tile: plays or pauses whatever BitChord last had queued,
- * streamed or local, without opening the app.
+ * The Quick Settings tile: plays or pauses whatever Melodrift last had queued
+ * from the local library, without opening the app.
  *
  * A tap is the widget's own play button — [MediaWidgetActions.ACTION_TOGGLE] —
  * so it brings up the restored queue exactly the way the widget does; see

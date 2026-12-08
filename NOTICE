@@ -1,0 +1,99 @@
+Melodrift
+Copyright (C) 2026 Melodrift Contributors
+
+This program is free software licensed under the GNU General Public License,
+version 3 (or any later version where preserved from upstream source headers).
+See LICENSE for the full license text.
+
+================================================================================
+UPSTREAM ORIGIN & MODIFICATION NOTICE
+================================================================================
+
+Melodrift (`dev.heyshaquib.melodrift`) is a modified, strictly offline,
+local-only Android fork of BitChord (`com.music.bitchord`), originally created
+and maintained by Kushagra Singh (`kushagrasinghx`).
+
+  Upstream repository : https://github.com/kushagrasinghx/BitChord
+  Fork base commit    : a085ac6fa7690f017f10ad49a22992c68061cd5f (`main`)
+  Release base        : BitChord v1.10.1 (`f4170ce2`)
+
+Major modifications from upstream BitChord:
+- Removed all networking, streaming, account, cloud sync, telemetry, Wear OS,
+  Android TV, desktop/JVM client, backend server, and browser/web targets.
+- Enforced strict offline guarantees (no `INTERNET` permission, stripped
+  `ACCESS_NETWORK_STATE`, cleartext traffic disabled, verified by Gradle's
+  `:verifyOffline` check).
+- Rebranded application ID (`dev.heyshaquib.melodrift`), adaptive/monochrome/
+  liquid-glass launcher icons, strings, and share cards for Melodrift.
+- Added on-device local Room library index, SAF folder scanning/relinking,
+  EBU R128 loudness & ReplayGain scanning, offline lyric file import/offset,
+  offline Automix beat/vocal analysis, and local SAF backup/restore.
+
+================================================================================
+THIRD-PARTY & COMBINED WORK NOTICES (INCLUDED IN MELODRIFT)
+================================================================================
+
+1. BitChord (Kushagra Singh / BitChord Project)
+   License : GNU General Public License v3.0 or later (GPL-3.0-or-later)
+   Scope   : Upstream Kotlin, Jetpack Compose, KMP UI, and native audio engine.
+
+2. Orchard (`https://github.com/SFG5453/Orchard`)
+   Copyright (C) 2026 SFG545; BitChord adaptations Copyright (C) 2026 Kushagra Singh
+   License : GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+   Scope   : `shared/.../playback/smart/`, `native/analyzer/`, and
+             `app/src/main/cpp/jni/{analysis,mel,vocal}_jni.cpp` (plus `LoopMix.kt`
+             ported from web automix). Combined per AGPLv3 Section 13 with this
+             GPLv3 work; retained source headers remain governed by AGPLv3.
+
+3. Mornye (`https://github.com/mornyeapp/Mornye`)
+   Copyright 2026 zarzet
+   License : GNU Lesser General Public License v3.0 only (LGPL-3.0-only)
+   Scope   : Bit-perfect USB & AAudio exclusive transport adaptations under
+             `app/src/main/cpp/bitperfect/` and
+             `app/src/main/java/dev/heyshaquib/melodrift/playback/audio/bitperfect/`
+             (plus related playback/routing helpers retaining Mornye headers).
+
+4. DST Decoder (`app/src/main/cpp/dsd/dst/`)
+   Copyright (c) 2014 Peter Ross <pross@xvid.org> (via DSD-Nexus)
+   License : GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later)
+   Scope   : Native `libmelodrift_dst.so` DSD DST decoder (`app/src/main/cpp/dsd/dst/NOTICE.md`).
+
+5. librempeg / FFmpeg (`native/ffmpeg/` -> `libffmpegJNI.so`)
+   License : GNU General Public License v3.0 (built with `--enable-gpl --enable-version3`)
+   Java extension wrapper under `app/src/main/java/androidx/media3/decoder/ffmpeg/`
+   is Copyright (C) 2016 The Android Open Source Project (Apache License 2.0).
+
+6. Signalsmith Stretch (`1.3.2`) & Signalsmith Linear (`0.6.6`)
+   Copyright (c) 2022 Geraint Luff / Signalsmith Audio Ltd. (Stretch)
+   Copyright (c) 2025 Signalsmith Audio (Linear)
+   License : MIT License (`native/third_party/signalsmith-{stretch,linear}/LICENSE.txt`)
+
+7. Google Oboe (`1.11.0`) & libusb (`1.0.27`)
+   - Oboe   : Apache License 2.0 (fetched at native build time for `libmelodrift_exclusive.so`)
+   - libusb : LGPL-2.1-or-later (fetched at native build time for `libmelodrift_usb.so`)
+
+8. ONNX Runtime (`1.28.0`) & Bundled Automix ONNX Models
+   - ONNX Runtime (`app/libs/onnxruntime-android-1.28.0-automix.aar`) : MIT License
+   - Beat This! (`app/src/main/assets/beat_this_final0_q8.onnx`)        : MIT License
+   - open-unmix (`app/src/main/assets/vocals_umxhq_int8.onnx`)        : Bundled model artifact
+
+9. UI, Animation & Media Libraries
+   - Kyant0/backdrop v2.0.0 (Copyright 2025 Kyant0, Apache-2.0, vendored under
+     `app/src/main/java/dev/heyshaquib/melodrift/ui/components/backdrop/`)
+   - FloatingTabBar v1.0.1 by Elyes Mansour (Apache-2.0, vendored under
+     `app/src/main/java/dev/heyshaquib/melodrift/ui/components/floatingtabbar/`)
+   - liquid_glass_easy 4.3.4 motion port (Copyright (c) 2025 Ahmed Gamil, MIT,
+     in `GlassSelectionPill.kt`)
+   - EchoMusicApp/Echo-Music UI adaptations (GPL-3.0, `GlassNavBar.kt`, `LiquidGlass.kt`)
+   - Convx `IosOverscroll.kt` adaptation (GPL-3.0, `ui/utils/IosOverscroll.kt`)
+   - Jetpack_SF_Symbols `sfsymbols-android` 1.1.1 (by cosmictaserdev-creator)
+   - Haze `1.3.1`, Coil `3.0.4`, AndroidX Media3 `1.11.0`, Room `2.8.4`, Jetpack
+     Compose, Palette `1.0.0`, Kotlinx Serialization `1.11.0` (Apache-2.0)
+
+10. Bundled Typefaces
+   - Vazirmatn (`33.003`, Copyright 2015 The Vazirmatn Project Authors): SIL OFL-1.1
+   - SF Pro Display (`16.0d18e1`, Copyright 2015-2020 Apple Inc.): carried from
+     upstream BitChord under Apple's San Francisco Font license terms.
+
+See `docs/THIRD_PARTY_LICENSES.md` for the full component inventory and versions,
+and `docs/FORK.md` for architectural differences from upstream BitChord.

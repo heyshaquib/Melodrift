@@ -291,6 +291,7 @@ fun SettingsScreen(
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
+    var showAboutLicenses by remember { mutableStateOf(false) }
     var rescanningLibrary by remember { mutableStateOf(false) }
     val scanCount by LocalIndexStore.lastScanCount.collectAsStateWithLifecycle()
     val relinkedCount by LocalIndexStore.lastRelinkedCount.collectAsStateWithLifecycle()
@@ -357,7 +358,7 @@ fun SettingsScreen(
     val version = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.0"
+        }.getOrNull() ?: dev.heyshaquib.melodrift.BuildConfig.VERSION_NAME
     }
 
     // Made fresh on every pass rather than remembered: it tallies the rows
@@ -1248,7 +1249,7 @@ fun SettingsScreen(
                 )
             }
             val dontRepeatSongsTitle = stringResource(R.string.dont_repeat_songs)
-            row(dontRepeatSongsTitle, "radio", "suggestions") {
+            row(dontRepeatSongsTitle, "suggestions", "repeat", "queue") {
                 SettingsRow(
                     icon = SfIcons.History,
                     title = dontRepeatSongsTitle,
@@ -1428,6 +1429,15 @@ fun SettingsScreen(
                     }
                 }
             }
+            val aboutLicensesTitle = stringResource(R.string.about_and_licenses)
+            row(aboutLicensesTitle, "about", "licenses", "credits", "open source", "gpl", "bitchord", "version", "offline") {
+                SettingsRow(
+                    icon = SfIcons.Info,
+                    title = aboutLicensesTitle,
+                    subtitle = stringResource(R.string.about_and_licenses_subtitle, version),
+                    onClick = { showAboutLicenses = true },
+                )
+            }
         }
 
         if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
@@ -1583,6 +1593,13 @@ fun SettingsScreen(
                     Text(stringResource(R.string.not_yet))
                 }
             },
+        )
+    }
+
+    if (showAboutLicenses) {
+        dev.heyshaquib.melodrift.ui.components.AboutLicensesDialog(
+            version = version,
+            onDismiss = { showAboutLicenses = false },
         )
     }
 

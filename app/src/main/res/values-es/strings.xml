@@ -774,4 +774,9 @@
     <string name="auto_empty_albums_subtitle">Añade álbumes a tu carpeta de música local</string>
     <string name="auto_empty_artists_title">Sin artistas locales</string>
     <string name="auto_empty_artists_subtitle">Añade archivos de música a tu carpeta local</string>
+    <string name="about_and_licenses">Acerca de y licencias</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · Sin conexión GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">Reproductor de música local sin conexión. Reproduce únicamente archivos de audio guardados en este dispositivo, sin acceso a red, streaming ni cuentas.</string>
+    <string name="about_credits_heading">Créditos y componentes de código abierto</string>
 </resources>

@@ -781,4 +781,9 @@
     <string name="auto_empty_albums_subtitle">अपने स्थानीय संगीत फ़ोल्डर में एल्बम जोड़ें</string>
     <string name="auto_empty_artists_title">कोई स्थानीय कलाकार नहीं</string>
     <string name="auto_empty_artists_subtitle">अपने स्थानीय संगीत फ़ोल्डर में ऑडियो फ़ाइलें जोड़ें</string>
+    <string name="about_and_licenses">जानकारी और लाइसेंस</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · ऑफ़लाइन GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">स्थानीय ऑफ़लाइन संगीत प्लेयर। यह बिना किसी नेटवर्क एक्सेस, स्ट्रीमिंग या खाते के केवल इस डिवाइस पर सहेजी गई ऑडियो फ़ाइलें चलाता है।</string>
+    <string name="about_credits_heading">श्रेय और ओपन-सोर्स घटक</string>
 </resources>

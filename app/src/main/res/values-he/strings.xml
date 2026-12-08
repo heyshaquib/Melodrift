@@ -787,4 +787,9 @@
     <string name="auto_empty_albums_subtitle">הוסף אלבומים לתיקיית המוזיקה המקומית</string>
     <string name="auto_empty_artists_title">אין אמנים מקומיים</string>
     <string name="auto_empty_artists_subtitle">הוסף קובצי מוזיקה לתיקיית המוזיקה המקומית</string>
+    <string name="about_and_licenses">אודות ורישיונות</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · לא מקוון GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">נגן מוזיקה מקומי ולא מקוון. מנגן אך ורק קובצי שמע השמורים במכשיר זה, ללא גישה לרשת, הזרמה או חשבונות.</string>
+    <string name="about_credits_heading">קרדיטים ורכיבי קוד פתוח</string>
 </resources>

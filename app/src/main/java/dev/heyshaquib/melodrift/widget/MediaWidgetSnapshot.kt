@@ -24,7 +24,7 @@ internal data class MediaWidgetSnapshot(
      *
      * This tracks `player.playWhenReady`, **not** `player.isPlaying`. The
      * difference matters more here than almost anywhere else in the app: a
-     * YouTube track has to be resolved through NewPipe before it can buffer, and
+     * local track may need a moment to decode or resume its service, and
      * that can run for seconds, all of which `isPlaying` spends false. Keyed on
      * it, a widget would answer a tap by leaving the play glyph exactly where it
      * was — the one thing that makes a control feel broken. `playWhenReady`
@@ -38,8 +38,8 @@ internal data class MediaWidgetSnapshot(
     val isLiked: Boolean = false,
     /**
      * Whether Like is offered for this track at all — the player's own rule:
-     * signed in, and not a local file or a download. The star is hidden, not
-     * disabled, when it is false, as it is in the player.
+     * a local track that can be saved into [OfflinePlaylists]. The star is hidden,
+     * not disabled, when it is false, as it is in the player.
      */
     val canLike: Boolean = false,
     /** Whether shuffle is on. Drawn by the 4×1 widget's Shuffle. */

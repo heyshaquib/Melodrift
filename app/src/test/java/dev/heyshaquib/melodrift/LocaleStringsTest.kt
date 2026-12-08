@@ -11,8 +11,9 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Every language the app offers must translate every key in values/strings.xml. A missing key
- * doesn't crash, it silently falls back to English mid-screen, so this catches it at test time.
+ * Every language the app offers must translate every key in both `app` and `sharedUi`
+ * `values/strings.xml`. A missing key doesn't crash; it silently falls back to English mid-screen,
+ * so this catches missing translations at test time.
  */
 @RunWith(Parameterized::class)
 class LocaleStringsTest(private val tag: String) {
@@ -29,6 +30,16 @@ class LocaleStringsTest(private val tag: String) {
             } else {
                 File(projectRoot, "src/main/res")
             }
+        }
+
+        private val sharedUiResDir: File by lazy {
+            val cwd = File(".").canonicalFile
+            val repoRoot = if (File(cwd, "sharedUi/src/commonMain/composeResources").exists()) {
+                cwd
+            } else {
+                cwd.parentFile
+            }
+            File(repoRoot, "sharedUi/src/commonMain/composeResources")
         }
 
         private fun parse(file: File): Document =
@@ -51,6 +62,10 @@ class LocaleStringsTest(private val tag: String) {
 
         private val baseKeys: Set<String> by lazy {
             translatableKeys(parse(File(resDir, "values/strings.xml")))
+        }
+
+        private val sharedUiBaseKeys: Set<String> by lazy {
+            translatableKeys(parse(File(sharedUiResDir, "values/strings.xml")))
         }
 
         /**
@@ -77,5 +92,25 @@ class LocaleStringsTest(private val tag: String) {
             "values-$qualifier/strings.xml (language $tag) is missing ${missingKeys.size} keys from values/strings.xml: $missingKeys",
             missingKeys.isEmpty(),
         )
+    }
+
+    @Test
+    fun sharedUiStrings_containsAllBaseKeys() {
+        val qualifiers = when (val q = tagToQualifier(tag)) {
+            "zh-rTW" -> listOf(q, "zh-rHK")
+            else -> listOf(q)
+        }
+        for (qualifier in qualifiers) {
+            val localeFile = File(sharedUiResDir, "values-$qualifier/strings.xml")
+            assertTrue(
+                "sharedUi values-$qualifier/strings.xml must exist (for language tag $tag)",
+                localeFile.exists(),
+            )
+            val missingKeys = sharedUiBaseKeys - translatableKeys(parse(localeFile))
+            assertTrue(
+                "sharedUi values-$qualifier/strings.xml (language $tag) is missing ${missingKeys.size} keys from values/strings.xml: $missingKeys",
+                missingKeys.isEmpty(),
+            )
+        }
     }
 }

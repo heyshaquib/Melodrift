@@ -10,6 +10,7 @@
 <p align="center">
   <a href="#features">Features</a> &bull;
   <a href="#download">Download</a> &bull;
+  <a href="#building">Building &amp; Signing</a> &bull;
   <a href="#credits">Credits</a> &bull;
   <a href="#disclaimer">Disclaimer</a> &bull;
   <a href="#license">License</a>
@@ -73,10 +74,53 @@
 
 <h1><a id="download"></a>Download</h1>
 
-Grab an APK from the [Releases](https://github.com/heyshaquib/Melodrift/releases) page (or build from source using `./gradlew assembleRelease`).  
+Grab an APK from the [Releases](https://github.com/heyshaquib/Melodrift/releases) page (per-ABI split APKs for `arm64-v8a`, `armeabi-v7a`, `x86_64`, plus a `universal` APK).  
 Installing outside a store requires enabling **Install unknown apps** for your browser or file manager.
 
 </div>
+
+---
+
+<h1><a id="building"></a>Building, Signing &amp; Verification</h1>
+
+### Prerequisites
+- JDK 17 (`sourceCompatibility` / `targetCompatibility` 17)
+- Android SDK (`compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`), NDK (`27.0.12077973`), and CMake `3.22.1`
+
+### Offline Verification &amp; Tests
+
+```bash
+# Verify zero network permissions, banned dependencies, or external endpoints
+./gradlew :verifyOffline
+
+# Run shared KMP, UI, and Android unit tests (including locale completeness across all languages)
+./gradlew :shared:jvmTest :sharedUi:jvmTest :app:testDebugUnitTest :app:testReleaseUnitTest
+```
+
+### Debug &amp; Signed Release Builds
+
+```bash
+# Build debug APKs (applicationId dev.heyshaquib.melodrift.preview)
+./gradlew :app:assembleDebug
+
+# Build release APKs (unsigned if keystore.properties is absent)
+./gradlew :app:assembleRelease
+```
+
+To sign release builds (and preview builds matching the release signature), copy [keystore.properties.example](keystore.properties.example) to gitignored `keystore.properties` and point it at your release keystore:
+
+```bash
+keytool -genkey -v -keystore melodrift-release.jks \
+    -keyalg RSA -keysize 2048 -validity 10000 -alias melodrift
+```
+
+Then fill `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keystore.properties` (never commit `keystore.properties` or `.jks` files).
+
+### Documentation
+- [Fork Architecture &amp; Changes](docs/FORK.md)
+- [Permissions &amp; Privacy Audit](docs/PERMISSIONS.md)
+- [Third-Party Licenses &amp; Versions](docs/THIRD_PARTY_LICENSES.md)
+- [Upstream Combined Notices](NOTICE)
 
 ---
 
@@ -87,7 +131,7 @@ Installing outside a store requires enabling **Install unknown apps** for your b
 **Melodrift** is an offline, local-only fork of **[BitChord](https://github.com/kushagrasinghx/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
 
 Full credit goes to **kushagrasinghx** and the **BitChord** contributors for designing the UI, frosted/liquid glass system, and hi-res audio engine that this fork builds upon.  
-Upstream audio and UI inspirations also include [Mornye](https://github.com/mornyeapp/Mornye), FFmpeg, Oboe, libusb, ONNX Runtime, Signalsmith Stretch, and Haze.
+Remaining third-party components include [Mornye](https://github.com/mornyeapp/Mornye), [Orchard](https://github.com/SFG5453/Orchard), librempeg/FFmpeg, DST Decoder (DSD-Nexus), Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, and Jetpack SF Symbols — see [NOTICE](NOTICE) and [docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).
 
 </div>
 

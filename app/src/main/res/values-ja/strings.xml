@@ -762,4 +762,9 @@
     <string name="auto_empty_albums_subtitle">ローカルミュージックフォルダにアルバムを追加してください</string>
     <string name="auto_empty_artists_title">ローカルアーティストがいません</string>
     <string name="auto_empty_artists_subtitle">ローカルミュージックフォルダに音楽ファイルを追加してください</string>
+    <string name="about_and_licenses">情報とライセンス</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · オフライン GPL-3.0</string>
+    <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
+    <string name="about_offline_statement">ローカル専用のオフライン音楽プレーヤー。ネットワーク接続、ストリーミング、アカウントを使わず、端末に保存された音声ファイルのみを再生します。</string>
+    <string name="about_credits_heading">クレジットとオープンソースコンポーネント</string>
 </resources>

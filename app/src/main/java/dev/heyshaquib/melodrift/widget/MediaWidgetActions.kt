@@ -98,8 +98,8 @@ class MediaWidgetActions : BroadcastReceiver() {
                 prepareIfIdle()
             }
             // The same session commands the notification's Favorite and Shuffle
-            // send, so the service does the work — optimistic like with a
-            // YouTube write behind it, shuffle as one queue transaction — and
+            // send, so the service does the work — local favorite toggle in
+            // OfflinePlaylists, shuffle as one queue transaction — and
             // republishes the widget state when it has.
             ACTION_LIKE -> sendCustomCommand(
                 SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY),
