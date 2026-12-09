@@ -3244,7 +3244,7 @@ class PlaybackService : MediaLibraryService() {
                 // such escape hatch; the equaliser screen says so, and the
                 // equaliser itself is unaffected because it runs upstream in
                 // [PrecisionAudioSink], not here.
-                .setEnableAudioTrackPlaybackParams(
+                .setEnableAudioOutputPlaybackParameters(
                     enableAudioTrackPlaybackParams || enableFloatOutput,
                 )
                 .setAudioProcessorChain(
@@ -4074,6 +4074,7 @@ class PlaybackService : MediaLibraryService() {
                 .setMaxVolume(100)
                 .build()
 
+            @Suppress("DEPRECATION")
             val DEVICE_VOLUME_COMMANDS = intArrayOf(
                 Player.COMMAND_GET_DEVICE_VOLUME,
                 Player.COMMAND_SET_DEVICE_VOLUME,
@@ -4179,7 +4180,7 @@ class PlaybackService : MediaLibraryService() {
             if (dac) DacVolume.set(volume / 100f) else super.setDeviceVolume(volume, flags)
         }
 
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override fun setDeviceVolume(volume: Int) {
             if (dac) DacVolume.set(volume / 100f) else super.setDeviceVolume(volume)
         }
@@ -4188,7 +4189,7 @@ class PlaybackService : MediaLibraryService() {
             if (dac) DacVolume.step(+1) else super.increaseDeviceVolume(flags)
         }
 
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override fun increaseDeviceVolume() {
             if (dac) DacVolume.step(+1) else super.increaseDeviceVolume()
         }
@@ -4197,7 +4198,7 @@ class PlaybackService : MediaLibraryService() {
             if (dac) DacVolume.step(-1) else super.decreaseDeviceVolume(flags)
         }
 
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override fun decreaseDeviceVolume() {
             if (dac) DacVolume.step(-1) else super.decreaseDeviceVolume()
         }
@@ -4206,7 +4207,7 @@ class PlaybackService : MediaLibraryService() {
             if (!dac) super.setDeviceMuted(muted, flags)
         }
 
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override fun setDeviceMuted(muted: Boolean) {
             if (!dac) super.setDeviceMuted(muted)
         }
@@ -4453,7 +4454,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(queueClearUndoCommand)
                 .add(queueUndoCommand)
                 .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
                 .setAvailableSessionCommands(sessionCommands)
                 .build()
@@ -4543,7 +4544,7 @@ class PlaybackService : MediaLibraryService() {
                         .setTitle(getString(R.string.app_name))
                         .setIsBrowsable(true)
                         .setIsPlayable(false)
-                        .setFolderType(MediaMetadata.FOLDER_TYPE_MIXED)
+                        .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
                         .setExtras(rootExtras)
                         .build(),
                 )
@@ -4568,12 +4569,12 @@ class PlaybackService : MediaLibraryService() {
                 parentId == MEDIA_ARTISTS_ID
             val items: List<MediaItem> = when (parentId) {
                 MEDIA_ROOT_ID -> listOf(
-                    createFolderItem(MEDIA_LOCAL_MUSIC_ID, getString(R.string.local_music), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
-                    createFolderItem(MEDIA_RECENTLY_PLAYED_ID, getString(R.string.auto_recent), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
-                    createFolderItem(MEDIA_ALBUMS_ID, getString(R.string.albums), folderType = MediaMetadata.FOLDER_TYPE_ALBUMS, isGrid = true),
-                    createFolderItem(MEDIA_ARTISTS_ID, getString(R.string.artists), folderType = MediaMetadata.FOLDER_TYPE_ARTISTS, isGrid = true),
-                    createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
-                    createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS, isGrid = true),
+                    createFolderItem(MEDIA_LOCAL_MUSIC_ID, getString(R.string.local_music), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+                    createFolderItem(MEDIA_RECENTLY_PLAYED_ID, getString(R.string.auto_recent), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+                    createFolderItem(MEDIA_ALBUMS_ID, getString(R.string.albums), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS, isGrid = true),
+                    createFolderItem(MEDIA_ARTISTS_ID, getString(R.string.artists), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS, isGrid = true),
+                    createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
+                    createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, isGrid = true),
                 )
                 MEDIA_RECENTLY_PLAYED_ID -> {
                     val recents = ListeningStats.recentTrackStats(MAX_AUTO_PAGE_SIZE).mapNotNull { stat ->
@@ -4608,7 +4609,7 @@ class PlaybackService : MediaLibraryService() {
                                 title = album.title,
                                 subtitle = album.subtitle,
                                 artworkUrl = album.thumbnailUrl,
-                                folderType = MediaMetadata.FOLDER_TYPE_ALBUMS,
+                                mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS,
                             )
                         }
                     } else {
@@ -4631,7 +4632,7 @@ class PlaybackService : MediaLibraryService() {
                                 title = artist.title,
                                 subtitle = artist.subtitle,
                                 artworkUrl = artist.thumbnailUrl,
-                                folderType = MediaMetadata.FOLDER_TYPE_ARTISTS,
+                                mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS,
                             )
                         }
                     } else {
@@ -4773,15 +4774,15 @@ class PlaybackService : MediaLibraryService() {
                             .setTitle(getString(R.string.app_name))
                             .setIsBrowsable(true)
                             .setIsPlayable(false)
-                            .setFolderType(MediaMetadata.FOLDER_TYPE_MIXED)
+                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
                             .build(),
                     ).build()
-                MEDIA_PLAYLISTS_ID -> createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS, isGrid = true)
-                MEDIA_LIKED_ID -> createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
+                MEDIA_PLAYLISTS_ID -> createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, isGrid = true)
+                MEDIA_LIKED_ID -> createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
                 MEDIA_LOCAL_MUSIC_ID -> createFolderItem(MEDIA_LOCAL_MUSIC_ID, getString(R.string.local_music))
                 MEDIA_RECENTLY_PLAYED_ID -> createFolderItem(MEDIA_RECENTLY_PLAYED_ID, getString(R.string.auto_recent))
-                MEDIA_ALBUMS_ID -> createFolderItem(MEDIA_ALBUMS_ID, getString(R.string.albums), folderType = MediaMetadata.FOLDER_TYPE_ALBUMS, isGrid = true)
-                MEDIA_ARTISTS_ID -> createFolderItem(MEDIA_ARTISTS_ID, getString(R.string.artists), folderType = MediaMetadata.FOLDER_TYPE_ARTISTS, isGrid = true)
+                MEDIA_ALBUMS_ID -> createFolderItem(MEDIA_ALBUMS_ID, getString(R.string.albums), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS, isGrid = true)
+                MEDIA_ARTISTS_ID -> createFolderItem(MEDIA_ARTISTS_ID, getString(R.string.artists), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS, isGrid = true)
                 else -> {
                     if (mediaId.startsWith("msg:")) {
                         createInfoItem(
@@ -4795,7 +4796,7 @@ class PlaybackService : MediaLibraryService() {
                         createGridPlaylistItem(
                             mediaId = mediaId,
                             title = pl?.title ?: getString(R.string.playlists),
-                            folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS,
+                            mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS,
                         )
                     } else if (mediaId.startsWith("auto_album:") || mediaId.startsWith("auto_artist:")) {
                         val isAlbum = mediaId.startsWith("auto_album:")
@@ -4805,7 +4806,7 @@ class PlaybackService : MediaLibraryService() {
                         createGridPlaylistItem(
                             mediaId = mediaId,
                             title = title,
-                            folderType = if (isAlbum) MediaMetadata.FOLDER_TYPE_ALBUMS else MediaMetadata.FOLDER_TYPE_ARTISTS,
+                            mediaType = if (isAlbum) MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS else MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS,
                         )
                     } else {
                         val cached = songCache[mediaId]
@@ -4823,6 +4824,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future(Dispatchers.IO) {
             val activePlayer = player
             if (activePlayer != null && activePlayer.mediaItemCount > 0) {
@@ -5070,7 +5072,7 @@ class PlaybackService : MediaLibraryService() {
         title: String,
         subtitle: String? = null,
         artworkUrl: String? = null,
-        folderType: Int = MediaMetadata.FOLDER_TYPE_PLAYLISTS,
+        mediaType: Int = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS,
     ): MediaItem = MediaItem.Builder()
         .setMediaId(mediaId)
         .setMediaMetadata(
@@ -5080,7 +5082,7 @@ class PlaybackService : MediaLibraryService() {
                 .setArtworkUri(artworkUrl?.artworkAt(NOTIFICATION_ART_PX)?.let(Uri::parse))
                 .setIsBrowsable(true)
                 .setIsPlayable(false)
-                .setFolderType(folderType)
+                .setMediaType(mediaType)
                 .setExtras(buildContentStyleBundle(CONTENT_STYLE_GRID_ITEM_HINT_VALUE, CONTENT_STYLE_LIST_ITEM_HINT_VALUE))
                 .build(),
         )
@@ -5152,10 +5154,10 @@ class PlaybackService : MediaLibraryService() {
         title = item.title,
         subtitle = item.subtitle,
         artworkUrl = item.thumbnailUrl,
-        folderType = when (item.type) {
-            BrowseType.ALBUM -> MediaMetadata.FOLDER_TYPE_ALBUMS
-            BrowseType.ARTIST -> MediaMetadata.FOLDER_TYPE_ARTISTS
-            else -> MediaMetadata.FOLDER_TYPE_PLAYLISTS
+        mediaType = when (item.type) {
+            BrowseType.ALBUM -> MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS
+            BrowseType.ARTIST -> MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS
+            else -> MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS
         },
     )
 
@@ -5163,7 +5165,7 @@ class PlaybackService : MediaLibraryService() {
         mediaId: String,
         title: String,
         subtitle: String? = null,
-        folderType: Int = MediaMetadata.FOLDER_TYPE_MIXED,
+        mediaType: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
         isGrid: Boolean = false,
     ): MediaItem {
         val style = if (isGrid) CONTENT_STYLE_GRID_ITEM_HINT_VALUE else CONTENT_STYLE_LIST_ITEM_HINT_VALUE
@@ -5176,7 +5178,7 @@ class PlaybackService : MediaLibraryService() {
                     .setSubtitle(subtitle)
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
-                    .setFolderType(if (isGrid && folderType == MediaMetadata.FOLDER_TYPE_MIXED) MediaMetadata.FOLDER_TYPE_ALBUMS else folderType)
+                    .setMediaType(if (isGrid && mediaType == MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS else mediaType)
                     .setExtras(extras)
                     .build(),
             )
@@ -5204,7 +5206,7 @@ class PlaybackService : MediaLibraryService() {
                 mediaMetadata.buildUpon()
                     .setIsBrowsable(true)
                     .setIsPlayable(true)
-                    .setFolderType(MediaMetadata.FOLDER_TYPE_ALBUMS)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
                     .setExtras(newExtras)
                     .build(),
             )
