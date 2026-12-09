@@ -26,6 +26,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +56,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -173,10 +176,13 @@ import dev.heyshaquib.melodrift.ui.components.VolumeHud
 import dev.heyshaquib.melodrift.ui.navigation.AppDestination
 import dev.heyshaquib.melodrift.ui.navigation.AppRoute
 import dev.heyshaquib.melodrift.ui.screens.EqualizerPresetPage
+import dev.heyshaquib.melodrift.ui.screens.SettingsAboutPage
 import dev.heyshaquib.melodrift.ui.screens.SettingsChoicePage
 import dev.heyshaquib.melodrift.ui.screens.EqualizerScreen
 import dev.heyshaquib.melodrift.ui.screens.HistoryScreen
 import dev.heyshaquib.melodrift.ui.screens.SettingsScreen
+import dev.heyshaquib.melodrift.ui.screens.SettingsSurfaceTheme
+import dev.heyshaquib.melodrift.ui.screens.settingsCanvasColor
 import dev.heyshaquib.melodrift.playback.LinkRequest
 import dev.heyshaquib.melodrift.playback.MusicLink
 import dev.heyshaquib.melodrift.playback.PlayerDeepLink
@@ -1679,9 +1685,19 @@ private fun MelodriftApp(
     // under the status bar inset, and that inset varies by device and by window,
     // so a fixed number only ever lines up on the one device it was picked on.
     // See [topBarContentPadding].
+    val settingsOpen = route != null && AppRoute.Settings in navigator
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
         bottom = if (player.song != null) 210.dp else 140.dp,
+    )
+    val settingsBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp
+    val settingsPadding = PaddingValues(
+        top = topBarHeight() + 6.dp,
+        bottom = settingsBottomPadding,
+    )
+    val routePadding = PaddingValues(
+        top = topBarContentPadding(),
+        bottom = if (settingsOpen) settingsBottomPadding else listPadding.calculateBottomPadding(),
     )
 
     // What colour the page currently under the bars is. The fades either end
@@ -2104,12 +2120,28 @@ private fun MelodriftApp(
                         val libraryTab = AppDestination.Tab(TAB_LIBRARY)
                         fun AppDestination.isShowAll() =
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
+                        fun AppDestination.isSettingsEntry() =
+                            (this as? AppDestination.Route)?.entry?.route == AppRoute.Settings
+                        fun AppDestination.isSettingsFlow(): Boolean {
+                            val r = (this as? AppDestination.Route)?.entry?.route ?: return false
+                            return r == AppRoute.Settings ||
+                                r is AppRoute.SettingsSection ||
+                                r is AppRoute.SettingsChoice ||
+                                r == AppRoute.SettingsAbout ||
+                                r == AppRoute.Equalizer ||
+                                r == AppRoute.EqualizerPresets ||
+                                r == AppRoute.Profile ||
+                                r == AppRoute.ProfileEdit
+                        }
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
-                        if (tabSwap || libraryShowAllSwap) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                        when {
+                            tabSwap || libraryShowAllSwap -> EnterTransition.None togetherWith ExitTransition.None
+                            !reducePlayerMotion && !initial.isSettingsFlow() && target.isSettingsEntry() ->
+                                (slideInVertically(tween(220)) { it / 12 } + fadeIn(tween(180))) togetherWith fadeOut(tween(150))
+                            !reducePlayerMotion && initial.isSettingsEntry() && !target.isSettingsFlow() ->
+                                fadeIn(tween(180)) togetherWith (slideOutVertically(tween(200)) { it / 12 } + fadeOut(tween(160)))
+                            else -> fadeIn(tween(180)) togetherWith fadeOut(tween(180))
                         }
                     },
                     modifier = Modifier
@@ -2131,7 +2163,7 @@ private fun MelodriftApp(
                                     // Every page's scroll passes through here, so
                                     // the glass bar collapses on all of them
                                     // without each one having to know about it.
-                                    .nestedScroll(navBarScroll)
+                                    .then(if (!settingsOpen) Modifier.nestedScroll(navBarScroll) else Modifier)
                             } else {
                                 Modifier
                             },
@@ -2457,92 +2489,116 @@ private fun MelodriftApp(
                                     replaySharePage = null
                                     showReplayShare = true
                                 },
-                                contentPadding = listPadding,
+                                contentPadding = routePadding,
                                 listState = replayListState,
                                 landingPage = replayLandingPage,
                             )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
-                                contentPadding = listPadding,
+                                contentPadding = settingsPadding,
                                 onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
                             )
                         } else if (pageRoute == AppRoute.EqualizerPresets) {
                             EqualizerPresetPage(
                                 onChosen = { navigator.pop() },
-                                contentPadding = listPadding,
+                                contentPadding = settingsPadding,
                             )
                         } else if (pageRoute is AppRoute.SettingsChoice) {
                             SettingsChoicePage(
                                 choice = pageRoute.choice,
                                 onChosen = { navigator.pop() },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
-                                contentPadding = listPadding,
+                                contentPadding = settingsPadding,
                             )
+                        } else if (pageRoute == AppRoute.SettingsAbout) {
+                            SettingsAboutPage(contentPadding = settingsPadding)
                         } else if (pageRoute == AppRoute.Profile) {
-                            ProfileScreen(
-                                profile = profile,
-                                snapshot = profileSnapshot,
-                                loading = profileLoading,
-                                playerSong = player.song,
-                                isPlaying = player.isPlaying,
-                                playbackPosition = player.position,
-                                playbackDurationMs = player.durationMs,
-                                listState = profileListState,
-                                contentPadding = listPadding,
-                                onEditProfile = { navigator.push(AppRoute.ProfileEdit) },
-                                onOpenArtist = { id, name, art ->
-                                    openByName(
-                                        browseId = id ?: LocalGroups.artistPageId("local:all", name),
-                                        name = name,
-                                        subtitle = null,
-                                        type = BrowseType.ARTIST,
-                                        artwork = art,
-                                    )
-                                },
-                                onOpenAlbum = { id, title, artist, art ->
-                                    openByName(
-                                        browseId = id ?: LocalGroups.albumPageId("local:all", title),
-                                        name = title,
-                                        subtitle = artist.takeIf { it.isNotBlank() },
-                                        type = BrowseType.ALBUM,
-                                        artwork = art,
-                                    )
-                                },
-                                onPlayTrack = { track ->
-                                    val song = dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.resolveSong(track.trackKey)
-                                        ?: Song(
-                                            videoId = track.trackKey,
-                                            title = track.title,
-                                            artist = track.artist,
-                                            thumbnailUrl = track.artworkUrl,
-                                            artistId = track.artistId,
-                                            albumId = track.albumId,
-                                            albumName = track.album,
-                                            localUri = track.trackKey.takeIf {
-                                                it.startsWith("content://") || it.startsWith("file://")
-                                            },
+                            val profileContent: @Composable () -> Unit = {
+                                ProfileScreen(
+                                    profile = profile,
+                                    snapshot = profileSnapshot,
+                                    loading = profileLoading,
+                                    playerSong = player.song,
+                                    isPlaying = player.isPlaying,
+                                    playbackPosition = player.position,
+                                    playbackDurationMs = player.durationMs,
+                                    listState = profileListState,
+                                    contentPadding = routePadding,
+                                    onEditProfile = { navigator.push(AppRoute.ProfileEdit) },
+                                    onOpenArtist = { id, name, art ->
+                                        openByName(
+                                            browseId = id ?: LocalGroups.artistPageId("local:all", name),
+                                            name = name,
+                                            subtitle = null,
+                                            type = BrowseType.ARTIST,
+                                            artwork = art,
                                         )
-                                    playRadio(
-                                        song,
-                                        QueueSource(
-                                            title = context.getString(R.string.profile_title),
-                                            type = PlaybackSourceType.BROWSE,
-                                        ),
-                                    )
-                                },
-                                onOpenReplay = {
-                                    replayLandingPage = ReplayStoryPage.INTRO
-                                    navigator.push(AppRoute.Replay)
-                                },
-                                onShareProfile = { showProfileShare = true },
-                            )
+                                    },
+                                    onOpenAlbum = { id, title, artist, art ->
+                                        openByName(
+                                            browseId = id ?: LocalGroups.albumPageId("local:all", title),
+                                            name = title,
+                                            subtitle = artist.takeIf { it.isNotBlank() },
+                                            type = BrowseType.ALBUM,
+                                            artwork = art,
+                                        )
+                                    },
+                                    onPlayTrack = { track ->
+                                        val song = dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.resolveSong(track.trackKey)
+                                            ?: Song(
+                                                videoId = track.trackKey,
+                                                title = track.title,
+                                                artist = track.artist,
+                                                thumbnailUrl = track.artworkUrl,
+                                                artistId = track.artistId,
+                                                albumId = track.albumId,
+                                                albumName = track.album,
+                                                localUri = track.trackKey.takeIf {
+                                                    it.startsWith("content://") || it.startsWith("file://")
+                                                },
+                                            )
+                                        playRadio(
+                                            song,
+                                            QueueSource(
+                                                title = context.getString(R.string.profile_title),
+                                                type = PlaybackSourceType.BROWSE,
+                                            ),
+                                        )
+                                    },
+                                    onOpenReplay = {
+                                        replayLandingPage = ReplayStoryPage.INTRO
+                                        navigator.push(AppRoute.Replay)
+                                    },
+                                    onShareProfile = { showProfileShare = true },
+                                )
+                            }
+                            if (settingsOpen) {
+                                SettingsSurfaceTheme {
+                                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                                        profileContent()
+                                    }
+                                }
+                            } else {
+                                profileContent()
+                            }
                         } else if (pageRoute == AppRoute.ProfileEdit) {
-                            ProfileEditScreen(
-                                profile = profile,
-                                contentPadding = listPadding,
-                                onRegisterCloseHandler = { profileEditCloseHandler = it },
-                                onClose = { navigator.pop() },
-                            )
+                            val editContent: @Composable () -> Unit = {
+                                ProfileEditScreen(
+                                    profile = profile,
+                                    contentPadding = routePadding,
+                                    onRegisterCloseHandler = { profileEditCloseHandler = it },
+                                    onClose = { navigator.pop() },
+                                )
+                            }
+                            if (settingsOpen) {
+                                SettingsSurfaceTheme {
+                                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                                        editContent()
+                                    }
+                                }
+                            } else {
+                                editContent()
+                            }
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
                             // The main page and every category's page are the
                             // one screen, each showing its own share of the rows.
@@ -2560,9 +2616,10 @@ private fun MelodriftApp(
                                     navigator.push(AppRoute.Replay)
                                 },
                                 onAppLanguage = { showAppLanguage = true },
+                                onOpenAbout = { navigator.push(AppRoute.SettingsAbout) },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
-                                contentPadding = listPadding,
+                                contentPadding = settingsPadding,
                                 onRescanLocalMusic = {
                                     viewModel.loadLibrarySongs()
                                     viewModel.loadHome(showRefresh = true)
@@ -3025,10 +3082,18 @@ private fun MelodriftApp(
                         detail.type == BrowseType.PLAYLIST ||
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail
-                val chromePageColor = if (isDetailVisible) {
-                    detailPalette.background
-                } else {
-                    MaterialTheme.colorScheme.background
+                val isSettingsRoot = route == AppRoute.Settings
+                val isSettingsCenterTitlePage = route is AppRoute.SettingsSection ||
+                    route is AppRoute.SettingsChoice ||
+                    route == AppRoute.SettingsAbout ||
+                    route == AppRoute.Equalizer ||
+                    route == AppRoute.EqualizerPresets
+                val useSettingsTopFade = isSettingsRoot || isSettingsCenterTitlePage
+                val settingsCanvasBg = settingsCanvasColor(MaterialTheme.colorScheme)
+                val chromePageColor = when {
+                    useSettingsTopFade || (settingsOpen && (route == AppRoute.Profile || route == AppRoute.ProfileEdit)) -> settingsCanvasBg
+                    isDetailVisible -> detailPalette.background
+                    else -> MaterialTheme.colorScheme.background
                 }
                 // Apple's scroll edge: what passes up under the status bar and the
                 // controls is blurred — hardest at the top, none just below the
@@ -3064,25 +3129,26 @@ private fun MelodriftApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
-                if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
-                    BottomFadeScrim(
-                        pageColor = chromePageColor,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .rotate(180f)
-                            .graphicsLayer { alpha = topFadeAlpha },
-                    )
-                } else {
-                    TopFadeBlur(
-                        hazeState = hazeState,
-                        pageColor = chromePageColor,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .graphicsLayer { alpha = topFadeAlpha },
-                    )
+                if (!useSettingsTopFade) {
+                    if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
+                        BottomFadeScrim(
+                            pageColor = chromePageColor,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .rotate(180f)
+                                .graphicsLayer { alpha = topFadeAlpha },
+                        )
+                    } else {
+                        TopFadeBlur(
+                            hazeState = hazeState,
+                            pageColor = chromePageColor,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer { alpha = topFadeAlpha },
+                        )
+                    }
                 }
 
-                val settingsOpen = route != null && AppRoute.Settings in navigator
                 val libraryRootVisible = route == null && detail == null && selectedTab == TAB_LIBRARY
                 val isLibrarySubroute = route == AppRoute.LibraryPlaylists ||
                     route == AppRoute.LibraryArtists ||
@@ -3132,6 +3198,7 @@ private fun MelodriftApp(
                         is AppRoute.ArtistShelf -> route.shelf.title
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
+                        AppRoute.SettingsAbout -> stringResource(R.string.about_and_licenses)
                         AppRoute.Profile -> stringResource(R.string.profile_title)
                         AppRoute.ProfileEdit -> stringResource(R.string.profile_edit_action)
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
@@ -3149,7 +3216,10 @@ private fun MelodriftApp(
                     transparentBackdrop = true,
                     artworkPageChrome = true,
                     backButtonHazeState = hazeState,
-                    actionsPillChrome = !standaloneProfileAvatar && !libraryRootVisible && !isCollectionListRoute,
+                    actionsPillChrome = route != AppRoute.Settings && !standaloneProfileAvatar && !libraryRootVisible && !isCollectionListRoute,
+                    leadingLargeTitle = isSettingsRoot,
+                    showCenterTitle = isSettingsCenterTitlePage,
+                    fadeBackdropColor = settingsCanvasBg.takeIf { useSettingsTopFade },
                     trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
                     // Search has no large in-list header to hand the title back to —
                     // the field takes that space — so its bar title is always up.
@@ -3169,8 +3239,9 @@ private fun MelodriftApp(
                     refreshing = currentFeed != null && currentFeed in refreshing,
                     pullFraction = { currentPull?.distanceFraction ?: 0f },
                     // The same step the back gesture takes — see [goBack] —
-                    // offered on anything pushed over a tab.
+                    // offered on anything pushed over a tab (except Settings root, which closes via trailing ×).
                     onBack = when {
+                        isSettingsRoot -> null
                         route != null || detail != null -> goBack
                         else -> null
                     },
@@ -3200,8 +3271,14 @@ private fun MelodriftApp(
                         }
                     } else null,
                     actions = {
-                        // None on Settings or the pages opened from it.
-                        if (!settingsOpen) {
+                        if (isSettingsRoot) {
+                            ArtworkCircleAction(
+                                icon = dev.heyshaquib.melodrift.ui.icons.SfIcons.Close,
+                                contentDescription = stringResource(R.string.close),
+                                onClick = goBack,
+                                hazeState = hazeState,
+                            )
+                        } else if (!settingsOpen) {
                             // Library root displays TWO separated liquid-glass pills:
                             // [Edit Sections] and [History | Settings/Avatar], morphing
                             // to an accent circular Done button while editing sections.
@@ -3473,118 +3550,81 @@ private fun MelodriftApp(
                     },
                 )
 
-                // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
-                    withMiniPlayer = player.song != null,
-                    // Not the wash: by the foot of the screen the page has finished
-                    // easing out of it and into this, so this is what is actually
-                    // under the tab bar.
-                    pageColor = chromePageColor,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-
-                // Whichever bar is drawing reports its height here, for the
-                // guard to read at layout — never in composition, see the guard.
-                val floatingBarsHeight = remember { mutableIntStateOf(0) }
-                FloatingBarsTapGuard(
-                    barsHeight = { floatingBarsHeight.intValue },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-
-                // One tab handler, whichever bar is drawing it.
-                // A tab is a fresh start: everything pushed over the old one —
-                // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
-                    navigator.clear()
-                    selectedTab = index
-
-                    // Every search tab tap resets the field, requests audio access if
-                    // still ungranted, focuses it, and opens the keyboard.
-                    if (index == TAB_SEARCH) {
-                        if (!LocalMediaRepository.hasStoragePermission(context)) {
-                            mediaPermissionLauncher.launch(mediaPermission)
-                        }
-                        viewModel.onQueryChange("")
-                        viewModel.loadLibrarySongs()
-                        searchFocusRequested = true
-                    }
-                }
-
-                val haptics = rememberHaptics()
-                val scrollScope = rememberCoroutineScope()
-                var scrollJob by remember { mutableStateOf<Job?>(null) }
-                /** Scroll the current tab's list back to top when the active tab is tapped (excludes Search). */
-                val onActiveTabTap: () -> Unit = fun() {
-                    // Capture overlay state at tap time, before any navigation handler clears it.
-                    if (route != null || detail != null) return
-                    if (selectedTab == TAB_SEARCH) return
-                    haptics.play(Haptic.Select)
-                    scrollJob?.cancel()
-                    scrollJob = scrollScope.launch {
-                        currentListState.scrollToTopEased()
-                    }
-                }
-
-                val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    // Liquid glass replaces the two stacked bars with the single
-                    // component they are stacked to imitate: the now playing
-                    // controls dock into the tab bar rather than riding above it,
-                    // and the pair folds together on scroll. See [GlassNavBar].
-                    GlassNavBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        onTabSelected = onTabSelected,
-                        scrollConnection = navBarScroll,
-                        song = player.song,
-                        isPlaying = player.isPlaying,
-                        isLoading = playPauseBusy,
-                        animationsActive = !showNowPlaying,
-                        onPlayPause = {
-                            togglePlayPause()
-                        },
-                        onNext = { controller?.seekToNextMediaItem() },
-                        onPrevious = { controller?.seekToPrevious() },
-                        onExpand = if (reducePlayerMotion) {
-                            { showNowPlaying = true }
-                        } else {
-                            playerSheetMotion::open
-                        },
-                        dock = activeDock,
-                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
-                        onActiveTabTap = onActiveTabTap,
-                        autoMixArtwork = miniArtwork,
+                if (!settingsOpen) {
+                    // Drawn before the bars so their own glass reads on top of it.
+                    BottomFadeScrim(
+                        withMiniPlayer = player.song != null,
+                        // Not the wash: by the foot of the screen the page has finished
+                        // easing out of it and into this, so this is what is actually
+                        // under the tab bar.
+                        pageColor = chromePageColor,
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
-                } else Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // Capped and centred rather than run to the page's edges
-                        // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                        // rather than on each bar so the two are held to the same
-                        // width and keep the shared left and right edge they have
-                        // on a phone. Before fillMaxWidth, so the fill has
-                        // already been bounded by the time it is applied.
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
-                        MiniPlayer(
-                            song = song,
+
+                    // Whichever bar is drawing reports its height here, for the
+                    // guard to read at layout — never in composition, see the guard.
+                    val floatingBarsHeight = remember { mutableIntStateOf(0) }
+                    FloatingBarsTapGuard(
+                        barsHeight = { floatingBarsHeight.intValue },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+
+                    // One tab handler, whichever bar is drawing it.
+                    // A tab is a fresh start: everything pushed over the old one —
+                    // routes and release pages alike — goes with it.
+                    val onTabSelected: (Int) -> Unit = { index ->
+                        navigator.clear()
+                        selectedTab = index
+
+                        // Every search tab tap resets the field, requests audio access if
+                        // still ungranted, focuses it, and opens the keyboard.
+                        if (index == TAB_SEARCH) {
+                            if (!LocalMediaRepository.hasStoragePermission(context)) {
+                                mediaPermissionLauncher.launch(mediaPermission)
+                            }
+                            viewModel.onQueryChange("")
+                            viewModel.loadLibrarySongs()
+                            searchFocusRequested = true
+                        }
+                    }
+
+                    val haptics = rememberHaptics()
+                    val scrollScope = rememberCoroutineScope()
+                    var scrollJob by remember { mutableStateOf<Job?>(null) }
+                    /** Scroll the current tab's list back to top when the active tab is tapped (excludes Search). */
+                    val onActiveTabTap: () -> Unit = fun() {
+                        // Capture overlay state at tap time, before any navigation handler clears it.
+                        if (route != null || detail != null) return
+                        if (selectedTab == TAB_SEARCH) return
+                        haptics.play(Haptic.Select)
+                        scrollJob?.cancel()
+                        scrollJob = scrollScope.launch {
+                            currentListState.scrollToTopEased()
+                        }
+                    }
+
+                    val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
+                    if (glassActive) Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                    ) {
+                        QueueActionNoticeHost(queueNotice)
+                        // Liquid glass replaces the two stacked bars with the single
+                        // component they are stacked to imitate: the now playing
+                        // controls dock into the tab bar rather than riding above it,
+                        // and the pair folds together on scroll. See [GlassNavBar].
+                        GlassNavBar(
+                            tabs = tabs,
+                            selectedIndex = selectedTab,
+                            onTabSelected = onTabSelected,
+                            scrollConnection = navBarScroll,
+                            song = player.song,
                             isPlaying = player.isPlaying,
                             isLoading = playPauseBusy,
                             animationsActive = !showNowPlaying,
-                            hazeState = hazeState,
                             onPlayPause = {
                                 togglePlayPause()
                             },
@@ -3598,17 +3638,56 @@ private fun MelodriftApp(
                             dock = activeDock,
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                             modifier = Modifier.fillMaxWidth(),
+                            onActiveTabTap = onActiveTabTap,
                             autoMixArtwork = miniArtwork,
                         )
-                        Spacer(Modifier.height(8.dp))
+                    } else Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            // Capped and centred rather than run to the page's edges
+                            // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
+                            // rather than on each bar so the two are held to the same
+                            // width and keep the shared left and right edge they have
+                            // on a phone. Before fillMaxWidth, so the fill has
+                            // already been bounded by the time it is applied.
+                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        QueueActionNoticeHost(queueNotice)
+                        player.song?.let { song ->
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = player.isPlaying,
+                                isLoading = playPauseBusy,
+                                animationsActive = !showNowPlaying,
+                                hazeState = hazeState,
+                                onPlayPause = {
+                                    togglePlayPause()
+                                },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onExpand = if (reducePlayerMotion) {
+                                    { showNowPlaying = true }
+                                } else {
+                                    playerSheetMotion::open
+                                },
+                                dock = activeDock,
+                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                modifier = Modifier.fillMaxWidth(),
+                                autoMixArtwork = miniArtwork,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        FloatingBottomBar(
+                            tabs = tabs,
+                            selectedIndex = selectedTab,
+                            hazeState = hazeState,
+                            onTabSelected = onTabSelected,
+                            onActiveTabTap = onActiveTabTap,
+                        )
                     }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        hazeState = hazeState,
-                        onTabSelected = onTabSelected,
-                        onActiveTabTap = onActiveTabTap,
-                    )
                 }
             }
 

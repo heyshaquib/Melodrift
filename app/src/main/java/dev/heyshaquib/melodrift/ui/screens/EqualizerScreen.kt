@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -105,17 +107,18 @@ fun EqualizerScreen(
 
     val haptics = rememberHaptics()
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-    ) {
-        SettingsPageTitle(stringResource(R.string.equalizer))
-        SettingsGroup(
-            footer = stringResource(R.string.equalizer_footer),
-            topSpacing = 0.dp,
+    SettingsSurfaceTheme {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .padding(contentPadding),
         ) {
+            SettingsGroup(
+                footer = stringResource(R.string.equalizer_footer),
+                topSpacing = 10.dp,
+            ) {
             SettingsRow(
                 icon = SfIcons.Tune,
                 title = stringResource(R.string.equalizer),
@@ -268,6 +271,7 @@ fun EqualizerScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+        }
     }
 }
 
@@ -808,14 +812,15 @@ fun EqualizerPresetPage(
     modifier: Modifier = Modifier,
 ) {
     val selected by AppSettings.equalizerPreset.collectAsStateWithLifecycle()
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-    ) {
-        SettingsPageTitle(stringResource(R.string.equalizer_preset))
-        ChoiceGroup(
+    SettingsSurfaceTheme {
+        Column(
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .padding(contentPadding),
+        ) {
+            ChoiceGroup(
             // Custom is a state the bands can be in, not a curve anyone can
             // choose, so it is only ever listed when it is the one in force.
             options = EqualizerPreset.entries.filter { it != EqualizerPreset.CUSTOM || selected == EqualizerPreset.CUSTOM },
@@ -828,6 +833,7 @@ fun EqualizerPresetPage(
             onChosen()
         }
         Spacer(Modifier.height(32.dp))
+        }
     }
 }
 

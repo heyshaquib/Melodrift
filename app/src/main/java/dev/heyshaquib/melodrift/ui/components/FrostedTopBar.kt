@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import dev.heyshaquib.melodrift.data.settings.AppSettings
@@ -172,6 +174,12 @@ fun FrostedTopBar(
     backButtonHazeState: HazeState? = null,
     /** Wraps trailing [actions] inside the shared frosted pill when [artworkPageChrome] is active. */
     actionsPillChrome: Boolean = true,
+    /** Shows [title] large at the leading end of the bar (Mornye root Settings style). */
+    leadingLargeTitle: Boolean = false,
+    /** Shows [title] centered at bar height alongside any [onBack] button (Settings sub-pages). */
+    showCenterTitle: Boolean = false,
+    /** Draws a solid surface scrim behind the bar fading out smoothly beneath it. */
+    fadeBackdropColor: Color? = null,
     trailingTitle: String? = null,
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
@@ -207,21 +215,78 @@ fun FrostedTopBar(
         label = "topBarDivider",
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (reduceDynamicBlur && !transparentBackdrop) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
-                } else Modifier,
-            ),
-    ) {
-        Box(
+    val solidHeight = topBarHeight()
+    val fadeOverhang = 14.dp
+    val fadeBrush = remember(fadeBackdropColor, solidHeight) {
+        fadeBackdropColor?.let { bg ->
+            val totalPx = solidHeight.value + fadeOverhang.value
+            val stopSolid = if (totalPx > 0f) (solidHeight.value / totalPx).coerceIn(0f, 0.92f) else 0.78f
+            Brush.verticalGradient(
+                0f to bg,
+                stopSolid to bg,
+                1f to bg.copy(alpha = 0f),
+            )
+        }
+    }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        if (fadeBrush != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(solidHeight + fadeOverhang)
+                    .background(fadeBrush),
+            )
+        }
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(stableStatusBarInsets())
-                .height(TopBarContentHeight),
+                .then(
+                    if (fadeBrush == null && reduceDynamicBlur && !transparentBackdrop) {
+                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    } else Modifier,
+                ),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(stableStatusBarInsets())
+                    .height(TopBarContentHeight),
+            ) {
+                if (leadingLargeTitle) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 20.dp, end = ActionsInset + BAR_GUTTER + 8.dp),
+                    )
+                } else if (showCenterTitle) {
+                    val centerSideInset = max(leadingInset(onBack != null), ActionsInset) + BAR_GUTTER
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.15).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth()
+                            .padding(horizontal = centerSideInset),
+                    )
+                }
             /* Temporarily hidden: keep the scrolling center-title implementation
              * intact so it can be restored without rebuilding its transitions.
              *
@@ -347,6 +412,7 @@ fun FrostedTopBar(
         }
         HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
         RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
+        }
     }
 }
 

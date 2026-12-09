@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -86,6 +86,7 @@ import dev.heyshaquib.melodrift.data.profile.ProfileSnapshot
 import dev.heyshaquib.melodrift.ui.components.ProfileAvatar
 import dev.heyshaquib.melodrift.ui.profile.profileSettingsCardSubtitle
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -122,6 +123,7 @@ import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -130,6 +132,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.heyshaquib.melodrift.AppIcon
@@ -138,6 +141,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import dev.heyshaquib.melodrift.ui.components.PillSegmentedControl
@@ -187,6 +191,8 @@ fun SettingsScreen(
     onEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
     onAppLanguage: () -> Unit,
+    /** Opens the dedicated About & Licenses sub-page. */
+    onOpenAbout: () -> Unit = {},
     /**
      * Asks before [mode] is turned on: it hands volume to the DAC at full
      * scale. Shown in the app's frosted alert, which needs the app's blur.
@@ -294,7 +300,6 @@ fun SettingsScreen(
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
-    var showAboutLicenses by remember { mutableStateOf(false) }
     var rescanningLibrary by remember { mutableStateOf(false) }
     val scanCount by LocalIndexStore.lastScanCount.collectAsStateWithLifecycle()
     val relinkedCount by LocalIndexStore.lastRelinkedCount.collectAsStateWithLifecycle()
@@ -391,25 +396,34 @@ fun SettingsScreen(
         }
     }
 
+    SettingsSurfaceTheme {
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 onSubmit = {},
                 placeholder = stringResource(R.string.settings_search_hint),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                shape = CircleShape,
+                height = 46.dp,
+                containerColor = if (dark) Color(0xFF141416) else Color.White,
+                border = BorderStroke(
+                    0.6.dp,
+                    if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
+                ),
+                modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, top = 2.dp, bottom = 4.dp),
             )
 
             SearchableSettingsGroup(
                 search = search,
-                topSpacing = if (searching) 22.dp else 14.dp,
+                topSpacing = 12.dp,
             ) {
                 val profileTitle = profile.name.trim().ifEmpty { stringResource(R.string.profile_set_up) }
                 val profileSubtitle = profileSettingsCardSubtitle(context, profileSnapshot)
@@ -429,20 +443,30 @@ fun SettingsScreen(
                             ProfileAvatar(
                                 name = profile.name,
                                 photoFile = profile.photoFile,
-                                size = 44.dp,
+                                size = 58.dp,
                             )
                         },
                         title = profileTitle,
+                        titleStyle = MaterialTheme.typography.titleLarge,
+                        titleMaxLines = 2,
                         subtitle = profileSubtitle,
+                        subtitleMaxLines = 1,
+                        chevronTint = MaterialTheme.colorScheme.primary,
+                        horizontalPadding = 18.dp,
+                        verticalPadding = 16.dp,
                         onClick = onOpenProfile,
                     )
                 }
             }
 
-            // The categories, each a page of its own — until there is a query,
-            // when their rows answer here instead (below).
+            // The categories, each in its Mornye-style grouped card — until
+            // there is a query, when matching rows answer inline below.
             if (!searching) {
-                SettingsCategoryList(onOpen = onOpenSection)
+                SettingsCategoryList(
+                    version = version,
+                    onOpen = onOpenSection,
+                    onOpenAbout = onOpenAbout,
+                )
             }
         }
 
@@ -830,7 +854,7 @@ fun SettingsScreen(
             if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
-                SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
+                SettingsRow(icon = SfIcons.Thin.Theme, title = themeTitle)
                 SegmentedControl(
                     options = ThemeMode.entries.map { it.localizedLabel() },
                     selectedIndex = ThemeMode.entries.indexOf(theme),
@@ -1484,14 +1508,16 @@ fun SettingsScreen(
             }
         }
 
-        if (section == null) SearchableSettingsGroup(search = search) {
+        if (searching) SearchableSettingsGroup(search = search) {
             val aboutLicensesTitle = stringResource(R.string.about_and_licenses)
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             row(aboutLicensesTitle, "about", "licenses", "credits", "open source", "gpl", "bitchord", "version", "offline") {
                 SettingsRow(
-                    icon = SfIcons.Info,
+                    icon = SfIcons.Thin.Info,
+                    iconTint = if (dark) Color(0xFFE0E0E0) else Color(0xFF424242),
                     title = aboutLicensesTitle,
                     subtitle = stringResource(R.string.about_and_licenses_subtitle, version),
-                    onClick = { showAboutLicenses = true },
+                    onClick = onOpenAbout,
                 )
             }
         }
@@ -1604,21 +1630,14 @@ fun SettingsScreen(
                     Text(stringResource(R.string.enable))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showPerformanceConfirmation = false }) {
-                    Text(stringResource(R.string.not_yet))
-                }
-            },
-        )
+                dismissButton = {
+                    TextButton(onClick = { showPerformanceConfirmation = false }) {
+                        Text(stringResource(R.string.not_yet))
+                    }
+                },
+            )
+        }
     }
-
-    if (showAboutLicenses) {
-        dev.heyshaquib.melodrift.ui.components.AboutLicensesDialog(
-            version = version,
-            onDismiss = { showAboutLicenses = false },
-        )
-    }
-
 }
 
 /** "3 months of listening" — the unit a backup is actually measured in. */
@@ -1834,14 +1853,61 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RoundedCornerShape(24.dp)
 internal val GROUP_INSET = 16.dp
-internal val ROW_INSET = 16.dp
+internal val ROW_INSET = 18.dp
 internal val ICON_SIZE = 22.dp
 internal val ICON_GAP = 14.dp
 
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
 internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
+
+/** Enables regular-weight SF Symbols inside [SettingsRow] and [SliderRow]. */
+internal val LocalThinSettingsIcons = staticCompositionLocalOf { false }
+
+/**
+ * Resolves Settings' root & sub-page canvas color: pure black (`#000000`) in
+ * dark mode and iOS grouped light (`#F2F2F7`) in light mode.
+ */
+internal fun settingsCanvasColor(colorScheme: ColorScheme): Color =
+    if (colorScheme.background.luminance() < 0.5f) Color.Black else Color(0xFFF2F2F7)
+
+/**
+ * Applies Mornye's Settings surface hierarchy while keeping pure black
+ * (`#000000`) in Dark Mode and crisp `#FFFFFF` cards over `#F2F2F7` in Light Mode.
+ */
+@Composable
+fun SettingsSurfaceTheme(content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
+    val canvas = settingsCanvasColor(scheme)
+    val settingsScheme = remember(scheme, dark, canvas) {
+        if (dark) {
+            scheme.copy(
+                background = canvas,
+                surface = canvas,
+                surfaceVariant = Color(0xFF1C1C1E),
+                onSurfaceVariant = Color(0xFF98989F),
+                outline = Color.White.copy(alpha = 0.12f),
+            )
+        } else {
+            scheme.copy(
+                background = canvas,
+                surface = canvas,
+                surfaceVariant = Color.White,
+                onSurfaceVariant = Color(0xFF6C6C70),
+                outline = Color.Black.copy(alpha = 0.10f),
+            )
+        }
+    }
+    CompositionLocalProvider(LocalThinSettingsIcons provides true) {
+        MaterialTheme(
+            colorScheme = settingsScheme,
+            typography = MaterialTheme.typography,
+            content = content,
+        )
+    }
+}
 
 /**
  * What is typed into the field under the Settings title, and whether anything
@@ -1934,7 +2000,7 @@ private inline fun SearchableSettingsGroup(
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
         footer = footer,
-        topSpacing = if (inPageHeader) 0.dp else topSpacing,
+        topSpacing = if (inPageHeader) 10.dp else topSpacing,
     ) {
         scope.entries.forEachIndexed { index, entry ->
             when {
@@ -1979,13 +2045,16 @@ internal fun SettingsGroup(
 ) {
     if (header != null) {
         Text(
-            text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
+            text = header,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
+                start = GROUP_INSET + 14.dp,
                 end = GROUP_INSET,
-                top = 26.dp,
+                top = 22.dp,
                 bottom = 8.dp,
             ),
         )
@@ -2018,7 +2087,7 @@ internal fun SettingsGroup(
 @Composable
 internal fun RowDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = TEXT_INSET),
+        modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET),
         thickness = 0.5.dp,
         color = MaterialTheme.colorScheme.outline,
     )
@@ -2074,14 +2143,22 @@ internal fun SettingsRow(
     iconContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    iconTint: Color = MaterialTheme.colorScheme.onBackground,
+    chevronTint: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    titleMaxLines: Int = 1,
+    subtitleMaxLines: Int = 5,
+    horizontalPadding: Dp = ROW_INSET,
+    verticalPadding: Dp = 12.dp,
 ) {
+    val useThinIcons = LocalThinSettingsIcons.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = 12.dp),
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconContent != null) {
@@ -2090,14 +2167,15 @@ internal fun SettingsRow(
             Icon(
                 painter = iconPainter,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = iconTint,
                 modifier = Modifier.size(ICON_SIZE),
             )
         } else if (icon != null) {
+            val resolvedIcon = if (useThinIcons) SfIcons.Thin.thinFor(icon) else icon
             Icon(
-                imageVector = icon,
+                imageVector = resolvedIcon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = iconTint,
                 modifier = Modifier.size(ICON_SIZE),
             )
         }
@@ -2106,9 +2184,9 @@ internal fun SettingsRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = titleStyle,
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
+                    maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (badge != null) {
@@ -2123,7 +2201,8 @@ internal fun SettingsRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 5,
+                    maxLines = subtitleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -2140,7 +2219,7 @@ internal fun SettingsRow(
                 )
                 Spacer(Modifier.width(4.dp))
             }
-            Chevron()
+            Chevron(tint = chevronTint)
         }
     }
 }
@@ -2232,11 +2311,13 @@ internal fun Badge(text: String) {
 }
 
 @Composable
-internal fun Chevron() {
+internal fun Chevron(
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+) {
     Icon(
         SfIcons.ChevronRight,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        tint = tint,
         modifier = Modifier.size(20.dp),
     )
 }
@@ -2259,10 +2340,11 @@ internal fun SliderRow(
         activeTrackColor = MaterialTheme.colorScheme.primary,
         inactiveTrackColor = MaterialTheme.colorScheme.outline,
     )
+    val resolvedIcon = if (LocalThinSettingsIcons.current) SfIcons.Thin.thinFor(icon) else icon
     Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = icon,
+                imageVector = resolvedIcon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(ICON_SIZE),
@@ -2366,15 +2448,32 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 
     val icon: ImageVector
         get() = when (this) {
-            PLAYBACK -> SfIcons.PlayCircle
-            APPEARANCE -> SfIcons.Appearance
-            PERFORMANCE -> SfIcons.Performance
-            LOCAL_MUSIC -> SfIcons.LibraryMusic
-            STORAGE -> SfIcons.Storage
-            YOUR_DATA -> SfIcons.YourData
-            MISCELLANEOUS -> SfIcons.Miscellaneous
+            PLAYBACK -> SfIcons.Thin.PlayCircle
+            APPEARANCE -> SfIcons.Thin.Appearance
+            PERFORMANCE -> SfIcons.Thin.Performance
+            LOCAL_MUSIC -> SfIcons.Thin.LibraryMusic
+            STORAGE -> SfIcons.Thin.Storage
+            YOUR_DATA -> SfIcons.Thin.Backup
+            MISCELLANEOUS -> SfIcons.Thin.Miscellaneous
         }
+
+    /** Pastel Material 300 (dark) / 800 (light) glyph tint matching Mornye's Settings root. */
+    fun iconTint(darkTheme: Boolean): Color = when (this) {
+        APPEARANCE -> if (darkTheme) Color(0xFFCE93D8) else Color(0xFF6A1B9A)
+        PLAYBACK -> if (darkTheme) Color(0xFF9FA8DA) else Color(0xFF283593)
+        LOCAL_MUSIC -> if (darkTheme) Color(0xFF90CAF9) else Color(0xFF1565C0)
+        PERFORMANCE -> if (darkTheme) Color(0xFFFFCC80) else Color(0xFFEF6C00)
+        STORAGE -> if (darkTheme) Color(0xFFB39DDB) else Color(0xFF4527A0)
+        YOUR_DATA -> if (darkTheme) Color(0xFF80CBC4) else Color(0xFF00695C)
+        MISCELLANEOUS -> if (darkTheme) Color(0xFFB0BEC5) else Color(0xFF37474F)
+    }
 }
+
+private val RootCategoryCards: List<List<SettingsCategory>> = listOf(
+    listOf(SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK),
+    listOf(SettingsCategory.LOCAL_MUSIC),
+    listOf(SettingsCategory.PERFORMANCE, SettingsCategory.STORAGE, SettingsCategory.YOUR_DATA),
+)
 
 /** The settings whose options are a page of their own — see [SettingsChoicePage]. */
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
@@ -2383,18 +2482,45 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     FONT(R.string.font),
 }
 
-/** The main page's list of categories: a glyph and a name each, and a chevron into it. */
+/**
+ * The main Settings screen's grouped cards: Look & Sound, Library, System & Backup,
+ * and Miscellaneous + About & Licenses at the foot.
+ */
 @Composable
-private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
-    SettingsGroup {
-        SettingsCategory.entries.forEachIndexed { index, category ->
-            if (index > 0) RowDivider()
-            SettingsRow(
-                icon = category.icon,
-                title = stringResource(category.title),
-                onClick = { onOpen(category) },
-            )
+private fun SettingsCategoryList(
+    version: String,
+    onOpen: (SettingsCategory) -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    RootCategoryCards.forEach { categories ->
+        SettingsGroup(topSpacing = 16.dp) {
+            categories.forEachIndexed { index, category ->
+                if (index > 0) RowDivider()
+                SettingsRow(
+                    icon = category.icon,
+                    iconTint = category.iconTint(dark),
+                    title = stringResource(category.title),
+                    onClick = { onOpen(category) },
+                )
+            }
         }
+    }
+    SettingsGroup(topSpacing = 16.dp) {
+        SettingsRow(
+            icon = SettingsCategory.MISCELLANEOUS.icon,
+            iconTint = SettingsCategory.MISCELLANEOUS.iconTint(dark),
+            title = stringResource(SettingsCategory.MISCELLANEOUS.title),
+            onClick = { onOpen(SettingsCategory.MISCELLANEOUS) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Thin.Info,
+            iconTint = if (dark) Color(0xFFE0E0E0) else Color(0xFF424242),
+            title = stringResource(R.string.about_and_licenses),
+            subtitle = stringResource(R.string.about_and_licenses_subtitle, version),
+            onClick = onOpenAbout,
+        )
     }
 }
 
@@ -2413,68 +2539,173 @@ fun SettingsChoicePage(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-    ) {
-        SettingsPageTitle(stringResource(choice.title))
-        when (choice) {
-            SettingsChoiceKind.AUTOMIX_PERFORMANCE -> {
-                val selected by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
-                ChoiceGroup(
-                    options = AutomixPerformanceMode.entries,
-                    selected = selected,
-                    label = { it.localizedLabel() },
-                    detail = {
-                        stringResource(
-                            when (it) {
-                                AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient_subtitle
-                                AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced_subtitle
-                                AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance_subtitle
-                            },
-                        )
-                    },
-                    footer = stringResource(R.string.automix_performance_warning),
-                ) { mode ->
-                    AppSettings.setAutomixPerformanceMode(mode)
-                    onChosen()
+    SettingsSurfaceTheme {
+        Column(
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .padding(contentPadding),
+        ) {
+            when (choice) {
+                SettingsChoiceKind.AUTOMIX_PERFORMANCE -> {
+                    val selected by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
+                    ChoiceGroup(
+                        options = AutomixPerformanceMode.entries,
+                        selected = selected,
+                        label = { it.localizedLabel() },
+                        detail = {
+                            stringResource(
+                                when (it) {
+                                    AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient_subtitle
+                                    AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced_subtitle
+                                    AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance_subtitle
+                                },
+                            )
+                        },
+                        footer = stringResource(R.string.automix_performance_warning),
+                    ) { mode ->
+                        AppSettings.setAutomixPerformanceMode(mode)
+                        onChosen()
+                    }
                 }
-            }
 
-            SettingsChoiceKind.BIT_PERFECT -> {
-                val selected by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
-                ChoiceGroup(
-                    options = BitPerfectMode.entries,
-                    selected = selected,
-                    label = { it.localizedLabel() },
-                    detail = { it.description() },
-                    footer = stringResource(R.string.bit_perfect_sheet_warning),
-                    enabled = { it.isSupported },
-                ) { mode ->
-                    onChosen()
-                    // Leaving the mode needs no warning; entering it hands
-                    // volume to the DAC, at full scale.
-                    if (mode == BitPerfectMode.OFF) AppSettings.setBitPerfectMode(mode) else onConfirmBitPerfect(mode)
+                SettingsChoiceKind.BIT_PERFECT -> {
+                    val selected by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
+                    ChoiceGroup(
+                        options = BitPerfectMode.entries,
+                        selected = selected,
+                        label = { it.localizedLabel() },
+                        detail = { it.description() },
+                        footer = stringResource(R.string.bit_perfect_sheet_warning),
+                        enabled = { it.isSupported },
+                    ) { mode ->
+                        onChosen()
+                        // Leaving the mode needs no warning; entering it hands
+                        // volume to the DAC, at full scale.
+                        if (mode == BitPerfectMode.OFF) AppSettings.setBitPerfectMode(mode) else onConfirmBitPerfect(mode)
+                    }
                 }
-            }
 
-            SettingsChoiceKind.FONT -> {
-                val selected by AppSettings.appFont.collectAsStateWithLifecycle()
-                ChoiceGroup(
-                    options = AppFont.entries,
-                    selected = selected,
-                    label = { it.localizedLabel() },
-                    detail = { it.description() },
-                    footer = stringResource(R.string.font_footer),
-                ) { font ->
-                    AppSettings.setAppFont(font)
-                    onChosen()
+                SettingsChoiceKind.FONT -> {
+                    val selected by AppSettings.appFont.collectAsStateWithLifecycle()
+                    ChoiceGroup(
+                        options = AppFont.entries,
+                        selected = selected,
+                        label = { it.localizedLabel() },
+                        detail = { it.description() },
+                        footer = stringResource(R.string.font_footer),
+                    ) { font ->
+                        AppSettings.setAppFont(font)
+                        onChosen()
+                    }
                 }
             }
+            Spacer(Modifier.height(32.dp))
         }
-        Spacer(Modifier.height(32.dp))
+    }
+}
+
+/**
+ * Full-page About & Open-Source Attributions sub-page matching Mornye's About page,
+ * showing an app hero card followed by a grouped credits list.
+ */
+@Composable
+fun SettingsAboutPage(
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val version = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: dev.heyshaquib.melodrift.BuildConfig.VERSION_NAME
+    }
+    val activeIcon = remember(context) { AppIcon.current(context) }
+
+    SettingsSurfaceTheme {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .padding(contentPadding),
+        ) {
+            SettingsGroup(topSpacing = 10.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            android.widget.ImageView(ctx).apply { setImageResource(activeIcon.iconRes) }
+                        },
+                        update = { view ->
+                            view.setImageResource(activeIcon.iconRes)
+                        },
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(18.dp)),
+                    )
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.about_version_license, version),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.about_offline_statement),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+
+            SettingsGroup(header = stringResource(R.string.about_credits_heading)) {
+                val credits = dev.heyshaquib.melodrift.ui.components.OPEN_SOURCE_CREDITS
+                credits.forEachIndexed { index, entry ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = ROW_INSET),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ROW_INSET, vertical = 14.dp),
+                    ) {
+                        Text(
+                            text = entry.title,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = entry.detail,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+        }
     }
 }
 
@@ -2496,13 +2727,11 @@ internal fun <T> ChoiceGroup(
     onSelect: (T) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    // Every page it is the body of leads with its large heading — see
-    // [SettingsPageTitle], whose own bottom padding is all the room it needs.
-    SettingsGroup(header = header, footer = footer, topSpacing = 0.dp) {
+    SettingsGroup(header = header, footer = footer, topSpacing = 10.dp) {
         options.forEachIndexed { index, option ->
             if (index > 0) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = ROW_INSET),
+                    modifier = Modifier.padding(horizontal = ROW_INSET),
                     thickness = 0.5.dp,
                     color = MaterialTheme.colorScheme.outline,
                 )

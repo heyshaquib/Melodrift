@@ -24,12 +24,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.heyshaquib.melodrift.R
 
-private data class CreditEntry(
+internal data class CreditEntry(
     val title: String,
     val detail: String,
 )
 
-private val OPEN_SOURCE_CREDITS = listOf(
+internal val OPEN_SOURCE_CREDITS = listOf(
     CreditEntry(
         title = "BitChord (kushagrasinghx)",
         detail = "Upstream project, frosted UI, and hi-res audio architecture · GPL-3.0",

@@ -238,6 +238,104 @@ object SfIcons {
     internal const val BOLD_STROKE = 0.9f
 
     /**
+     * Regular-weight (zero added stroke dilation) SF Symbols sized onto [CANVAS]
+     * for Settings root pastel icons and clean monochrome sub-page rows.
+     */
+    object Thin {
+        val Appearance: ImageVector by lazy { regular(SfSymbols.Monochrome.SFPaintbrushPointed) }
+        val PlayCircle: ImageVector by lazy { regular(SfSymbols.Monochrome.SFPlayCircle) }
+        val LibraryMusic: ImageVector by lazy { regular(SfSymbols.Monochrome.SFMusicNoteList) }
+        val Performance: ImageVector by lazy { regular(SfSymbols.Monochrome.SFGaugeWithDotsNeedle67percent) }
+        val Storage: ImageVector by lazy { regular(SfSymbols.Monochrome.SFArchivebox) }
+        val Backup: ImageVector by lazy { regular(SfSymbols.Monochrome.SFClockArrowTriangleheadCounterclockwiseRotate90) }
+        val Miscellaneous: ImageVector by lazy { regular(SfSymbols.Monochrome.SFSliderHorizontal3) }
+        val Info: ImageVector by lazy { regular(SfSymbols.Monochrome.SFInfoCircle) }
+
+        val Apps: ImageVector by lazy { regular(SfSymbols.Monochrome.SFSquareGrid2x2) }
+        val AutoAwesome: ImageVector by lazy { regular(SfSymbols.Monochrome.SFSparkles) }
+        val BarChart: ImageVector by lazy { regular(SfSymbols.Monochrome.SFChartBar) }
+        val BlurOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFDrop) }
+        val BlurOn: ImageVector by lazy { regular(SfSymbols.Monochrome.SFDropHalffull) }
+        val Cached: ImageVector by lazy { regular(SfSymbols.Monochrome.SFArrowTrianglehead2Clockwise) }
+        val Clock: ImageVector by lazy { regular(SfSymbols.Monochrome.SFClock) }
+        val DeleteSweep: ImageVector by lazy { regular(SfSymbols.Monochrome.SFTrash) }
+        val Download: ImageVector by lazy { regular(SfSymbols.Monochrome.SFArrowDownCircle) }
+        val Downloaded: ImageVector by lazy { regular(SfSymbols.Monochrome.SFCheckmarkCircle) }
+        val FileDownload: ImageVector by lazy { regular(SfSymbols.Monochrome.SFArrowDownDocument) }
+        val FileUpload: ImageVector by lazy { regular(SfSymbols.Monochrome.SFArrowUpDocument) }
+        val FilterAlt: ImageVector by lazy { regular(SfSymbols.Monochrome.SFLine3HorizontalDecreaseCircle) }
+        val Folder: ImageVector by lazy { regular(SfSymbols.Monochrome.SFFolder) }
+        val Font: ImageVector by lazy { regular(SfSymbols.Monochrome.SFTextformat) }
+        val FrameRate: ImageVector by lazy { regular(SfSymbols.Monochrome.SFStopwatch) }
+        val Fullscreen: ImageVector by lazy { regular(SfSymbols.Monochrome.SFArrowUpLeftAndArrowDownRight) }
+        val Gradient: ImageVector by lazy { regular(SfSymbols.Monochrome.SFCircleLefthalfFilled) }
+        val GraphicEq: ImageVector by lazy { regular(SfSymbols.Monochrome.SFWaveform) }
+        val History: ImageVector by lazy { regular(SfSymbols.Monochrome.SFClockArrowTriangleheadCounterclockwiseRotate90) }
+        val Language: ImageVector by lazy { regular(SfSymbols.Monochrome.SFGlobe) }
+        val MotionPhotosOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFLivephotoSlash) }
+        val MusicNote: ImageVector by lazy { regular(SfSymbols.Monochrome.SFMusicNote) }
+        val MusicOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFMusicNoteSlash) }
+        val PlaylistPlay: ImageVector by lazy { regular(SfSymbols.Monochrome.SFMusicNoteList) }
+        val SleepTimer: ImageVector by lazy { regular(SfSymbols.Monochrome.SFMoonZzz) }
+        val SurroundSound: ImageVector by lazy { regular(SfSymbols.Monochrome.SFHifispeaker) }
+        val Theme: ImageVector by lazy { regular(SfSymbols.Monochrome.SFCircleLefthalfFilled) }
+        val Tune: ImageVector by lazy { regular(SfSymbols.Monochrome.SFSliderHorizontal3) }
+        val Usb: ImageVector by lazy { regular(SfSymbols.Monochrome.SFCableConnector) }
+        val VisibilityOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFEyeSlash) }
+        val VolumeOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFSpeakerSlash) }
+        val VolumeUp: ImageVector by lazy { regular(SfSymbols.Monochrome.SFSpeakerWave2) }
+        val Waves: ImageVector by lazy { regular(SfSymbols.Monochrome.SFWaterWaves) }
+        val WebAssetOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFRectangleSlash) }
+
+        /** Maps any standard bold Settings [ImageVector] to its regular-weight counterpart. */
+        fun thinFor(icon: ImageVector): ImageVector = when (icon) {
+            SfIcons.Appearance -> Appearance
+            SfIcons.Apps -> Apps
+            SfIcons.AutoAwesome -> AutoAwesome
+            SfIcons.BarChart -> BarChart
+            SfIcons.BlurOff -> BlurOff
+            SfIcons.BlurOn -> BlurOn
+            SfIcons.Cached -> Cached
+            SfIcons.Clock -> Clock
+            SfIcons.DeleteSweep -> DeleteSweep
+            SfIcons.Download -> Download
+            SfIcons.Downloaded -> Downloaded
+            SfIcons.FileDownload -> FileDownload
+            SfIcons.FileUpload -> FileUpload
+            SfIcons.FilterAlt -> FilterAlt
+            SfIcons.Folder -> Folder
+            SfIcons.Font -> Font
+            SfIcons.FrameRate -> FrameRate
+            SfIcons.Fullscreen -> Fullscreen
+            SfIcons.Gradient -> Gradient
+            SfIcons.GraphicEq -> GraphicEq
+            SfIcons.History -> History
+            SfIcons.Info -> Info
+            SfIcons.Language -> Language
+            SfIcons.LibraryMusic -> LibraryMusic
+            SfIcons.Miscellaneous -> Miscellaneous
+            SfIcons.MotionPhotosOff -> MotionPhotosOff
+            SfIcons.MusicNote -> MusicNote
+            SfIcons.MusicOff -> MusicOff
+            SfIcons.Performance -> Performance
+            SfIcons.PlayCircle -> PlayCircle
+            SfIcons.PlaylistPlay -> PlaylistPlay
+            SfIcons.SleepTimer -> SleepTimer
+            SfIcons.Storage -> Storage
+            SfIcons.SurroundSound -> SurroundSound
+            SfIcons.Tune -> Tune
+            SfIcons.Usb -> Usb
+            SfIcons.VisibilityOff -> VisibilityOff
+            SfIcons.VolumeOff -> VolumeOff
+            SfIcons.VolumeUp -> VolumeUp
+            SfIcons.Waves -> Waves
+            SfIcons.WebAssetOff -> WebAssetOff
+            SfIcons.YourData -> Storage
+            else -> icon
+        }
+    }
+
+    /**
      * The port cuts every symbol to its own bounds, so drawn as it comes each one
      * is stretched to fill whatever box it is given: a square gear fills it, a wide
      * two-person glyph shrinks to fit its width, and a row of them reads as a jumble
@@ -290,6 +388,16 @@ object SfIcons {
         }
     }
 
+    /** Keeps Apple's own Regular weight on the shared 31u canvas without stroke thickening. */
+    private fun regular(symbol: ImageVector): ImageVector = canvas(
+        name = symbol.name + ".regular",
+        width = symbol.viewportWidth,
+        height = symbol.viewportHeight,
+        autoMirror = symbol.autoMirror,
+    ) {
+        copyInto(this, symbol.root, extraStroke = 0f)
+    }
+
     /**
      * Adds every node of [group] to [builder], each fully opaque and traced with
      * [extraStroke] more line — Bold's by default. Give it Apple's own Regular
@@ -320,8 +428,10 @@ object SfIcons {
                     fill = node.fill,
                     fillAlpha = 1f,
                     // A filled shape's outline traced in its own colour: every
-                    // line grows by the stroke's width, half on each side.
-                    stroke = node.stroke ?: node.fill,
+                    // line grows by the stroke's width, half on each side. Only
+                    // synthesize a fill-colored stroke when [extraStroke] > 0;
+                    // passing 0f with a non-null stroke triggers hairline artifacts.
+                    stroke = if (extraStroke > 0f) node.stroke ?: node.fill else node.stroke,
                     strokeAlpha = 1f,
                     strokeLineWidth = node.strokeLineWidth + extraStroke,
                     strokeLineCap = node.strokeLineCap,
