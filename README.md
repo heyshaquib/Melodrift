@@ -116,11 +116,9 @@ keytool -genkey -v -keystore melodrift-release.jks \
 
 Then fill `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keystore.properties` (never commit `keystore.properties` or `.jks` files).
 
-### Documentation
-- [Fork Architecture &amp; Changes](docs/FORK.md)
-- [Permissions &amp; Privacy Audit](docs/PERMISSIONS.md)
-- [Third-Party Licenses &amp; Versions](docs/THIRD_PARTY_LICENSES.md)
-- [Upstream Combined Notices](NOTICE)
+### Notices &amp; Licensing
+- [Upstream &amp; Combined Notices](NOTICE)
+- [GPL-3.0 License](LICENSE)
 
 ---
 
@@ -131,7 +129,7 @@ Then fill `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keysto
 **Melodrift** is an offline, local-only fork of **[BitChord](https://github.com/kushagrasinghx/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
 
 Full credit goes to **kushagrasinghx** and the **BitChord** contributors for designing the UI, frosted/liquid glass system, and hi-res audio engine that this fork builds upon.  
-Remaining third-party components include [Mornye](https://github.com/mornyeapp/Mornye), [Orchard](https://github.com/SFG5453/Orchard), librempeg/FFmpeg, DST Decoder (DSD-Nexus), Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, and Jetpack SF Symbols — see [NOTICE](NOTICE) and [docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).
+Remaining third-party components include [Mornye](https://github.com/mornyeapp/Mornye), [Orchard](https://github.com/SFG5453/Orchard), librempeg/FFmpeg, DST Decoder (DSD-Nexus), Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, and Jetpack SF Symbols — see [NOTICE](NOTICE).
 
 </div>
 

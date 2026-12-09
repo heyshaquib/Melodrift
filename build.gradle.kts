@@ -308,3 +308,15 @@ val verifyOffline by tasks.registering {
         logger.lifecycle("verifyOffline PASSED: manifests, runtime classpaths, and production sources are strictly offline.")
     }
 }
+
+if (appSubproject != null) {
+    appSubproject.tasks.matching {
+        it.name == "check" ||
+            it.name == "assemble" ||
+            it.name == "assembleDebug" ||
+            it.name == "assembleRelease" ||
+            it.name == "assembleBenchmark"
+    }.configureEach {
+        dependsOn(verifyOffline)
+    }
+}

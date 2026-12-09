@@ -205,8 +205,9 @@ internal object BitPerfectOutput {
             directReleasedAtMs = 0L
             return false
         }
-        val usbOutput = context.getSystemService(AudioManager::class.java)
-            ?.let(MixerTransport::usbDevice) != null
+        val usbOutput = Build.VERSION.SDK_INT >= 34 &&
+            context.getSystemService(AudioManager::class.java)
+                ?.let(MixerTransport::usbDevice) != null
         if (usbOutput) directReleasedAtMs = 0L
         return !usbOutput
     }
@@ -348,8 +349,11 @@ internal object BitPerfectOutput {
     fun markFailed(context: Context, sampleRate: Int, channels: Int, sourceBits: Int, reason: String) {
         val mode = AppSettings.bitPerfectMode.value
         val deviceId = when (mode) {
-            BitPerfectMode.USB_ANDROID ->
+            BitPerfectMode.USB_ANDROID -> if (Build.VERSION.SDK_INT >= 34) {
                 context.getSystemService(AudioManager::class.java)?.let(MixerTransport::usbDevice)?.id ?: NO_DEVICE
+            } else {
+                NO_DEVICE
+            }
             BitPerfectMode.USB_DIRECT ->
                 UsbDirectDevices.manager(context)?.let(UsbDirectDevices::audioDevice)?.deviceId ?: NO_DEVICE
             else -> NO_DEVICE

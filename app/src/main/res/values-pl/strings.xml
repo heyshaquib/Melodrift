@@ -27,6 +27,8 @@
     <string name="suggested">Proponowane</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d piosenka</item>
+        <item quantity="few">%1$d piosenki</item>
+        <item quantity="many">%1$d piosenek</item>
         <item quantity="other">%1$d piosenki</item>
     </plurals>
     <string name="songs">Piosenki</string>
@@ -615,10 +617,14 @@
     <string name="song_already_in_playlist">Już jest na playliście</string>
     <plurals name="add_to_playlists_count">
         <item quantity="one">Dodaj do %1$d playlisty</item>
+        <item quantity="few">Dodaj do %1$d playlist</item>
+        <item quantity="many">Dodaj do %1$d playlist</item>
         <item quantity="other">Dodaj do %1$d playlist</item>
     </plurals>
     <plurals name="added_to_playlists_notice">
         <item quantity="one">Dodano do %1$d playlisty</item>
+        <item quantity="few">Dodano do %1$d playlist</item>
+        <item quantity="many">Dodano do %1$d playlist</item>
         <item quantity="other">Dodano do %1$d playlist</item>
     </plurals>
 

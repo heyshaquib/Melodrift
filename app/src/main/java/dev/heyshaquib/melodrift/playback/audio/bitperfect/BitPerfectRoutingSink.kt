@@ -10,8 +10,10 @@
 package dev.heyshaquib.melodrift.playback.audio.bitperfect
 
 import android.media.AudioDeviceInfo
+import android.os.Build
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.annotation.RequiresApi
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.AuxEffectInfo
 import androidx.media3.common.Format
@@ -208,7 +210,9 @@ internal class BitPerfectRoutingSink(
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) =
         both { it.setOutputStreamOffsetUs(outputStreamOffsetUs) }
     override fun setVolume(volume: Float) = both { it.setVolume(volume) }
+    @RequiresApi(Build.VERSION_CODES.Q)
     override fun setOffloadMode(offloadMode: Int) = normal.setOffloadMode(offloadMode)
+    @RequiresApi(Build.VERSION_CODES.Q)
     override fun setOffloadDelayPadding(delayInFrames: Int, paddingInFrames: Int) =
         normal.setOffloadDelayPadding(delayInFrames, paddingInFrames)
     override fun setAudioOutputProvider(audioOutputProvider: AudioOutputProvider) =

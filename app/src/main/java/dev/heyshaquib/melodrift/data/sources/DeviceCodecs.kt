@@ -1,6 +1,7 @@
 package dev.heyshaquib.melodrift.data.sources
 
 import android.media.MediaCodecList
+import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import dev.heyshaquib.melodrift.data.TrackLog
@@ -127,6 +128,7 @@ object DeviceCodecs {
      * restores the behaviour that shipped before any of this existed. So the
      * uncertain case keeps the old behaviour.
      */
+    @OptIn(UnstableApi::class)
     private fun probe(): Boolean {
         val viaMedia3 = media3Decoders()
         if (viaMedia3 != null) {

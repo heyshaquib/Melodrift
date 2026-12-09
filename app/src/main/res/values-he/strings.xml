@@ -27,6 +27,7 @@
     <string name="suggested">מומלץ</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d שיר</item>
+        <item quantity="two">%1$d שירים</item>
         <item quantity="other">%1$d שירים</item>
     </plurals>
     <string name="songs">שירים</string>
@@ -255,6 +256,7 @@
     <string name="replay_minutes_start">בילית </string>
     <plurals name="replay_minutes_unit">
         <item quantity="one">%1$s דקה</item>
+        <item quantity="two">%1$s דקות</item>
         <item quantity="other">%1$s דקות</item>
     </plurals>
     <string name="replay_private_counting">נבנה באופן פרטי מההיסטוריה המקומית שלך</string>
@@ -323,38 +325,47 @@
     <string name="all_time">כל הזמן</string>
     <plurals name="songs_will_play_next">
         <item quantity="one">שיר %1$d יתנגן בהמשך</item>
+        <item quantity="two">%1$d שירים יתנגנו בהמשך</item>
         <item quantity="other">%1$d שירים יתנגנו בהמשך</item>
     </plurals>
     <plurals name="songs_added_to_queue">
         <item quantity="one">שיר %1$d נוסף לתור</item>
+        <item quantity="two">%1$d שירים נוספו לתור</item>
         <item quantity="other">%1$d שירים נוספו לתור</item>
     </plurals>
     <plurals name="queue_removed_count">
         <item quantity="one">%1$d שיר הוסר</item>
+        <item quantity="two">%1$d שירים הוסרו</item>
         <item quantity="other">%1$d שירים הוסרו</item>
     </plurals>
     <plurals name="log_copied_line_count">
         <item quantity="one">יומן הועתק · שורה %1$d</item>
+        <item quantity="two">יומן הועתק · %1$d שורות</item>
         <item quantity="other">יומן הועתק · %1$d שורות</item>
     </plurals>
     <plurals name="minute_count">
         <item quantity="one">דקה %1$d</item>
+        <item quantity="two">%1$d דקות</item>
         <item quantity="other">%1$d דקות</item>
     </plurals>
     <plurals name="replay_artist_count">
         <item quantity="one">אמן %1$s</item>
+        <item quantity="two">%1$s אמנים</item>
         <item quantity="other">%1$s אמנים</item>
     </plurals>
     <plurals name="replay_play_count">
         <item quantity="one">הפעלה %1$s</item>
+        <item quantity="two">%1$s הפעלות</item>
         <item quantity="other">%1$s הפעלות</item>
     </plurals>
     <plurals name="replay_song_count">
         <item quantity="one">שיר %1$s</item>
+        <item quantity="two">%1$s שירים</item>
         <item quantity="other">%1$s שירים</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="one">חודש %1$d של האזנה</item>
+        <item quantity="two">%1$d חודשי האזנה</item>
         <item quantity="other">%1$d חודשי האזנה</item>
     </plurals>
     <string name="hebrew">עברית</string>
@@ -365,6 +376,7 @@
 
     <plurals name="track_count_plural">
         <item quantity="one">רצועה %1$d</item>
+        <item quantity="two">%1$d רצועות</item>
         <item quantity="other">%1$d רצועות</item>
     </plurals>
 
@@ -599,10 +611,12 @@
     <string name="song_already_in_playlist">כבר ברשימת ההשמעה</string>
     <plurals name="add_to_playlists_count">
         <item quantity="one">הוסף לרשימת השמעה %1$d</item>
+        <item quantity="two">הוסף ל-%1$d רשימות השמעה</item>
         <item quantity="other">הוסף ל-%1$d רשימות השמעה</item>
     </plurals>
     <plurals name="added_to_playlists_notice">
         <item quantity="one">נוסף לרשימת השמעה %1$d</item>
+        <item quantity="two">נוסף ל-%1$d רשימות השמעה</item>
         <item quantity="other">נוסף ל-%1$d רשימות השמעה</item>
     </plurals>
 

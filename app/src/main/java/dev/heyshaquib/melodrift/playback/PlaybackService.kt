@@ -5343,6 +5343,7 @@ class PlaybackService : MediaLibraryService() {
  * decode whatever it is auditioning or it can never prove it — and with the
  * same decoder, or the proof is of something else.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 private open class FfmpegFallbackRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioRenderers(
         context: Context,
@@ -5379,6 +5380,7 @@ private open class FfmpegFallbackRenderersFactory(context: Context) : DefaultRen
  * misbehave mid-track, and a codec that fails mid-playback is never retried
  * on the next renderer.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
     MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
         val ffmpegFirst = when (mimeType) {
@@ -5398,8 +5400,11 @@ private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
  * native library then loads on the playback thread, as it did before, rather
  * than on the main thread while a player is built.
  */
-private val ffmpegDecodesAlac by lazy { FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_ALAC) }
-private val ffmpegDecodesAc4 by lazy { FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_AC4) }
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun supportsFfmpegFormat(mimeType: String): Boolean = FfmpegLibrary.supportsFormat(mimeType)
+
+private val ffmpegDecodesAlac by lazy { supportsFfmpegFormat(MimeTypes.AUDIO_ALAC) }
+private val ffmpegDecodesAc4 by lazy { supportsFfmpegFormat(MimeTypes.AUDIO_AC4) }
 
 /**
  * Every lyric setting the service's lyrics depend on, emitting once per real

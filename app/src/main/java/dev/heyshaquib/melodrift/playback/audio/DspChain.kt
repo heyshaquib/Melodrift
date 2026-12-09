@@ -1,6 +1,8 @@
 package dev.heyshaquib.melodrift.playback.audio
 
 import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import dev.heyshaquib.melodrift.BuildConfig
 import dev.heyshaquib.melodrift.playback.EqualizerProcessor
 import dev.heyshaquib.melodrift.playback.LoudnessProcessor
@@ -31,6 +33,7 @@ import dev.heyshaquib.melodrift.playback.TransitionFilterProcessor
  * which is what lets [PcmBoundary]'s power-of-two scaling round-trip 16- and
  * 24-bit integers unchanged — see `PrecisionAudioSink.publishOutputExactness`.
  */
+@OptIn(UnstableApi::class)
 class DspChain(
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
     val equalizer: EqualizerProcessor = EqualizerProcessor(),

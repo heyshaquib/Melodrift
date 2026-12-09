@@ -94,6 +94,3 @@ THIRD-PARTY & COMBINED WORK NOTICES (INCLUDED IN MELODRIFT)
    - Vazirmatn (`33.003`, Copyright 2015 The Vazirmatn Project Authors): SIL OFL-1.1
    - SF Pro Display (`16.0d18e1`, Copyright 2015-2020 Apple Inc.): carried from
      upstream BitChord under Apple's San Francisco Font license terms.
-
-See `docs/THIRD_PARTY_LICENSES.md` for the full component inventory and versions,
-and `docs/FORK.md` for architectural differences from upstream BitChord.

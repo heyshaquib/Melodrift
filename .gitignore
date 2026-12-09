@@ -93,7 +93,4 @@ stuff/
 .tmp_verify/
 .debug/
 /output/
-/docs/*
-!/docs/FORK.md
-!/docs/PERMISSIONS.md
-!/docs/THIRD_PARTY_LICENSES.md
+/docs/

@@ -1,5 +1,8 @@
 package dev.heyshaquib.melodrift.playback.audio
 
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+
 /**
  * Common contract for high-precision, in-place Float32 audio DSP processors.
  *
@@ -32,6 +35,7 @@ interface FloatAudioProcessor {
 }
 
 /** Adapts [dev.heyshaquib.melodrift.playback.SpatialAudioProcessor] to [FloatAudioProcessor]. */
+@OptIn(UnstableApi::class)
 fun dev.heyshaquib.melodrift.playback.SpatialAudioProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
     object : FloatAudioProcessor {
         override fun configure(sampleRate: Int, channelCount: Int) =
@@ -44,6 +48,7 @@ fun dev.heyshaquib.melodrift.playback.SpatialAudioProcessor.asFloatAudioProcesso
     }
 
 /** Adapts [dev.heyshaquib.melodrift.playback.EqualizerProcessor] to [FloatAudioProcessor]. */
+@OptIn(UnstableApi::class)
 fun dev.heyshaquib.melodrift.playback.EqualizerProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
     object : FloatAudioProcessor {
         override fun configure(sampleRate: Int, channelCount: Int) =
@@ -56,6 +61,7 @@ fun dev.heyshaquib.melodrift.playback.EqualizerProcessor.asFloatAudioProcessor()
     }
 
 /** Adapts [dev.heyshaquib.melodrift.playback.TransitionFilterProcessor] to [FloatAudioProcessor]. */
+@OptIn(UnstableApi::class)
 fun dev.heyshaquib.melodrift.playback.TransitionFilterProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
     object : FloatAudioProcessor {
         override fun configure(sampleRate: Int, channelCount: Int) =

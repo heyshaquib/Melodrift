@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import dev.heyshaquib.melodrift.playback.audio.AudioBlock
 import dev.heyshaquib.melodrift.playback.audio.FloatAudioProcessor
@@ -574,6 +575,7 @@ interface TransitionFilters {
     fun parkEchoes() = Unit
 
     /** Parks both. Called whenever a transition ends, however it ended. */
+    @OptIn(UnstableApi::class)
     fun open() {
         incoming(TransitionFilterProcessor.OPEN_HZ, TransitionFilterProcessor.OFF_HZ)
         outgoing(TransitionFilterProcessor.OPEN_HZ, TransitionFilterProcessor.OFF_HZ)
