@@ -3923,7 +3923,7 @@ fun NowPlayingScreen(
                                             if (liked) Res.string.remove_from_liked else Res.string.like,
                                         ),
                                         onClick = onToggleLike,
-                                        active = liked,
+                                        // Keep the frosted disc matching ⋯ instead of washing it out with ColorDodge.
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                                     )
                                     Spacer(Modifier.width(8.dp))

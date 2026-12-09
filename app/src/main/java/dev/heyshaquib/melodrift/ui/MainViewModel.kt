@@ -8,7 +8,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
+import dev.heyshaquib.melodrift.data.LocalHomeContent
 import dev.heyshaquib.melodrift.data.LocalHomeFeed
+import dev.heyshaquib.melodrift.data.LocalPlayedTrack
+import dev.heyshaquib.melodrift.data.OfflinePlaylist
 import dev.heyshaquib.melodrift.data.library.LocalArtistPictureStore
 import dev.heyshaquib.melodrift.data.library.LocalMadeForYou
 import dev.heyshaquib.melodrift.data.library.MadeForYouEntry
@@ -67,7 +70,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Success(emptyList()))
+    private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
     val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
 
     val homeLoadingMore: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
@@ -75,9 +78,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _homeRecentlyPlayedLoading = MutableStateFlow(false)
     val homeRecentlyPlayedLoading: StateFlow<Boolean> = _homeRecentlyPlayedLoading.asStateFlow()
 
-    private val _topPicks = MutableStateFlow<List<TopPick>?>(emptyList())
+    private val _topPicks = MutableStateFlow<List<TopPick>?>(null)
     val topPicks: StateFlow<List<TopPick>?> = _topPicks.asStateFlow()
-    private val _topPicksLoading = MutableStateFlow(false)
+    private val _topPicksLoading = MutableStateFlow(true)
     val topPicksLoading: StateFlow<Boolean> = _topPicksLoading.asStateFlow()
 
     private val _query = MutableStateFlow("")
@@ -680,7 +683,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         loadHome()
-        loadLibrarySongs()
         viewModelScope.launch {
             OfflinePlaylists.playlists.collect { list ->
                 val res = getApplication<Application>().resources
@@ -712,8 +714,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
-            OfflinePlaylists.playlists.drop(1).collect {
-                loadHome(showRefresh = false)
+            OfflinePlaylists.playlists.drop(1).collect { playlists ->
+                if (playlists != lastBuiltHomePlaylists) {
+                    loadHome(showRefresh = false)
+                }
             }
         }
         viewModelScope.launch {
@@ -738,29 +742,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ) { songsState, playlists, _, _, profile ->
                 CatalogInputs(songsState, playlists, profile.name)
             }.collect { inputs ->
-                refreshLocalCatalogMetadata(inputs.songsState, inputs.playlists, inputs.ownerName)
+                if (inputs.songsState !is UiState.Loading) {
+                    refreshLocalCatalogMetadata(inputs.songsState, inputs.playlists, inputs.ownerName)
+                }
             }
         }
     }
 
     private data class CatalogInputs(
         val songsState: UiState<List<Song>>,
-        val playlists: List<dev.heyshaquib.melodrift.data.OfflinePlaylist>,
+        val playlists: List<OfflinePlaylist>,
         val ownerName: String,
     )
 
     private suspend fun refreshLocalCatalogMetadata(
         songsState: UiState<List<Song>>,
-        playlists: List<dev.heyshaquib.melodrift.data.OfflinePlaylist>,
+        playlists: List<OfflinePlaylist>,
         ownerName: String,
     ) {
         val songs = (songsState as? UiState.Success)?.data.orEmpty()
         withContext(Dispatchers.IO) {
-            val years = HashMap<String, Int>()
-            LocalIndexStore.indexedTracks().forEach { entity ->
-                val y = entity.year?.takeIf { it > 0 } ?: return@forEach
-                years[entity.trackKey] = y
-            }
+            val years = LocalIndexStore.allYearsByKey()
             val genres = LocalIndexStore.allGenresByKey()
             val stats = ListeningStats.recentTrackStats(limit = 500)
             val plays = HashMap<String, Int>(stats.size * 2)
@@ -769,11 +771,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     plays[stat.trackKey] = stat.plays
                 }
             }
+            val likedKeys = OfflinePlaylists.liked.value
+            val cachedHome = lastBuiltHome.takeIf {
+                songs == lastBuiltHomeSongs &&
+                    playlists == lastBuiltHomePlaylists &&
+                    likedKeys == lastBuiltHomeLikedKeys
+            }
             val res = getApplication<Application>().resources
             val catalog = LocalMadeForYou.buildCatalog(
                 librarySongs = songs,
                 playlists = playlists,
-                likedKeys = OfflinePlaylists.liked.value,
+                likedKeys = likedKeys,
                 ownerName = ownerName,
                 replayAllTimeTitle = res.getString(R.string.replay_all_time),
                 replayYearTitle = { year -> res.getString(R.string.replay_year_title, year) },
@@ -783,6 +791,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 listenAgainTitle = res.getString(R.string.shelf_listen_again),
                 forgottenFavoritesTitle = res.getString(R.string.shelf_forgotten_favorites),
                 updatedTodayLabel = res.getString(R.string.updated_today),
+                homeOverride = cachedHome,
             )
             _localYearsByKey.value = years
             _localGenresByKey.value = genres
@@ -793,6 +802,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var topPickQueues: Map<String, List<Song>> = emptyMap()
     private var lastHomeRefreshMs: Long = 0L
+    private var homeLoadJob: Job? = null
+
+    @Volatile
+    private var lastBuiltHome: LocalHomeContent? = null
+
+    @Volatile
+    private var lastBuiltHomeSongs: List<Song> = emptyList()
+
+    @Volatile
+    private var lastBuiltPlayedStats: List<LocalPlayedTrack> = emptyList()
+
+    @Volatile
+    private var lastBuiltHomePlaylists: List<OfflinePlaylist> = emptyList()
+
+    @Volatile
+    private var lastBuiltHomeLikedKeys: Set<String> = emptySet()
+
+    @Volatile
+    private var lastBuiltGenreCount: Int = -1
+
+    @Volatile
+    private var lastBuiltBpmCount: Int = -1
+
+    @Volatile
+    private var lastBuiltHour: Int = -1
 
     fun songsForTopPick(pick: TopPick): List<Song> =
         topPickQueues[LocalHomeFeed.pickKey(pick)].orEmpty()
@@ -813,6 +847,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onHomeShown() {
+        if (homeLoadJob?.isActive == true) return
         val now = System.currentTimeMillis()
         if (now - lastHomeRefreshMs >= 1_500L) {
             loadHome(showRefresh = false)
@@ -833,7 +868,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         val context = getApplication<Application>()
                         if (LocalMediaRepository.hasStoragePermission(context)) {
-                            val songs = runCatching { LocalMediaRepository.getLocalMusic(context) }.getOrNull()
+                            val songs = runCatching { LocalMediaRepository.getLocalMusic(context, forceRefresh = true) }.getOrNull()
                             if (songs != null) {
                                 _librarySongs.value = if (songs.isEmpty()) {
                                     UiState.Error(text(R.string.no_local_audio_found))
@@ -857,47 +892,104 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadHome(showRefresh: Boolean = false) {
-        if (showRefresh) _refreshing.update { it + Feed.HOME }
-        viewModelScope.launch {
+        if (!showRefresh && homeLoadJob?.isActive == true) return
+        if (showRefresh) {
+            homeLoadJob?.cancel()
+            _refreshing.update { it + Feed.HOME }
+        }
+        homeLoadJob = viewModelScope.launch {
             try {
                 val context = getApplication<Application>()
-                val songs = withContext(Dispatchers.IO) {
-                    if (!LocalMediaRepository.hasStoragePermission(context)) {
-                        emptyList()
-                    } else {
-                        runCatching { LocalMediaRepository.getLocalMusic(context) }.getOrDefault(emptyList())
+                if (!LocalMediaRepository.hasStoragePermission(context)) {
+                    _librarySongs.value = UiState.Error(text(R.string.storage_required_read))
+                    lastBuiltHome = null
+                    lastBuiltHomeSongs = emptyList()
+                    topPickQueues = emptyMap()
+                    _home.value = UiState.Success(emptyList())
+                    _topPicks.value = emptyList()
+                    _topPicksLoading.value = false
+                    lastHomeRefreshMs = System.currentTimeMillis()
+                    return@launch
+                }
+
+                // Warm pass: show cached Room songs and Home shelves immediately before MediaStore scan.
+                if (!showRefresh && lastBuiltHome == null) {
+                    val cachedSongs = withContext(Dispatchers.IO) { LocalIndexStore.awaitCachedSongs() }
+                    if (cachedSongs.isNotEmpty()) {
+                        if (_librarySongs.value is UiState.Loading) {
+                            _librarySongs.value = UiState.Success(cachedSongs)
+                        }
+                        publishHomeContent(cachedSongs)
                     }
                 }
-                if (songs.isNotEmpty() || _librarySongs.value is UiState.Loading) {
-                    _librarySongs.value = when {
-                        !LocalMediaRepository.hasStoragePermission(context) ->
-                            UiState.Error(text(R.string.storage_required_read))
-                        songs.isEmpty() ->
-                            UiState.Error(text(R.string.no_local_audio_found))
-                        else -> UiState.Success(songs)
-                    }
+
+                // Fresh scan pass (single-flight coalesced + incremental Room diff sync).
+                val freshSongs = runCatching {
+                    LocalMediaRepository.getLocalMusic(context, forceRefresh = showRefresh)
+                }.getOrDefault(emptyList())
+
+                val nextLibState = when {
+                    !LocalMediaRepository.hasStoragePermission(context) ->
+                        UiState.Error(text(R.string.storage_required_read))
+                    freshSongs.isEmpty() ->
+                        UiState.Error(text(R.string.no_local_audio_found))
+                    else -> UiState.Success(freshSongs)
                 }
-                val playedStats = withContext(Dispatchers.IO) { ListeningStats.recentTrackStats(120) }
-                val content = withContext(Dispatchers.Default) {
-                    LocalHomeFeed.build(
-                        songs = songs,
-                        playedStats = playedStats,
-                        playlists = OfflinePlaylists.playlists.value,
-                        likedKeys = OfflinePlaylists.liked.value,
-                        genresByKey = LocalIndexStore.allGenresByKey(),
-                        bpmByKey = LocalIndexStore.allBpmByKey(),
-                        hourOfDay = java.time.LocalTime.now().hour,
-                    )
+                if (_librarySongs.value != nextLibState) {
+                    _librarySongs.value = nextLibState
                 }
-                topPickQueues = content.topPickQueues
-                _home.value = UiState.Success(content.shelves)
-                _topPicks.value = content.topPicks
-                _topPicksLoading.value = false
+                publishHomeContent(freshSongs, forceRebuild = showRefresh)
                 lastHomeRefreshMs = System.currentTimeMillis()
             } finally {
                 if (showRefresh) _refreshing.update { it - Feed.HOME }
             }
         }
+    }
+
+    private suspend fun publishHomeContent(songs: List<Song>, forceRebuild: Boolean = false) {
+        val playedStats = withContext(Dispatchers.IO) { ListeningStats.recentTrackStats(120) }
+        val playlists = OfflinePlaylists.playlists.value
+        val likedKeys = OfflinePlaylists.liked.value
+        val genresByKey = LocalIndexStore.allGenresByKey()
+        val bpmByKey = LocalIndexStore.allBpmByKey()
+        val hourOfDay = java.time.LocalTime.now().hour
+
+        if (!forceRebuild &&
+            lastBuiltHome != null &&
+            songs == lastBuiltHomeSongs &&
+            playedStats == lastBuiltPlayedStats &&
+            playlists == lastBuiltHomePlaylists &&
+            likedKeys == lastBuiltHomeLikedKeys &&
+            genresByKey.size == lastBuiltGenreCount &&
+            bpmByKey.size == lastBuiltBpmCount &&
+            hourOfDay == lastBuiltHour
+        ) {
+            return
+        }
+
+        val content = withContext(Dispatchers.Default) {
+            LocalHomeFeed.build(
+                songs = songs,
+                playedStats = playedStats,
+                playlists = playlists,
+                likedKeys = likedKeys,
+                genresByKey = genresByKey,
+                bpmByKey = bpmByKey,
+                hourOfDay = hourOfDay,
+            )
+        }
+        lastBuiltHome = content
+        lastBuiltHomeSongs = songs
+        lastBuiltPlayedStats = playedStats
+        lastBuiltHomePlaylists = playlists
+        lastBuiltHomeLikedKeys = likedKeys
+        lastBuiltGenreCount = genresByKey.size
+        lastBuiltBpmCount = bpmByKey.size
+        lastBuiltHour = hourOfDay
+        topPickQueues = content.topPickQueues
+        _home.value = UiState.Success(content.shelves)
+        _topPicks.value = content.topPicks
+        _topPicksLoading.value = false
     }
 
     fun refreshTopPicksIfStale() = onHomeShown()

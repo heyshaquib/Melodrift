@@ -106,6 +106,14 @@ object ListeningStats {
     /** The last summary handed out, and what it was computed from. */
     private var cached: Cached? = null
 
+    private var cachedRecent: CachedRecent? = null
+
+    private class CachedRecent(
+        val dirPath: String,
+        val version: Long,
+        val tracks: List<LocalPlayedTrack>,
+    )
+
     private class Cached(
         val period: ReplayPeriod,
         val version: Long,
@@ -116,6 +124,8 @@ object ListeningStats {
 
     fun init(context: Context) {
         directory = File(context.filesDir, DIRECTORY)
+        cached = null
+        cachedRecent = null
         // Opening a month means reading and parsing it, and the first thing to
         // ask for one is the playback sampler — on the main thread, a few
         // seconds into the first track. Done here instead, it has happened long
@@ -456,6 +466,13 @@ object ListeningStats {
     suspend fun recentTrackStats(limit: Int = 100): List<LocalPlayedTrack> = withContext(Dispatchers.IO) {
         if (!ready) return@withContext emptyList()
         flushAndAwait()
+        val currentVersion = version
+        val dirPath = directory.path
+        synchronized(lock) {
+            cachedRecent?.takeIf { it.dirPath == dirPath && it.version == currentVersion }
+        }?.let { hit ->
+            return@withContext hit.tracks.take(limit)
+        }
         val merged = HashMap<String, TrackEntry>()
         allMonths().forEach { month ->
             bucketsOf(month).forEach { bucket ->
@@ -466,13 +483,12 @@ object ListeningStats {
                 }
             }
         }
-        merged.values
+        val ranked = merged.values
             .sortedWith(
                 compareByDescending<TrackEntry> { it.last }
                     .thenByDescending { it.days.keys.maxOrNull().orEmpty() }
                     .thenByDescending { it.ms },
             )
-            .take(limit)
             .map { entry ->
                 LocalPlayedTrack(
                     trackKey = entry.id,
@@ -484,6 +500,12 @@ object ListeningStats {
                     lastDay = entry.days.keys.maxOrNull(),
                 )
             }
+        synchronized(lock) {
+            if (version == currentVersion && directory.path == dirPath) {
+                cachedRecent = CachedRecent(dirPath = dirPath, version = currentVersion, tracks = ranked)
+            }
+        }
+        ranked.take(limit)
     }
 
     /** This device's copy of [month], then every other device's. See [summary]. */
@@ -603,6 +625,7 @@ object ListeningStats {
             version++
             _changeVersion.value = version
             cached = null
+            cachedRecent = null
             buckets.forEach { bucket ->
                 val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
                     ?: return@forEach

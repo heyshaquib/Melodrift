@@ -268,7 +268,6 @@ import dev.heyshaquib.melodrift.data.stats.ListeningStats
 import dev.heyshaquib.melodrift.ui.profile.ProfileEditScreen
 import dev.heyshaquib.melodrift.ui.profile.ProfileScreen
 import dev.heyshaquib.melodrift.ui.profile.ProfileShareScreen
-import dev.heyshaquib.melodrift.ui.screens.rememberHomeGreeting
 import dev.heyshaquib.melodrift.ui.player.NowPlayingScreen
 import dev.heyshaquib.melodrift.ui.player.rememberMiniAutoMixArtwork
 import dev.heyshaquib.melodrift.ui.player.QueueBulkAction
@@ -1077,7 +1076,7 @@ private fun MelodriftApp(
     var profileLoading by remember { mutableStateOf(true) }
     val profileRelevant = route == AppRoute.Settings || route == AppRoute.Profile || showProfileShare
     LaunchedEffect(listeningVer, indexRev, rhythmVer, offlinePlaylists, profileRelevant) {
-        if (profileRelevant || profileSnapshot.overview.allTime.isEmpty) {
+        if (profileRelevant) {
             profileSnapshot = ProfileOverviewStore.load(
                 listeningVersion = listeningVer,
                 indexRevision = indexRev,
@@ -2814,7 +2813,7 @@ private fun MelodriftApp(
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                title = rememberHomeGreeting(name = profile.name),
+                                title = "",
                                 onItemClick = { item, shelfTitle ->
                                     val song = shelfSong(item)
                                     // Hoisted because ShelfItem lives in :shared, and
@@ -3150,6 +3149,8 @@ private fun MelodriftApp(
                 }
 
                 val libraryRootVisible = route == null && detail == null && selectedTab == TAB_LIBRARY
+                val homeTabVisible = route == null && detail == null && selectedTab == TAB_HOME
+                val searchTabVisible = route == null && detail == null && selectedTab == TAB_SEARCH
                 val isLibrarySubroute = route == AppRoute.LibraryPlaylists ||
                     route == AppRoute.LibraryArtists ||
                     route == AppRoute.LibraryAlbums ||
@@ -3182,6 +3183,25 @@ private fun MelodriftApp(
                             it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 24
                         } ?: false
                     else -> false
+                }
+                val scrollingTabActionsListState = when {
+                    homeTabVisible -> homeListState
+                    libraryRootVisible && !editingLibrarySections -> libraryListState
+                    else -> null
+                }
+                val actionsScrollOffsetProvider = remember(scrollingTabActionsListState) {
+                    scrollingTabActionsListState?.let { tabListState ->
+                        {
+                            if (tabListState.firstVisibleItemIndex > 0) 10_000f
+                            else tabListState.firstVisibleItemScrollOffset.toFloat()
+                        }
+                    }
+                }
+                val searchScrolled by remember(searchListState) {
+                    derivedStateOf {
+                        searchListState.firstVisibleItemIndex > 0 ||
+                            searchListState.firstVisibleItemScrollOffset > 12
+                    }
                 }
 
                 FrostedTopBar(
@@ -3220,6 +3240,8 @@ private fun MelodriftApp(
                     leadingLargeTitle = isSettingsRoot,
                     showCenterTitle = isSettingsCenterTitlePage,
                     fadeBackdropColor = settingsCanvasBg.takeIf { useSettingsTopFade },
+                    actionsScrollOffsetPx = actionsScrollOffsetProvider,
+                    actionsVisible = !(searchTabVisible && searchScrolled),
                     trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
                     // Search has no large in-list header to hand the title back to —
                     // the field takes that space — so its bar title is always up.

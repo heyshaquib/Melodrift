@@ -10,6 +10,7 @@ import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.durationMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,9 @@ object LocalIndexStore {
     private var database: MelodriftDatabase? = null
     private val initLock = Any()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var warmJob: Job? = null
 
     private val trackCache = ConcurrentHashMap<String, TrackEntity>()
     private val analysisCache = ConcurrentHashMap<String, TrackAnalysisEntity>()
@@ -61,9 +65,20 @@ object LocalIndexStore {
             database ?: (if (inMemory) MelodriftDatabase.createInMemory(context) else MelodriftDatabase.create(context))
                 .also { database = it }
         }
-        io.launch {
+        warmJob = io.launch {
             warmFromDatabase(db)
         }
+    }
+
+    /** Returns cached present songs after initial Room warm-up finishes (zero MediaStore IPC). */
+    suspend fun awaitCachedSongs(): List<Song> {
+        warmJob?.join()
+        return trackCache.values
+            .asSequence()
+            .filter { it.present }
+            .map { it.toSong() }
+            .sortedBy { it.title.lowercase(Locale.ROOT) }
+            .toList()
     }
 
     private suspend fun warmFromDatabase(db: MelodriftDatabase) = runCatching {
@@ -114,6 +129,14 @@ object LocalIndexStore {
         if (key.isNullOrBlank()) return null
         return trackCache[key]?.toSong()
     }
+
+    fun allYearsByKey(): Map<String, Int> =
+        buildMap(trackCache.size) {
+            trackCache.values.forEach { entity ->
+                val y = entity.year?.takeIf { it > 0 } ?: return@forEach
+                put(entity.trackKey, y)
+            }
+        }
 
     fun allGenresByKey(): Map<String, String> =
         buildMap {
@@ -307,137 +330,165 @@ object LocalIndexStore {
      * lyrics, or analysis records whose file URI changed after a folder move or rescan.
      */
     suspend fun syncMediaStoreScan(rows: List<TrackEntity>): RelinkStats = withContext(Dispatchers.IO) {
-        val scanMs = rows.firstOrNull()?.lastSeenScanMs ?: System.currentTimeMillis()
-        val presentKeys = rows.mapTo(HashSet()) { it.trackKey }
+        warmJob?.join()
+        val presentKeys = rows.mapTo(HashSet(rows.size * 2)) { it.trackKey }
 
+        val missingKeys = ArrayList<String>()
         trackCache.entries.forEach { (key, existing) ->
             if (key !in presentKeys && existing.present) {
+                missingKeys.add(key)
                 trackCache[key] = existing.copy(present = false)
             }
         }
+
+        val changedOrNewRows = ArrayList<TrackEntity>()
         rows.forEach { row ->
             val prev = trackCache[row.trackKey]
             val mergedGenre = row.genre?.takeIf { it.isNotBlank() }
                 ?: analysisCache[row.trackKey]?.genreTag
                 ?: prev?.genre
-            trackCache[row.trackKey] = if (mergedGenre != row.genre) row.copy(genre = mergedGenre) else row
+            val mergedRow = if (mergedGenre != row.genre) row.copy(genre = mergedGenre) else row
+            val changed = prev == null || !prev.hasSameIndexedMetadata(mergedRow)
+            if (changed) {
+                trackCache[row.trackKey] = mergedRow
+                changedOrNewRows.add(mergedRow)
+            }
         }
         _lastScanCount.value = rows.size
 
         val db = database
-        if (db != null) {
+        if (db != null && (changedOrNewRows.isNotEmpty() || missingKeys.isNotEmpty())) {
             runCatching {
-                val toPersist = rows.map { trackCache[it.trackKey] ?: it }
-                db.trackDao().syncScan(toPersist, scanMs)
+                db.trackDao().applyScanDiff(changedOrNewRows, missingKeys)
             }.onFailure {
                 Log.w(TAG, "Room track sync failed: ${it.message}")
             }
         }
 
-        val candidates = rows.map {
-            MetadataFingerprint.IndexedTrack(
-                trackKey = it.trackKey,
-                localUri = it.localUri,
-                localPath = it.localPath,
-                displayName = it.displayName,
-                fileSizeBytes = it.fileSizeBytes,
-                title = it.title,
-                artist = it.artist,
-                albumName = it.albumName,
-                durationMs = it.durationMs,
-                metadataHash = it.metadataHash,
-            )
+        val currentPlaylists = OfflinePlaylists.playlists.value
+        val hasStalePlaylistKey = currentPlaylists.any { pl ->
+            pl.songs.any { song -> song.localUri != null && song.localUri !in presentKeys }
         }
-        val candidateByKey = rows.associateBy { it.trackKey }
+        val hasStaleLyricsKey = lyricsCache.keys.any { it !in presentKeys }
+        val hasStaleAnalysisKey = analysisCache.keys.any { it !in presentKeys }
 
         var relinkedPlaylistSongs = 0
-        val currentPlaylists = OfflinePlaylists.playlists.value
-        val updatedPlaylists = currentPlaylists.map { playlist ->
-            var changed = false
-            val nextSongs = playlist.songs.map { song ->
-                val key = song.localUri ?: return@map song
-                if (key in presentKeys) return@map song
-                val knownTrack = trackCache[key]
-                val stale = MetadataFingerprint.StaleReference(
-                    trackKey = key,
-                    localPath = song.localPath ?: knownTrack?.localPath,
-                    displayName = (song.localPath ?: knownTrack?.localPath)?.substringAfterLast('/')
-                        ?: knownTrack?.displayName,
-                    fileSizeBytes = knownTrack?.fileSizeBytes,
-                    title = song.title,
-                    artist = song.artist,
-                    albumName = song.albumName,
-                    durationMs = song.durationMillis().takeIf { it > 0 } ?: (knownTrack?.durationMs ?: 0L),
-                    metadataHash = knownTrack?.metadataHash ?: MetadataFingerprint.computeHash(
-                        song.title,
-                        song.artist,
-                        song.albumName,
-                        song.durationMillis(),
-                        knownTrack?.fileSizeBytes,
-                    ),
-                )
-                val match = MetadataFingerprint.findRelinkTarget(stale, candidates) ?: return@map song
-                val matchedRow = candidateByKey[match.target.trackKey] ?: return@map song
-                if (match.target.trackKey != key) {
-                    changed = true
-                    relinkedPlaylistSongs++
-                    song.copy(
-                        videoId = matchedRow.localUri,
-                        localUri = matchedRow.localUri,
-                        localPath = matchedRow.localPath,
-                        thumbnailUrl = matchedRow.thumbnailUrl ?: song.thumbnailUrl,
-                        localDateAddedSeconds = matchedRow.dateAddedSeconds ?: song.localDateAddedSeconds,
-                        localDateModifiedSeconds = matchedRow.dateModifiedSeconds ?: song.localDateModifiedSeconds,
-                    )
-                } else song
-            }
-            if (changed) playlist.copy(songs = nextSongs.distinctBy { it.localUri }) else playlist
-        }
-        if (relinkedPlaylistSongs > 0) {
-            OfflinePlaylists.restoreFromDatabase(updatedPlaylists)
-            if (db != null) runCatching { persistPlaylists(db, updatedPlaylists) }
-        }
-
         var relinkedLyrics = 0
-        lyricsCache.keys.toList().forEach { oldKey ->
-            if (oldKey in presentKeys) return@forEach
-            val staleTrack = trackCache[oldKey] ?: return@forEach
-            val match = MetadataFingerprint.findRelinkTarget(staleTrack.toStaleReference(), candidates) ?: return@forEach
-            val newKey = match.target.trackKey
-            if (newKey != oldKey && !lyricsCache.containsKey(newKey)) {
-                val entry = lyricsCache.remove(oldKey)?.copy(trackKey = newKey) ?: return@forEach
-                lyricsCache[newKey] = entry
-                relinkedLyrics++
-                if (db != null) {
-                    runCatching {
-                        db.lyricsDao().deleteByKey(oldKey)
-                        db.lyricsDao().upsert(entry)
-                    }
-                }
-            }
-        }
-
         var relinkedAnalysis = 0
-        analysisCache.keys.toList().forEach { oldKey ->
-            if (oldKey in presentKeys) return@forEach
-            val staleTrack = trackCache[oldKey] ?: return@forEach
-            val match = MetadataFingerprint.findRelinkTarget(staleTrack.toStaleReference(), candidates) ?: return@forEach
-            val newKey = match.target.trackKey
-            if (newKey != oldKey && !analysisCache.containsKey(newKey)) {
-                val entry = analysisCache.remove(oldKey)?.copy(trackKey = newKey) ?: return@forEach
-                analysisCache[newKey] = entry
-                relinkedAnalysis++
-                if (db != null) {
-                    runCatching {
-                        db.analysisDao().deleteByKey(oldKey)
-                        db.analysisDao().upsert(entry)
+
+        if (hasStalePlaylistKey || hasStaleLyricsKey || hasStaleAnalysisKey) {
+            val candidates = rows.map {
+                MetadataFingerprint.IndexedTrack(
+                    trackKey = it.trackKey,
+                    localUri = it.localUri,
+                    localPath = it.localPath,
+                    displayName = it.displayName,
+                    fileSizeBytes = it.fileSizeBytes,
+                    title = it.title,
+                    artist = it.artist,
+                    albumName = it.albumName,
+                    durationMs = it.durationMs,
+                    metadataHash = it.metadataHash,
+                )
+            }
+            val candidateByKey = rows.associateBy { it.trackKey }
+
+            if (hasStalePlaylistKey) {
+                val updatedPlaylists = currentPlaylists.map { playlist ->
+                    var changed = false
+                    val nextSongs = playlist.songs.map { song ->
+                        val key = song.localUri ?: return@map song
+                        if (key in presentKeys) return@map song
+                        val knownTrack = trackCache[key]
+                        val stale = MetadataFingerprint.StaleReference(
+                            trackKey = key,
+                            localPath = song.localPath ?: knownTrack?.localPath,
+                            displayName = (song.localPath ?: knownTrack?.localPath)?.substringAfterLast('/')
+                                ?: knownTrack?.displayName,
+                            fileSizeBytes = knownTrack?.fileSizeBytes,
+                            title = song.title,
+                            artist = song.artist,
+                            albumName = song.albumName,
+                            durationMs = song.durationMillis().takeIf { it > 0 } ?: (knownTrack?.durationMs ?: 0L),
+                            metadataHash = knownTrack?.metadataHash ?: MetadataFingerprint.computeHash(
+                                song.title,
+                                song.artist,
+                                song.albumName,
+                                song.durationMillis(),
+                                knownTrack?.fileSizeBytes,
+                            ),
+                        )
+                        val match = MetadataFingerprint.findRelinkTarget(stale, candidates) ?: return@map song
+                        val matchedRow = candidateByKey[match.target.trackKey] ?: return@map song
+                        if (match.target.trackKey != key) {
+                            changed = true
+                            relinkedPlaylistSongs++
+                            song.copy(
+                                videoId = matchedRow.localUri,
+                                localUri = matchedRow.localUri,
+                                localPath = matchedRow.localPath,
+                                thumbnailUrl = matchedRow.thumbnailUrl ?: song.thumbnailUrl,
+                                localDateAddedSeconds = matchedRow.dateAddedSeconds ?: song.localDateAddedSeconds,
+                                localDateModifiedSeconds = matchedRow.dateModifiedSeconds ?: song.localDateModifiedSeconds,
+                            )
+                        } else song
+                    }
+                    if (changed) playlist.copy(songs = nextSongs.distinctBy { it.localUri }) else playlist
+                }
+                if (relinkedPlaylistSongs > 0) {
+                    OfflinePlaylists.restoreFromDatabase(updatedPlaylists)
+                    if (db != null) runCatching { persistPlaylists(db, updatedPlaylists) }
+                }
+            }
+
+            if (hasStaleLyricsKey) {
+                lyricsCache.keys.toList().forEach { oldKey ->
+                    if (oldKey in presentKeys) return@forEach
+                    val staleTrack = trackCache[oldKey] ?: return@forEach
+                    val match = MetadataFingerprint.findRelinkTarget(staleTrack.toStaleReference(), candidates) ?: return@forEach
+                    val newKey = match.target.trackKey
+                    if (newKey != oldKey && !lyricsCache.containsKey(newKey)) {
+                        val entry = lyricsCache.remove(oldKey)?.copy(trackKey = newKey) ?: return@forEach
+                        lyricsCache[newKey] = entry
+                        relinkedLyrics++
+                        if (db != null) {
+                            runCatching {
+                                db.lyricsDao().deleteByKey(oldKey)
+                                db.lyricsDao().upsert(entry)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (hasStaleAnalysisKey) {
+                analysisCache.keys.toList().forEach { oldKey ->
+                    if (oldKey in presentKeys) return@forEach
+                    val staleTrack = trackCache[oldKey] ?: return@forEach
+                    val match = MetadataFingerprint.findRelinkTarget(staleTrack.toStaleReference(), candidates) ?: return@forEach
+                    val newKey = match.target.trackKey
+                    if (newKey != oldKey && !analysisCache.containsKey(newKey)) {
+                        val entry = analysisCache.remove(oldKey)?.copy(trackKey = newKey) ?: return@forEach
+                        analysisCache[newKey] = entry
+                        relinkedAnalysis++
+                        if (db != null) {
+                            runCatching {
+                                db.analysisDao().deleteByKey(oldKey)
+                                db.analysisDao().upsert(entry)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        _lastRelinkedCount.value = relinkedPlaylistSongs + relinkedLyrics + relinkedAnalysis
-        if (relinkedLyrics > 0) bumpLyricsRevision() else bumpRevision()
+        val totalRelinked = relinkedPlaylistSongs + relinkedLyrics + relinkedAnalysis
+        _lastRelinkedCount.value = totalRelinked
+        if (relinkedLyrics > 0) {
+            bumpLyricsRevision()
+        } else if (changedOrNewRows.isNotEmpty() || missingKeys.isNotEmpty() || totalRelinked > 0) {
+            bumpRevision()
+        }
         RelinkStats(
             scannedCount = rows.size,
             relinkedPlaylists = relinkedPlaylistSongs,
@@ -445,6 +496,30 @@ object LocalIndexStore {
             relinkedAnalysis = relinkedAnalysis,
         )
     }
+
+    private fun TrackEntity.hasSameIndexedMetadata(other: TrackEntity): Boolean =
+        mediaStoreId == other.mediaStoreId &&
+            localUri == other.localUri &&
+            localPath == other.localPath &&
+            displayName == other.displayName &&
+            fileSizeBytes == other.fileSizeBytes &&
+            title == other.title &&
+            artist == other.artist &&
+            albumName == other.albumName &&
+            genre == other.genre &&
+            durationMs == other.durationMs &&
+            durationText == other.durationText &&
+            trackNumber == other.trackNumber &&
+            year == other.year &&
+            mimeType == other.mimeType &&
+            bitrateBps == other.bitrateBps &&
+            sampleRateHz == other.sampleRateHz &&
+            channelCount == other.channelCount &&
+            dateAddedSeconds == other.dateAddedSeconds &&
+            dateModifiedSeconds == other.dateModifiedSeconds &&
+            thumbnailUrl == other.thumbnailUrl &&
+            metadataHash == other.metadataHash &&
+            present == other.present
 
     suspend fun searchFts(query: String): List<TrackEntity> = withContext(Dispatchers.IO) {
         val tokens = query.trim()

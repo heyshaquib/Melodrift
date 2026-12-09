@@ -1202,7 +1202,7 @@ fun SettingsScreen(
                         rescanningLibrary = true
                         backupScope.launch {
                             val songs = withContext(Dispatchers.IO) {
-                                runCatching { LocalMediaRepository.getLocalMusic(context) }.getOrNull()
+                                runCatching { LocalMediaRepository.getLocalMusic(context, forceRefresh = true) }.getOrNull()
                             }
                             rescanningLibrary = false
                             onRescanLocalMusic?.invoke()

@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.data.library
 
+import dev.heyshaquib.melodrift.data.LocalHomeContent
 import dev.heyshaquib.melodrift.data.LocalHomeFeed
 import dev.heyshaquib.melodrift.data.LocalPlayedTrack
 import dev.heyshaquib.melodrift.data.OfflinePlaylist
@@ -86,6 +87,7 @@ object LocalMadeForYou {
         playedStatsOverride: List<LocalPlayedTrack>? = null,
         genresByKeyOverride: Map<String, String>? = null,
         bpmByKeyOverride: Map<String, Double>? = null,
+        homeOverride: LocalHomeContent? = null,
     ): List<MadeForYouEntry> = withContext(Dispatchers.IO) {
         val items = ArrayList<MadeForYouEntry>()
         val byKey = HashMap<String, Song>(librarySongs.size * 2)
@@ -136,17 +138,19 @@ object LocalMadeForYou {
 
         // 2. Personalized offline mixes & stations from LocalHomeFeed
         if (librarySongs.isNotEmpty()) {
-            val playedStats = playedStatsOverride ?: ListeningStats.recentTrackStats(limit = 200)
-            val home = LocalHomeFeed.build(
-                songs = librarySongs,
-                playedStats = playedStats,
-                playlists = playlists,
-                likedKeys = likedKeys,
-                genresByKey = genresByKeyOverride ?: LocalIndexStore.allGenresByKey(),
-                bpmByKey = bpmByKeyOverride ?: LocalIndexStore.allBpmByKey(),
-                hourOfDay = LocalTime.now().hour,
-                today = LocalDate.now(),
-            )
+            val home = homeOverride ?: run {
+                val playedStats = playedStatsOverride ?: ListeningStats.recentTrackStats(limit = 200)
+                LocalHomeFeed.build(
+                    songs = librarySongs,
+                    playedStats = playedStats,
+                    playlists = playlists,
+                    likedKeys = likedKeys,
+                    genresByKey = genresByKeyOverride ?: LocalIndexStore.allGenresByKey(),
+                    bpmByKey = bpmByKeyOverride ?: LocalIndexStore.allBpmByKey(),
+                    hourOfDay = LocalTime.now().hour,
+                    today = LocalDate.now(),
+                )
+            }
             home.topPicks.forEach { pick ->
                 val queue = home.topPickQueues[LocalHomeFeed.pickKey(pick)].orEmpty()
                 if (queue.isEmpty()) return@forEach

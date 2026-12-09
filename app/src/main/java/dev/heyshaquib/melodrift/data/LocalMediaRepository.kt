@@ -19,7 +19,10 @@ import dev.heyshaquib.melodrift.data.localdb.TrackEntity
 import dev.heyshaquib.melodrift.data.model.ArtistRef
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.settings.AppSettings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -104,11 +107,90 @@ object LocalMediaRepository {
     @Volatile
     var extraLocalMusic: (suspend (Context, List<Song>) -> List<Song>)? = null
 
+    private data class ScanKey(
+        val permitted: Boolean,
+        val filterNonMusic: Boolean,
+        val treeUri: String,
+    )
+
+    private data class CachedScan(
+        val key: ScanKey,
+        val songs: List<Song>,
+        val completedAtMs: Long,
+    )
+
+    private const val RECENT_SCAN_TTL_MS = 2_000L
+    private val scanMutex = Mutex()
+    private var inFlightKey: ScanKey? = null
+    private var inFlightDeferred: CompletableDeferred<List<Song>>? = null
+
+    @Volatile
+    private var recentScan: CachedScan? = null
+
     /**
-     * Queries MediaStore for all audio files available on the device.
+     * Queries MediaStore for all audio files available on the device, coalescing
+     * overlapping scans and skipping redundant scans within [RECENT_SCAN_TTL_MS].
      */
-    suspend fun getLocalMusic(context: Context): List<Song> = withContext(Dispatchers.IO) {
-        if (!hasStoragePermission(context)) {
+    suspend fun getLocalMusic(
+        context: Context,
+        forceRefresh: Boolean = false,
+    ): List<Song> {
+        val permitted = hasStoragePermission(context)
+        val filterNonMusic = AppSettings.filterNonMusicAudio.value
+        val treeUri = AppSettings.localMusicFolderUri.value
+        val key = ScanKey(permitted = permitted, filterNonMusic = filterNonMusic, treeUri = treeUri)
+
+        if (!forceRefresh && extraLocalMusic == null) {
+            val cached = recentScan
+            if (cached != null &&
+                cached.key == key &&
+                System.currentTimeMillis() - cached.completedAtMs <= RECENT_SCAN_TTL_MS
+            ) {
+                return cached.songs
+            }
+        }
+
+        val existing: CompletableDeferred<List<Song>>? = scanMutex.withLock {
+            if (!forceRefresh && inFlightKey == key) {
+                inFlightDeferred
+            } else {
+                null
+            }
+        }
+        if (existing != null) return existing.await()
+
+        val mine = CompletableDeferred<List<Song>>()
+        scanMutex.withLock {
+            inFlightKey = key
+            inFlightDeferred = mine
+        }
+        return try {
+            val result = scanLocalMusicUncached(context, permitted, filterNonMusic, treeUri)
+            if (extraLocalMusic == null) {
+                recentScan = CachedScan(key = key, songs = result, completedAtMs = System.currentTimeMillis())
+            }
+            mine.complete(result)
+            result
+        } catch (t: Throwable) {
+            mine.completeExceptionally(t)
+            throw t
+        } finally {
+            scanMutex.withLock {
+                if (inFlightDeferred === mine) {
+                    inFlightDeferred = null
+                    inFlightKey = null
+                }
+            }
+        }
+    }
+
+    private suspend fun scanLocalMusicUncached(
+        context: Context,
+        permitted: Boolean,
+        filterNonMusic: Boolean,
+        treeUri: String,
+    ): List<Song> = withContext(Dispatchers.IO) {
+        if (!permitted) {
             return@withContext extraLocalMusic?.invoke(context, emptyList()) ?: emptyList()
         }
 
@@ -126,7 +208,6 @@ object LocalMediaRepository {
         // here really are just local files with nothing to sync.
         val videoIdByUri = emptyMap<String, String>()
 
-        val filterNonMusic = AppSettings.filterNonMusicAudio.value
         val selection = if (filterNonMusic) {
             buildString {
                 append("${MediaStore.Audio.Media.IS_MUSIC} != 0")
@@ -166,8 +247,6 @@ object LocalMediaRepository {
                 sortOrder,
             )?.use { cursor ->
                 val columns = AudioColumns(cursor)
-                // Parsed once for the scan rather than once per row.
-                val treeUri = AppSettings.localMusicFolderUri.value
                 val chosen = if (treeUri.isBlank()) null else selectedFolder(treeUri)
                 while (cursor.moveToNext()) {
                     val displayName = cursor.getString(columns.displayName).orEmpty()

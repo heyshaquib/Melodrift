@@ -40,10 +40,21 @@ interface TrackDao {
     @Query("SELECT DISTINCT genre FROM tracks WHERE present = 1 AND genre IS NOT NULL AND genre != '' ORDER BY genre COLLATE NOCASE ASC")
     suspend fun getDistinctGenres(): List<String>
 
+    @Query("UPDATE tracks SET present = 0 WHERE trackKey IN (:keys)")
+    suspend fun markMissingKeys(keys: List<String>)
+
     @Transaction
     suspend fun syncScan(tracks: List<TrackEntity>, scanMs: Long) {
         if (tracks.isNotEmpty()) upsertAll(tracks)
         markMissingBefore(scanMs)
+    }
+
+    @Transaction
+    suspend fun applyScanDiff(changed: List<TrackEntity>, missingKeys: List<String>) {
+        if (changed.isNotEmpty()) upsertAll(changed)
+        if (missingKeys.isNotEmpty()) {
+            missingKeys.chunked(500).forEach { chunk -> markMissingKeys(chunk) }
+        }
     }
 }
 

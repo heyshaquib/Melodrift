@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -180,6 +182,10 @@ fun FrostedTopBar(
     showCenterTitle: Boolean = false,
     /** Draws a solid surface scrim behind the bar fading out smoothly beneath it. */
     fadeBackdropColor: Color? = null,
+    /** Vertical scroll offset in pixels used to scroll trailing [actions] off the top bar and fade them out. */
+    actionsScrollOffsetPx: (() -> Float)? = null,
+    /** Controls visibility of trailing [actions] when an [accessory] is present (e.g. Search on scroll). */
+    actionsVisible: Boolean = true,
     trailingTitle: String? = null,
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
@@ -387,6 +393,23 @@ fun FrostedTopBar(
             // The accessory takes everything from the leading gutter up to the
             // actions, which keep their own width at the trailing end.
             val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
+            val collapseDistPx = with(LocalDensity.current) { 38.dp.toPx() }
+            val actionsScrolledAway by remember(actionsScrollOffsetPx, collapseDistPx) {
+                derivedStateOf {
+                    val offset = actionsScrollOffsetPx?.invoke() ?: 0f
+                    offset >= collapseDistPx
+                }
+            }
+            val showTrailingActions = actionsVisible && !actionsScrolledAway
+            val actionsScrollModifier = if (actionsScrollOffsetPx != null) {
+                Modifier.graphicsLayer {
+                    val offset = actionsScrollOffsetPx().coerceAtLeast(0f)
+                    translationY = -offset.coerceAtMost(collapseDistPx * 2f)
+                    alpha = (1f - (offset / collapseDistPx)).coerceIn(0f, 1f)
+                }
+            } else {
+                Modifier
+            }
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -401,12 +424,28 @@ fun FrostedTopBar(
                     Box(Modifier.weight(1f)) {
                         AccessoryPill(content = accessory)
                     }
-                    Spacer(Modifier.width(ACCESSORY_GAP))
-                }
-                if (useFloatingChrome && actionsPillChrome) {
-                    ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
-                } else {
-                    actions()
+                    AnimatedVisibility(
+                        visible = showTrailingActions,
+                        enter = fadeIn(tween(180)) + expandHorizontally(tween(180), expandFrom = Alignment.End),
+                        exit = fadeOut(tween(180)) + shrinkHorizontally(tween(180), shrinkTowards = Alignment.End),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.width(ACCESSORY_GAP))
+                            if (useFloatingChrome && actionsPillChrome) {
+                                ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
+                            } else {
+                                actions()
+                            }
+                        }
+                    }
+                } else if (showTrailingActions) {
+                    Box(modifier = actionsScrollModifier) {
+                        if (useFloatingChrome && actionsPillChrome) {
+                            ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
+                        } else {
+                            actions()
+                        }
+                    }
                 }
             }
         }
