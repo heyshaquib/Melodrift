@@ -26,7 +26,7 @@
     <string name="high_quality">Alta qualidade</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">Instrumental</string>
-    <string name="like">Curtir</string>
+    <string name="like">Favorito</string>
     <string name="mixing">Mixando</string>
     <string name="lossless">Sem perdas</string>
     <string name="lyrics_by">Letras de %1$s</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">Tocando rádio %1$s</string>
     <string name="queue">Fila</string>
-    <string name="remove_from_liked">Remover de Músicas Curtidas</string>
+    <string name="remove_from_liked">Remover das favoritas</string>
     <string name="remove_from_queue">Remover da fila</string>
     <string name="repeat_all">Repetir todas</string>
     <string name="repeat_off">Repetir desativado</string>

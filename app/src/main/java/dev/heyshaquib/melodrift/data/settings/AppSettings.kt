@@ -4,6 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.media3.common.Player
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
+import dev.heyshaquib.melodrift.data.settings.AlbumsSort
+import dev.heyshaquib.melodrift.data.settings.ArtistsSort
+import dev.heyshaquib.melodrift.data.settings.GenresSort
+import dev.heyshaquib.melodrift.data.settings.LibraryLayout
+import dev.heyshaquib.melodrift.data.settings.LibrarySection
+import dev.heyshaquib.melodrift.data.settings.MadeForYouSort
+import dev.heyshaquib.melodrift.data.settings.PlaylistsSort
+import dev.heyshaquib.melodrift.data.settings.SongsSort
 import dev.heyshaquib.melodrift.playback.AutoMixVisualFeed
 import dev.heyshaquib.melodrift.playback.EqLayout
 import dev.heyshaquib.melodrift.playback.EqualizerPreset
@@ -693,6 +701,19 @@ object AppSettings {
     /** Layout used by the Recents shelf on Play; compact tracks are the default. */
     val librarySort = MutableStateFlow(LibrarySort.DEFAULT)
 
+    val libraryLayout = MutableStateFlow(LibraryLayout())
+    val playlistsSort = MutableStateFlow(PlaylistsSort.DEFAULT)
+    val playlistsViewType = MutableStateFlow(LibraryViewType.LIST)
+    val showReplayInPlaylists = MutableStateFlow(true)
+    val artistsSort = MutableStateFlow(ArtistsSort.TITLE_ASC)
+    val albumsSort = MutableStateFlow(AlbumsSort.TITLE_ASC)
+    val albumsViewType = MutableStateFlow(LibraryViewType.GRID)
+    val songsSort = MutableStateFlow(SongsSort.TITLE_ASC)
+    val songsFavouritesOnly = MutableStateFlow(false)
+    val madeForYouSort = MutableStateFlow(MadeForYouSort.DEFAULT)
+    val genresSort = MutableStateFlow(GenresSort.TITLE_ASC)
+    val foldersSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
+
     /**
      * Each album/playlist page's track-list order, keyed by browse id —
      * Spotify-style, every page keeps its own. A page never touched reads as
@@ -1024,6 +1045,18 @@ object AppSettings {
         librarySort.value = prefs.getString(KEY_LIBRARY_SORT, null)
             ?.let { saved -> LibrarySort.entries.firstOrNull { it.name == saved } }
             ?: LibrarySort.DEFAULT
+        libraryLayout.value = LibraryLayout.decode(prefs.getString(KEY_LIBRARY_LAYOUT, null))
+        playlistsSort.value = readEnum(KEY_PLAYLISTS_SORT, PlaylistsSort.entries, PlaylistsSort.DEFAULT)
+        playlistsViewType.value = readEnum(KEY_PLAYLISTS_VIEW_TYPE, LibraryViewType.entries, LibraryViewType.LIST)
+        showReplayInPlaylists.value = prefs.getBoolean(KEY_SHOW_REPLAY_IN_PLAYLISTS, true)
+        artistsSort.value = readEnum(KEY_ARTISTS_SORT, ArtistsSort.entries, ArtistsSort.TITLE_ASC)
+        albumsSort.value = readEnum(KEY_ALBUMS_SORT, AlbumsSort.entries, AlbumsSort.TITLE_ASC)
+        albumsViewType.value = readEnum(KEY_ALBUMS_VIEW_TYPE, LibraryViewType.entries, LibraryViewType.GRID)
+        songsSort.value = readEnum(KEY_SONGS_SORT, SongsSort.entries, SongsSort.TITLE_ASC)
+        songsFavouritesOnly.value = prefs.getBoolean(KEY_SONGS_FAVOURITES_ONLY, false)
+        madeForYouSort.value = readEnum(KEY_MADE_FOR_YOU_SORT, MadeForYouSort.entries, MadeForYouSort.DEFAULT)
+        genresSort.value = readEnum(KEY_GENRES_SORT, GenresSort.entries, GenresSort.TITLE_ASC)
+        foldersSort.value = readEnum(KEY_FOLDERS_SORT, LocalMusicSort.entries, LocalMusicSort.TITLE_ASC)
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         pinnedPlaylists.value = readPinnedPlaylists()
@@ -1690,6 +1723,78 @@ object AppSettings {
         prefs.edit().putString(KEY_LIBRARY_SORT, value.name).apply()
     }
 
+    fun setLibraryLayout(value: LibraryLayout) {
+        libraryLayout.value = value
+        prefs.edit().putString(KEY_LIBRARY_LAYOUT, value.encode()).apply()
+    }
+
+    fun toggleLibrarySection(section: LibrarySection) {
+        val current = libraryLayout.value
+        setLibraryLayout(current.withVisible(section, !current.shows(section)))
+    }
+
+    fun moveLibrarySection(fromIndex: Int, toIndex: Int) {
+        setLibraryLayout(libraryLayout.value.move(fromIndex, toIndex))
+    }
+
+    fun setPlaylistsSort(value: PlaylistsSort) {
+        playlistsSort.value = value
+        prefs.edit().putString(KEY_PLAYLISTS_SORT, value.name).apply()
+    }
+
+    fun setPlaylistsViewType(value: LibraryViewType) {
+        playlistsViewType.value = value
+        prefs.edit().putString(KEY_PLAYLISTS_VIEW_TYPE, value.name).apply()
+    }
+
+    fun setShowReplayInPlaylists(value: Boolean) {
+        showReplayInPlaylists.value = value
+        prefs.edit().putBoolean(KEY_SHOW_REPLAY_IN_PLAYLISTS, value).apply()
+    }
+
+    fun setArtistsSort(value: ArtistsSort) {
+        artistsSort.value = value
+        prefs.edit().putString(KEY_ARTISTS_SORT, value.name).apply()
+    }
+
+    fun setAlbumsSort(value: AlbumsSort) {
+        albumsSort.value = value
+        prefs.edit().putString(KEY_ALBUMS_SORT, value.name).apply()
+    }
+
+    fun setAlbumsViewType(value: LibraryViewType) {
+        albumsViewType.value = value
+        prefs.edit().putString(KEY_ALBUMS_VIEW_TYPE, value.name).apply()
+    }
+
+    fun setSongsSort(value: SongsSort) {
+        songsSort.value = value
+        prefs.edit().putString(KEY_SONGS_SORT, value.name).apply()
+    }
+
+    fun setSongsFavouritesOnly(value: Boolean) {
+        songsFavouritesOnly.value = value
+        prefs.edit().putBoolean(KEY_SONGS_FAVOURITES_ONLY, value).apply()
+    }
+
+    fun setMadeForYouSort(value: MadeForYouSort) {
+        madeForYouSort.value = value
+        prefs.edit().putString(KEY_MADE_FOR_YOU_SORT, value.name).apply()
+    }
+
+    fun setGenresSort(value: GenresSort) {
+        genresSort.value = value
+        prefs.edit().putString(KEY_GENRES_SORT, value.name).apply()
+    }
+
+    fun setFoldersSort(value: LocalMusicSort) {
+        foldersSort.value = value
+        prefs.edit().putString(KEY_FOLDERS_SORT, value.name).apply()
+    }
+
+    private fun <T : Enum<T>> readEnum(key: String, entries: List<T>, default: T): T =
+        prefs.getString(key, null)?.let { saved -> entries.firstOrNull { it.name == saved } } ?: default
+
     fun setDetailSongSort(browseId: String, value: SongSort) {
         detailSongSorts.value = detailSongSorts.value + (browseId to value)
         prefs.edit().putString(
@@ -1956,6 +2061,18 @@ object AppSettings {
     private const val KEY_SMB_USERNAME = "smb_username"
     private const val KEY_SMB_PASSWORD = "smb_password"
     private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
+    private const val KEY_LIBRARY_LAYOUT = "library_layout"
+    private const val KEY_PLAYLISTS_SORT = "playlists_sort"
+    private const val KEY_PLAYLISTS_VIEW_TYPE = "playlists_view_type"
+    private const val KEY_SHOW_REPLAY_IN_PLAYLISTS = "show_replay_in_playlists"
+    private const val KEY_ARTISTS_SORT = "artists_sort"
+    private const val KEY_ALBUMS_SORT = "albums_sort"
+    private const val KEY_ALBUMS_VIEW_TYPE = "albums_view_type"
+    private const val KEY_SONGS_SORT = "songs_sort"
+    private const val KEY_SONGS_FAVOURITES_ONLY = "songs_favourites_only"
+    private const val KEY_MADE_FOR_YOU_SORT = "made_for_you_sort"
+    private const val KEY_GENRES_SORT = "genres_sort"
+    private const val KEY_FOLDERS_SORT = "folders_sort"
     private const val KEY_PROFILE_CARD_STYLE = "profile_card_style"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 }

@@ -45,8 +45,6 @@ import com.composables.sfsymbols.monochrome.SFGearshape
 import com.composables.sfsymbols.monochrome.SFGlobe
 import com.composables.sfsymbols.monochrome.SFHandTap
 import com.composables.sfsymbols.monochrome.SFHeadphones
-import com.composables.sfsymbols.monochrome.SFHeart
-import com.composables.sfsymbols.monochrome.SFHeartFill
 import com.composables.sfsymbols.monochrome.SFHifispeaker
 import com.composables.sfsymbols.monochrome.SFIcloud
 import com.composables.sfsymbols.monochrome.SFIcloudAndArrowUp
@@ -215,8 +213,6 @@ object SfIcons {
     val Bug: ImageVector by lazy { bold(SfSymbols.Monochrome.SFLadybug) }
     val Close: ImageVector by lazy { bold(SfSymbols.Monochrome.SFXmark) }
     val Downloaded: ImageVector by lazy { bold(SfSymbols.Monochrome.SFCheckmarkCircle) }
-    val Heart: ImageVector by lazy { bold(SfSymbols.Monochrome.SFHeart) }
-    val HeartFill: ImageVector by lazy { bold(SfSymbols.Monochrome.SFHeartFill) }
     val Info: ImageVector by lazy { bold(SfSymbols.Monochrome.SFInfoCircle) }
     val Open: ImageVector by lazy { bold(SfSymbols.Monochrome.SFChevronRight) }
     val Pencil: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPencil) }

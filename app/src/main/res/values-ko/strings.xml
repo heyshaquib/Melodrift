@@ -20,11 +20,11 @@
     <string name="shuffle">셔플</string>
     <string name="more">더보기</string>
     <string name="lyrics_offset">가사 오프셋</string>
-    <string name="auto_liked">좋아요 표시한 음악</string>
+    <string name="auto_liked">즐겨찾는 노래</string>
     <string name="auto_empty_playlists_title">사용할 수 있는 재생목록 없음</string>
     <string name="auto_empty_playlists_subtitle">휴대전화의 Melodrift에서 재생목록을 만들어 보세요</string>
-    <string name="auto_empty_liked_title">좋아요 표시한 음악 없음</string>
-    <string name="auto_empty_liked_subtitle">곡에 하트를 눌러주면 여기에 저장됩니다</string>
+    <string name="auto_empty_liked_title">즐겨찾는 노래가 없음</string>
+    <string name="auto_empty_liked_subtitle">노래에서 별표를 탭하여 여기에 저장하세요</string>
     <string name="auto_empty_offline_title">오프라인 저장 음악 없음</string>
     <string name="auto_empty_offline_subtitle">휴대전화에 음악 파일을 추가하면 여기에서 들을 수 있습니다</string>
     <string name="auto_unavailable_title">콘텐츠 이용 불가</string>
@@ -329,7 +329,7 @@
         <item quantity="one">로그 복사함 · %1$d줄</item>
         <item quantity="other">로그 복사함 · %1$d줄</item>
     </plurals>
-    <string name="like">좋아요</string>
+    <string name="like">즐겨찾기</string>
     <string name="listening_history">청취 기록</string>
     <string name="monthly_listeners">월간 청취자 %1$s</string>
     <string name="no_playlists_yet">아직 재생목록이 없습니다. 상단의 행을 이용해 새로 만드세요.</string>
@@ -341,7 +341,7 @@
     <string name="pause_after_song">이 음악이 끝나면 중지</string>
     <string name="pause_countdown">%1$s 후 재생 중지</string>
     <string name="playlist_name">재생목록 이름</string>
-    <string name="remove_from_liked">좋아요 표시한 음악에서 제거</string>
+    <string name="remove_from_liked">즐겨찾기에서 제거</string>
     <string name="remove_from_playlist">이 재생목록에서 제거</string>
     <string name="rename_playlist">재생목록 이름 변경</string>
     <string name="reorder_songs">음악 순서 변경</string>
@@ -544,7 +544,7 @@
     <string name="folder">폴더</string>
     <string name="no_local_folders">음악이 있는 폴더가 없습니다</string>
     <string name="offline_playlist_empty">아직 이 재생목록에 노래가 없습니다. 노래 메뉴에서 추가하세요.</string>
-    <string name="offline_liked_empty">이 기기에서 좋아요한 노래가 여기에 표시됩니다</string>
+    <string name="offline_liked_empty">이 기기에서 즐겨찾기한 노래가 여기에 표시됩니다</string>
     <string name="saved_on_this_device">이 기기에 저장됨</string>
     <string name="song_info">노래 정보</string>
     <string name="song_info_album">앨범</string>
@@ -867,4 +867,47 @@
         <item quantity="other">%1$d일 연속 음악 감상</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">맞춤 추천</string>
+    <string name="recently_added">최근 추가된 항목</string>
+    <string name="search_in_playlists">플레이리스트에서 검색</string>
+    <string name="search_in_artists">아티스트에서 검색</string>
+    <string name="search_in_albums">앨범에서 검색</string>
+    <string name="search_in_songs">노래에서 검색</string>
+    <string name="search_in_made_for_you">맞춤 추천에서 검색</string>
+    <string name="search_in_genres">장르에서 검색</string>
+    <string name="search_in_folders">폴더에서 검색</string>
+    <string name="edit_sections">섹션 편집</string>
+    <string name="library_done">완료</string>
+    <string name="library_genres">장르</string>
+    <string name="library_folders">폴더</string>
+    <string name="library_songs">노래</string>
+    <string name="favourites_only">즐겨찾기만 보기</string>
+    <string name="show_replay_playlists">Replay 플레이리스트 보기</string>
+    <string name="sort_artist_ascending">아티스트 (A–Z)</string>
+    <string name="sort_album_ascending">앨범 (A–Z)</string>
+    <string name="sort_song_count">노래 많은 순</string>
+    <string name="sort_album_count">앨범 많은 순</string>
+    <string name="sort_most_played">최다 재생 순</string>
+    <string name="sort_year_newest">최신 연도 순</string>
+    <string name="choose_artist_picture">아티스트 사진 선택</string>
+    <string name="remove_artist_picture">아티스트 사진 삭제</string>
+    <string name="artist_picture_failed">선택한 사진을 불러올 수 없습니다</string>
+    <string name="replay_all_time">전체 Replay</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">내 스테이션</string>
+    <string name="discovery_station_title">디스커버리 스테이션</string>
+    <string name="shelf_listen_again">다시 듣기</string>
+    <string name="shelf_forgotten_favorites">잊혀진 즐겨찾기</string>
+    <string name="updated_today">오늘 업데이트됨</string>
+    <string name="grant_storage_permission">보관함 접근 허용</string>
+    <string name="library_empty_hint">기기에 음악 파일을 추가하거나 설정에서 음악 폴더를 선택하세요.</string>
+    <string name="open_audio_file">오디오 파일 열기</string>
+    <string name="move_up">위로 이동</string>
+    <string name="move_down">아래로 이동</string>
+    <string name="refresh">새로고침</string>
+    <string name="pinned">고정됨</string>
+    <plurals name="album_count_plural">
+        <item quantity="other">앨범 %1$d개</item>
+    </plurals>
 </resources>

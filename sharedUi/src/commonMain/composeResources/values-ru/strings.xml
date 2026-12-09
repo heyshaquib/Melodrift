@@ -26,7 +26,7 @@
     <string name="high_quality">Высокое качество</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">Инструментал</string>
-    <string name="like">Нравится</string>
+    <string name="like">В избранное</string>
     <string name="mixing">Сведение</string>
     <string name="lossless">Без потерь</string>
     <string name="lyrics_by">Текст песни: %1$s</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">Воспроизведение радио %1$s</string>
     <string name="queue">Очередь</string>
-    <string name="remove_from_liked">Удалить из понравившейся музыки</string>
+    <string name="remove_from_liked">Удалить из избранного</string>
     <string name="remove_from_queue">Удалить из очереди</string>
     <string name="repeat_all">Повтор всех</string>
     <string name="repeat_off">Повтор выключен</string>

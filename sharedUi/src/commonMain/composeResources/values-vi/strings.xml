@@ -26,7 +26,7 @@
     <string name="high_quality">Chất lượng cao</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">Nhạc không lời</string>
-    <string name="like">Thích</string>
+    <string name="like">Yêu thích</string>
     <string name="mixing">Đang mix</string>
     <string name="lossless">Lossless</string>
     <string name="lyrics_by">Lời bài hát bởi %1$s</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">Đang phát %1$s Radio</string>
     <string name="queue">Hàng đợi</string>
-    <string name="remove_from_liked">Xóa khỏi Nhạc đã thích</string>
+    <string name="remove_from_liked">Xóa khỏi Yêu thích</string>
     <string name="remove_from_queue">Xóa khỏi hàng đợi</string>
     <string name="repeat_all">Lặp lại tất cả</string>
     <string name="repeat_off">Tắt lặp lại</string>

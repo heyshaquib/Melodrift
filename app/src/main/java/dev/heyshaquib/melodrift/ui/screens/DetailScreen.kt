@@ -58,7 +58,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -127,10 +126,13 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import dev.heyshaquib.melodrift.data.LocalGroups
 import dev.heyshaquib.melodrift.data.OfflinePlaylists
+import dev.heyshaquib.melodrift.data.library.LocalLibraryCatalog.albumsForArtist
 import dev.heyshaquib.melodrift.data.matchesSearch
 import dev.heyshaquib.melodrift.data.sortedForLibrary
 import dev.heyshaquib.melodrift.data.useTrackTags
 import dev.heyshaquib.melodrift.ui.components.CoverPlaceholder
+import dev.heyshaquib.melodrift.ui.screens.library.ArtistMonogramAvatar
+import dev.heyshaquib.melodrift.ui.screens.library.FavouriteSongsArtwork
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.heyshaquib.melodrift.data.model.BrowseType
@@ -616,6 +618,85 @@ fun DetailScreen(
                         onSongLongPress = onSongLongPress,
                         onSongSwipe = onSongSwipe,
                     )
+                } else if (isArtist && LocalGroups.isArtist(page.browseId)) {
+                    val albums = rawSongs.albumsForArtist(page.title)
+                    val artistAlbums = if (query.isBlank()) albums
+                    else albums.filter { it.group.title.contains(query, ignoreCase = true) }
+                    if (artistAlbums.isNotEmpty()) {
+                        item(key = "local-artist-albums") {
+                            Column(Modifier.padding(bottom = 18.dp)) {
+                                SectionHeading(
+                                    title = stringResource(R.string.albums),
+                                    palette = palette,
+                                    horizontalPadding = ARTIST_CONTENT_GUTTER,
+                                )
+                                val albumsRowState = rememberLazyListState()
+                                LazyRow(
+                                    state = albumsRowState,
+                                    contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    flingBehavior = rememberSnapFlingBehavior(lazyListState = albumsRowState),
+                                ) {
+                                    items(artistAlbums, key = { it.group.browseId }) { entry ->
+                                        val albumItem = ShelfItem(
+                                            title = entry.group.title,
+                                            subtitle = entry.year?.toString() ?: entry.group.subtitle,
+                                            thumbnailUrl = entry.group.thumbnailUrl,
+                                            videoId = null,
+                                            browseId = entry.group.browseId,
+                                        )
+                                        SectionCard(
+                                            item = albumItem,
+                                            palette = palette,
+                                            onClick = { onSectionItemClick(albumItem) },
+                                            onLongPress = onSectionItemLongPress?.let { { it(albumItem) } },
+                                            modifier = Modifier.width(SHELF_CARD_WIDTH),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (matches.isNotEmpty()) {
+                        item(key = "local-artist-songs-heading") {
+                            SectionHeading(
+                                title = stringResource(R.string.library_songs),
+                                palette = palette,
+                                horizontalPadding = ARTIST_CONTENT_GUTTER,
+                            )
+                        }
+                    } else if (state.data.isNotEmpty()) {
+                        item(key = "no-matches") {
+                            MessageState(stringResource(R.string.nothing_matches, query))
+                        }
+                    }
+                    val isCurrentArtistRow = playingRowMatcher(matches.map { it.value }, currentSong)
+                    itemsIndexed(
+                        items = matches,
+                        key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
+                    ) { position, entry ->
+                        val song = entry.value
+                        val isCurrent = isCurrentArtistRow(song)
+                        SongRow(
+                            song = song,
+                            onClick = { onSongClick(queue, position) },
+                            onLongPress = { onSongLongPress(song) },
+                            onSwipeToQueue = { onSongSwipe(song) },
+                            rowBackground = Color.Transparent,
+                            subtitleColor = palette.onBackgroundVariant,
+                            isCurrent = isCurrent,
+                            isPlaying = isCurrent && isPlaying,
+                            activeTint = palette.accent,
+                            searchPlayingStyle = true,
+                        )
+                        if (position < matches.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                                thickness = 0.5.dp,
+                                color = palette.divider,
+                            )
+                        }
+                    }
                 } else if (isArtist) {
                     // An artist's full song list would bury the album shelves, so
                     // it pages sideways four at a time and stops at twenty.
@@ -882,6 +963,13 @@ private fun ReleaseHeader(
                         .background(palette.elevated),
                 )
             }
+        } else if (OfflinePlaylists.isLikedPage(page.browseId)) {
+            FavouriteSongsArtwork(
+                modifier = Modifier
+                    .size(sleeveSize)
+                    .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE),
+                cornerRadius = 12.dp,
+            )
         } else Box(
             Modifier
                 .size(sleeveSize)
@@ -1251,14 +1339,21 @@ private fun PageBackground(
                 .height(artHeight)
                 .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
         ) {
-            AsyncImage(
-                model = art,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(palette.elevated),
-            )
+            if (art == null && LocalGroups.isArtist(page.browseId)) {
+                ArtistMonogramAvatar(
+                    artistName = page.title,
+                    modifier = Modifier.matchParentSize(),
+                )
+            } else {
+                AsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(palette.elevated),
+                )
+            }
 
             // The same sleeve, blurred and faded in over the lower half, so the
             // picture loses its detail before it loses its colour — a merge
@@ -2141,7 +2236,7 @@ private fun DetailPage.headerLines(trackCount: Int, playtime: String? = null): P
 /** The glyph on a release page's placeholder sleeve: what kind of thing has no cover. */
 private fun DetailPage.placeholderIcon(): ImageVector = deviceFolderIcon(browseId) ?: when {
     LocalGroups.isArtist(browseId) -> Icons.Rounded.Person
-    OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Favorite
+    OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Star
     LocalGroups.isDirectory(browseId) -> Icons.Rounded.Folder
     type == BrowseType.ALBUM -> Icons.Rounded.Album
     type == BrowseType.PLAYLIST -> Icons.AutoMirrored.Rounded.QueueMusic

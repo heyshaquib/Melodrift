@@ -68,12 +68,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.data.OfflinePlaylists
 import dev.heyshaquib.melodrift.data.model.PlaylistPrivacy
 import dev.heyshaquib.melodrift.data.model.ROW_ART_PX
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.UserPlaylist
 import dev.heyshaquib.melodrift.data.model.artworkAt
 import dev.heyshaquib.melodrift.ui.components.thumbnailBorder
+import dev.heyshaquib.melodrift.ui.screens.library.FavouriteSongsArtwork
 import dev.heyshaquib.melodrift.ui.icons.MelodriftIcons
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -364,15 +366,22 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
             .padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = playlist.thumbnailUrl.artworkAt(ROW_ART_PX),
-            contentDescription = null,
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .thumbnailBorder(RoundedCornerShape(7.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        if (playlist.playlistId == OfflinePlaylists.LIKED_ID) {
+            FavouriteSongsArtwork(
+                modifier = Modifier.size(44.dp),
+                cornerRadius = 7.dp,
+            )
+        } else {
+            AsyncImage(
+                model = playlist.thumbnailUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+        }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(

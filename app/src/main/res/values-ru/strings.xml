@@ -195,7 +195,7 @@
         <item quantity="few">Журнал скопирован · %1$d строки</item>
         <item quantity="many">Журнал скопирован · %1$d строк</item>
     </plurals>
-    <string name="like">Нравится</string>
+    <string name="like">В избранное</string>
     <string name="listening_history">История прослушивания</string>
     <string name="monthly_listeners">%1$s слушателей в месяц</string>
     <string name="no_playlists_yet">Пока нет плейлистов. Используйте строку выше, чтобы создать новый.</string>
@@ -207,7 +207,7 @@
     <string name="pause_after_song">Пауза после окончания этой песни</string>
     <string name="pause_countdown">%1$s до паузы</string>
     <string name="playlist_name">Название плейлиста</string>
-    <string name="remove_from_liked">Удалить из понравившейся музыки</string>
+    <string name="remove_from_liked">Удалить из избранного</string>
     <string name="remove_from_playlist">Удалить из этого плейлиста</string>
     <string name="rename_playlist">Переименовать плейлист</string>
     <string name="reorder_songs">Изменить порядок треков</string>
@@ -450,15 +450,15 @@
 
     <string name="lyrics_offset">Lyrics offset</string>
 
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">Избранные песни</string>
 
     <string name="auto_empty_playlists_title">No playlists available</string>
 
     <string name="auto_empty_playlists_subtitle">Создайте плейлист в Melodrift на телефоне</string>
 
-    <string name="auto_empty_liked_title">No liked songs</string>
+    <string name="auto_empty_liked_title">Нет избранных песен</string>
 
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_subtitle">Нажмите на звёздочку у трека, чтобы сохранить его здесь</string>
 
     <string name="auto_empty_offline_title">No offline songs</string>
 
@@ -642,7 +642,7 @@
     <string name="folder">Папка</string>
     <string name="no_local_folders">Нет папок с музыкой</string>
     <string name="offline_playlist_empty">Этот плейлист пока пуст. Добавляйте треки из их меню.</string>
-    <string name="offline_liked_empty">Треки, которые вам понравились на этом устройстве, появятся здесь</string>
+    <string name="offline_liked_empty">Здесь появятся песни, отмеченные звёздочкой на этом устройстве</string>
     <string name="saved_on_this_device">Сохранено на этом устройстве</string>
     <string name="progressive_blur">Плавное размытие</string>
     <string name="glass_performance">Производительность стекла</string>
@@ -1002,4 +1002,50 @@
         <item quantity="other">%1$d дней подряд с музыкой</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">Для вас</string>
+    <string name="recently_added">Недавно добавленные</string>
+    <string name="search_in_playlists">Поиск в плейлистах</string>
+    <string name="search_in_artists">Поиск среди исполнителей</string>
+    <string name="search_in_albums">Поиск в альбомах</string>
+    <string name="search_in_songs">Поиск в песнях</string>
+    <string name="search_in_made_for_you">Поиск в «Для вас»</string>
+    <string name="search_in_genres">Поиск по жанрам</string>
+    <string name="search_in_folders">Поиск по папкам</string>
+    <string name="edit_sections">Изменить разделы</string>
+    <string name="library_done">Готово</string>
+    <string name="library_genres">Жанры</string>
+    <string name="library_folders">Папки</string>
+    <string name="library_songs">Песни</string>
+    <string name="favourites_only">Только избранное</string>
+    <string name="show_replay_playlists">Показывать плейлисты Replay</string>
+    <string name="sort_artist_ascending">Исполнитель (А–Я / A–Z)</string>
+    <string name="sort_album_ascending">Альбом (А–Я / A–Z)</string>
+    <string name="sort_song_count">Больше песен</string>
+    <string name="sort_album_count">Больше альбомов</string>
+    <string name="sort_most_played">Чаще воспроизводимые</string>
+    <string name="sort_year_newest">Сначала новые</string>
+    <string name="choose_artist_picture">Выбрать фото исполнителя</string>
+    <string name="remove_artist_picture">Удалить фото исполнителя</string>
+    <string name="artist_picture_failed">Не удалось загрузить выбранное изображение</string>
+    <string name="replay_all_time">Replay за всё время</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">Ваша станция</string>
+    <string name="discovery_station_title">Станция открытий</string>
+    <string name="shelf_listen_again">Послушать снова</string>
+    <string name="shelf_forgotten_favorites">Забытые любимые</string>
+    <string name="updated_today">Обновлено сегодня</string>
+    <string name="grant_storage_permission">Разрешить доступ к медиатеке</string>
+    <string name="library_empty_hint">Добавьте аудиофайлы на устройство или выберите папку с музыкой в Настройках.</string>
+    <string name="open_audio_file">Открыть аудиофайл</string>
+    <string name="move_up">Переместить вверх</string>
+    <string name="move_down">Переместить вниз</string>
+    <string name="refresh">Обновить</string>
+    <string name="pinned">Закреплено</string>
+    <plurals name="album_count_plural">
+        <item quantity="one">%1$d альбом</item>
+        <item quantity="few">%1$d альбома</item>
+        <item quantity="many">%1$d альбомов</item>
+        <item quantity="other">%1$d альбома</item>
+    </plurals>
 </resources>

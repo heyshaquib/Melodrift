@@ -21,11 +21,11 @@
     <string name="more">More</string>
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="automix_overview">Automix overview</string>
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">Favourite Songs</string>
     <string name="auto_empty_playlists_title">No playlists available</string>
     <string name="auto_empty_playlists_subtitle">Create a playlist in Melodrift on your phone</string>
-    <string name="auto_empty_liked_title">No liked songs</string>
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_title">No favourite songs</string>
+    <string name="auto_empty_liked_subtitle">Tap the star on a song to save it here</string>
     <string name="auto_empty_offline_title">No offline songs</string>
     <string name="auto_empty_offline_subtitle">Add music files on your phone to listen here</string>
     <string name="auto_unavailable_title">Content unavailable</string>
@@ -366,7 +366,7 @@
         <item quantity="one">Log copied · %1$d line</item>
         <item quantity="other">Log copied · %1$d lines</item>
     </plurals>
-    <string name="like">Like</string>
+    <string name="like">Favourite</string>
     <string name="listening_history">Listening history</string>
     <string name="monthly_listeners">%1$s monthly listeners</string>
     <string name="no_playlists_yet">No playlists yet. Use the row above to create one.</string>
@@ -378,7 +378,7 @@
     <string name="pause_after_song">Pausing when this song ends</string>
     <string name="pause_countdown">%1$s until playback pauses</string>
     <string name="playlist_name">Playlist name</string>
-    <string name="remove_from_liked">Remove from Liked Music</string>
+    <string name="remove_from_liked">Remove from Favourites</string>
     <string name="remove_from_playlist">Remove from this playlist</string>
     <string name="rename_playlist">Rename playlist</string>
     <string name="reorder_songs">Reorder songs</string>
@@ -608,7 +608,7 @@
     <string name="folder">Folder</string>
     <string name="no_local_folders">No folders with music in them</string>
     <string name="offline_playlist_empty">Nothing in this playlist yet. Add songs to it from their menu.</string>
-    <string name="offline_liked_empty">Songs you like on this device show up here</string>
+    <string name="offline_liked_empty">Songs you favourite on this device show up here</string>
     <string name="saved_on_this_device">Saved on this device</string>
     <string name="onboarding_local_title">Welcome to Melodrift</string>
     <string name="onboarding_local_subtitle">Your private, local-first hi-res music player.</string>
@@ -887,4 +887,50 @@
         <item quantity="other">%1$d days in a row with music</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+
+    <!-- Apple Music + Mornye Library Redesign -->
+    <string name="made_for_you">Made For You</string>
+    <string name="recently_added">Recently Added</string>
+    <string name="search_in_playlists">Search in Playlists</string>
+    <string name="search_in_artists">Search in Artists</string>
+    <string name="search_in_albums">Search in Albums</string>
+    <string name="search_in_songs">Search in Songs</string>
+    <string name="search_in_made_for_you">Search in Made For You</string>
+    <string name="search_in_genres">Search in Genres</string>
+    <string name="search_in_folders">Search in Folders</string>
+    <string name="edit_sections">Edit Sections</string>
+    <string name="library_done">Done</string>
+    <string name="library_genres">Genres</string>
+    <string name="library_folders">Folders</string>
+    <string name="library_songs">Songs</string>
+    <string name="favourites_only">Favourites Only</string>
+    <string name="show_replay_playlists">Show Replay Playlists</string>
+    <string name="sort_artist_ascending">Artist (A–Z)</string>
+    <string name="sort_album_ascending">Album (A–Z)</string>
+    <string name="sort_song_count">Most Songs</string>
+    <string name="sort_album_count">Most Albums</string>
+    <string name="sort_most_played">Most Played</string>
+    <string name="sort_year_newest">Newest Year</string>
+    <string name="choose_artist_picture">Choose Artist Picture</string>
+    <string name="remove_artist_picture">Remove Artist Picture</string>
+    <string name="artist_picture_failed">Could not load selected picture</string>
+    <string name="replay_all_time">Replay All Time</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">Your Station</string>
+    <string name="discovery_station_title">Discovery Station</string>
+    <string name="shelf_listen_again">Listen Again</string>
+    <string name="shelf_forgotten_favorites">Forgotten Favourites</string>
+    <string name="updated_today">Updated today</string>
+    <string name="grant_storage_permission">Allow Library Access</string>
+    <string name="library_empty_hint">Add music files on your device or pick a music folder in Settings.</string>
+    <string name="open_audio_file">Open audio file</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="refresh">Refresh</string>
+    <string name="pinned">Pinned</string>
+    <plurals name="album_count_plural">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
 </resources>

@@ -186,7 +186,7 @@
     <plurals name="log_copied_line_count">
         <item quantity="other">Log disalin · %1$d baris</item>
     </plurals>
-    <string name="like">Suka</string>
+    <string name="like">Favorit</string>
     <string name="listening_history">Riwayat mendengarkan</string>
     <string name="monthly_listeners">%1$s pendengar bulanan</string>
     <string name="no_playlists_yet">Belum ada playlist. Gunakan baris di atas untuk membuat satu.</string>
@@ -198,7 +198,7 @@
     <string name="pause_after_song">Menjeda saat lagu ini berakhir</string>
     <string name="pause_countdown">%1$s hingga pemutaran dijeda</string>
     <string name="playlist_name">Nama playlist</string>
-    <string name="remove_from_liked">Hapus dari Musik yang Disukai</string>
+    <string name="remove_from_liked">Hapus dari Favorit</string>
     <string name="remove_from_playlist">Hapus dari playlist ini</string>
     <string name="rename_playlist">Ganti nama playlist</string>
     <string name="reorder_songs">Atur ulang urutan lagu</string>
@@ -425,15 +425,15 @@
 
     <string name="lyrics_offset">Lyrics offset</string>
 
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">Lagu Favorit</string>
 
     <string name="auto_empty_playlists_title">No playlists available</string>
 
     <string name="auto_empty_playlists_subtitle">Buat playlist di Melodrift di ponselmu</string>
 
-    <string name="auto_empty_liked_title">No liked songs</string>
+    <string name="auto_empty_liked_title">Belum ada lagu favorit</string>
 
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_subtitle">Ketuk ikon bintang pada lagu untuk menyimpannya di sini</string>
 
     <string name="auto_empty_offline_title">No offline songs</string>
 
@@ -611,7 +611,7 @@
     <string name="folder">Folder</string>
     <string name="no_local_folders">Tidak ada folder berisi musik</string>
     <string name="offline_playlist_empty">Playlist ini masih kosong. Tambahkan lagu dari menunya.</string>
-    <string name="offline_liked_empty">Lagu yang kamu sukai di perangkat ini muncul di sini</string>
+    <string name="offline_liked_empty">Lagu yang Anda favoritkan di perangkat ini akan muncul di sini</string>
     <string name="saved_on_this_device">Disimpan di perangkat ini</string>
     <string name="progressive_blur">Blur progresif</string>
     <string name="glass_performance">Performa kaca lebih baik</string>
@@ -926,4 +926,47 @@
         <item quantity="other">%1$d hari berturut-turut dengan musik</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">Dibuat Untuk Anda</string>
+    <string name="recently_added">Baru Ditambahkan</string>
+    <string name="search_in_playlists">Cari di Playlist</string>
+    <string name="search_in_artists">Cari di Artis</string>
+    <string name="search_in_albums">Cari di Album</string>
+    <string name="search_in_songs">Cari di Lagu</string>
+    <string name="search_in_made_for_you">Cari di Dibuat Untuk Anda</string>
+    <string name="search_in_genres">Cari di Genre</string>
+    <string name="search_in_folders">Cari di Folder</string>
+    <string name="edit_sections">Edit Bagian</string>
+    <string name="library_done">Selesai</string>
+    <string name="library_genres">Genre</string>
+    <string name="library_folders">Folder</string>
+    <string name="library_songs">Lagu</string>
+    <string name="favourites_only">Hanya Favorit</string>
+    <string name="show_replay_playlists">Tampilkan Playlist Replay</string>
+    <string name="sort_artist_ascending">Artis (A–Z)</string>
+    <string name="sort_album_ascending">Album (A–Z)</string>
+    <string name="sort_song_count">Lagu Terbanyak</string>
+    <string name="sort_album_count">Album Terbanyak</string>
+    <string name="sort_most_played">Paling Sering Diputar</string>
+    <string name="sort_year_newest">Tahun Terbaru</string>
+    <string name="choose_artist_picture">Pilih Foto Artis</string>
+    <string name="remove_artist_picture">Hapus Foto Artis</string>
+    <string name="artist_picture_failed">Tidak dapat memuat gambar yang dipilih</string>
+    <string name="replay_all_time">Replay Sepanjang Masa</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">Stasiun Anda</string>
+    <string name="discovery_station_title">Stasiun Penemuan</string>
+    <string name="shelf_listen_again">Dengarkan Lagi</string>
+    <string name="shelf_forgotten_favorites">Favorit Terlupakan</string>
+    <string name="updated_today">Diperbarui hari ini</string>
+    <string name="grant_storage_permission">Izinkan Akses Perpustakaan</string>
+    <string name="library_empty_hint">Tambahkan file musik di perangkat Anda atau pilih folder musik di Pengaturan.</string>
+    <string name="open_audio_file">Buka file audio</string>
+    <string name="move_up">Pindahkan ke atas</string>
+    <string name="move_down">Pindahkan ke bawah</string>
+    <string name="refresh">Segarkan</string>
+    <string name="pinned">Disematkan</string>
+    <plurals name="album_count_plural">
+        <item quantity="other">%1$d album</item>
+    </plurals>
 </resources>

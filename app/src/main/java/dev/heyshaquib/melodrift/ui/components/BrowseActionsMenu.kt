@@ -5,6 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -111,6 +113,8 @@ fun BrowseActionsMenu(
     onDelete: (() -> Unit)? = null,
     onRenameInSheet: (() -> Unit)? = null,
     startRenaming: Boolean = false,
+    onChooseArtistPicture: (() -> Unit)? = null,
+    onRemoveArtistPicture: (() -> Unit)? = null,
 ) {
     var renaming by remember { mutableStateOf(startRenaming) }
     var confirmingDelete by remember { mutableStateOf(false) }
@@ -190,6 +194,21 @@ fun BrowseActionsMenu(
             }
             onReorder?.let {
                 ActionRow(SfIcons.Reorder, stringResource(R.string.reorder_songs), onClick = it)
+            }
+            onChooseArtistPicture?.let {
+                ActionRow(
+                    icon = Icons.Rounded.Image,
+                    label = stringResource(R.string.choose_artist_picture),
+                    onClick = it,
+                )
+            }
+            onRemoveArtistPicture?.let {
+                ActionRow(
+                    icon = SfIcons.Trash,
+                    label = stringResource(R.string.remove_artist_picture),
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = it,
+                )
             }
             if (onDelete != null) {
                 if (confirmingDelete) {

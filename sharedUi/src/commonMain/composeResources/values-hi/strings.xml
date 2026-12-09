@@ -26,7 +26,7 @@
     <string name="high_quality">हाई क्वालिटी</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">इंस्ट्रूमेंटल</string>
-    <string name="like">पसंद</string>
+    <string name="like">पसंदीदा</string>
     <string name="mixing">मिक्सिंग</string>
     <string name="lossless">लॉसलेस</string>
     <string name="lyrics_by">%1$s द्वारा लिरिक्स</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">%1$s रेडियो चल रहा है</string>
     <string name="queue">कतार</string>
-    <string name="remove_from_liked">पसंदीदा संगीत से हटाएं</string>
+    <string name="remove_from_liked">पसंदीदा से हटाएँ</string>
     <string name="remove_from_queue">कतार से हटाएं</string>
     <string name="repeat_all">सभी दोहराएं</string>
     <string name="repeat_off">दोहराना बंद</string>

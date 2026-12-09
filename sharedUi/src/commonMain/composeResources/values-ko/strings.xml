@@ -26,7 +26,7 @@
     <string name="high_quality">고음질</string>
     <string name="increase_lyrics_offset">가사 오프셋 늘리기</string>
     <string name="instrumental">반주</string>
-    <string name="like">좋아요</string>
+    <string name="like">즐겨찾기</string>
     <string name="mixing">믹싱 중</string>
     <string name="lossless">무손실</string>
     <string name="lyrics_by">가사: %1$s</string>
@@ -83,7 +83,7 @@
     <string name="playing_from">%1$s에서 재생 중</string>
     <string name="playing_radio">%1$s 라디오 재생 중</string>
     <string name="queue">대기열</string>
-    <string name="remove_from_liked">좋아요 표시한 음악에서 삭제</string>
+    <string name="remove_from_liked">즐겨찾기에서 제거</string>
     <string name="remove_from_queue">대기열에서 삭제</string>
     <string name="repeat_all">모두 반복</string>
     <string name="repeat_off">반복 끔</string>

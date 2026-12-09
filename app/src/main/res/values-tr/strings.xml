@@ -207,7 +207,7 @@
         <item quantity="one">Günlük kopyalandı · %1$d satır</item>
         <item quantity="other">Günlük kopyalandı · %1$d satır</item>
     </plurals>
-    <string name="like">Beğen</string>
+    <string name="like">Favori</string>
     <string name="listening_history">Dinleme geçmişi</string>
     <string name="monthly_listeners">%1$s aylık dinleyici</string>
     <string name="no_playlists_yet">Henüz çalma listesi yok. Bir tane oluşturmak için yukarıdaki satırı kullan.</string>
@@ -219,7 +219,7 @@
     <string name="pause_after_song">Bu şarkı bitince duraklatılıyor</string>
     <string name="pause_countdown">Çalma duraklatılana kadar %1$s</string>
     <string name="playlist_name">Çalma listesi adı</string>
-    <string name="remove_from_liked">Beğenilen Müzikten kaldır</string>
+    <string name="remove_from_liked">Favorilerden kaldır</string>
     <string name="remove_from_playlist">Bu çalma listesinden kaldır</string>
     <string name="rename_playlist">Çalma listesini yeniden adlandır</string>
     <string name="reorder_songs">Şarkıları yeniden sırala</string>
@@ -422,15 +422,15 @@
 
     <string name="lyrics_offset">Söz zamanlama ayarı</string>
 
-    <string name="auto_liked">Beğenilen şarkılar</string>
+    <string name="auto_liked">Favori Şarkılar</string>
 
     <string name="auto_empty_playlists_title">Kullanılabilir çalma listesi yok</string>
 
     <string name="auto_empty_playlists_subtitle">Telefonunuzdaki Melodrift uygulamasında bir çalma listesi oluşturun</string>
 
-    <string name="auto_empty_liked_title">Beğenilen şarkı yok</string>
+    <string name="auto_empty_liked_title">Favori şarkı yok</string>
 
-    <string name="auto_empty_liked_subtitle">Bir şarkıyı buraya kaydetmek için kalbe dokunun</string>
+    <string name="auto_empty_liked_subtitle">Buraya kaydetmek için bir şarkıdaki yıldıza dokunun</string>
 
     <string name="auto_empty_offline_title">Çevrimdışı şarkı yok</string>
 
@@ -610,7 +610,7 @@
     <string name="folder">Klasör</string>
     <string name="no_local_folders">Müzik içeren klasör yok</string>
     <string name="offline_playlist_empty">Bu çalma listesi henüz boş. Şarkıları menülerinden ekleyin.</string>
-    <string name="offline_liked_empty">Bu cihazda beğendiğin şarkılar burada görünür</string>
+    <string name="offline_liked_empty">Bu cihazda favorilere eklediğiniz şarkılar burada görünür</string>
     <string name="saved_on_this_device">Bu cihaza kaydedildi</string>
     <string name="progressive_blur">Kademeli bulanıklık</string>
     <string name="glass_performance">Cam için daha iyi performans</string>
@@ -940,4 +940,48 @@
         <item quantity="other">Üst üste %1$d gün müzik</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">Sizin İçin</string>
+    <string name="recently_added">Son Eklenenler</string>
+    <string name="search_in_playlists">Çalma Listelerinde Ara</string>
+    <string name="search_in_artists">Sanatçılarda Ara</string>
+    <string name="search_in_albums">Albümlerde Ara</string>
+    <string name="search_in_songs">Şarkılarda Ara</string>
+    <string name="search_in_made_for_you">Sizin İçin bölümünde ara</string>
+    <string name="search_in_genres">Türlerde Ara</string>
+    <string name="search_in_folders">Klasörlerde Ara</string>
+    <string name="edit_sections">Bölümleri Düzenle</string>
+    <string name="library_done">Bitti</string>
+    <string name="library_genres">Türler</string>
+    <string name="library_folders">Klasörler</string>
+    <string name="library_songs">Şarkılar</string>
+    <string name="favourites_only">Yalnızca Favoriler</string>
+    <string name="show_replay_playlists">Replay Çalma Listelerini Göster</string>
+    <string name="sort_artist_ascending">Sanatçı (A–Z)</string>
+    <string name="sort_album_ascending">Albüm (A–Z)</string>
+    <string name="sort_song_count">En Çok Şarkı</string>
+    <string name="sort_album_count">En Çok Albüm</string>
+    <string name="sort_most_played">En Çok Çalınan</string>
+    <string name="sort_year_newest">En Yeni Yıl</string>
+    <string name="choose_artist_picture">Sanatçı Fotoğrafı Seç</string>
+    <string name="remove_artist_picture">Sanatçı Fotoğrafını Kaldır</string>
+    <string name="artist_picture_failed">Seçilen görsel yüklenemedi</string>
+    <string name="replay_all_time">Tüm Zamanlar Replay</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">İstasyonunuz</string>
+    <string name="discovery_station_title">Keşif İstasyonu</string>
+    <string name="shelf_listen_again">Yeniden Dinle</string>
+    <string name="shelf_forgotten_favorites">Unutulan Favoriler</string>
+    <string name="updated_today">Bugün güncellendi</string>
+    <string name="grant_storage_permission">Arşiv Erişimine İzin Ver</string>
+    <string name="library_empty_hint">Cihazınıza müzik dosyaları ekleyin veya Ayarlar’dan bir müzik klasörü seçin.</string>
+    <string name="open_audio_file">Ses dosyası aç</string>
+    <string name="move_up">Yukarı taşı</string>
+    <string name="move_down">Aşağı taşı</string>
+    <string name="refresh">Yenile</string>
+    <string name="pinned">Sabitlendi</string>
+    <plurals name="album_count_plural">
+        <item quantity="one">%1$d albüm</item>
+        <item quantity="other">%1$d albüm</item>
+    </plurals>
 </resources>

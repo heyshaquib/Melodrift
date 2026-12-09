@@ -249,14 +249,17 @@ object LocalProfileStore {
      * Decodes [bytes], rotates per EXIF on API < 28, caps the longest edge to
      * [MAX_PHOTO_DIMENSION_PX], and returns lossless PNG bytes.
      */
-    internal fun normalizePhotoPngBytes(bytes: ByteArray): ByteArray {
+    internal fun normalizePhotoPngBytes(
+        bytes: ByteArray,
+        maxDimensionPx: Int = MAX_PHOTO_DIMENSION_PX,
+    ): ByteArray {
         require(bytes.isNotEmpty() && bytes.size <= MAX_PHOTO_BYTES) {
             "Image size out of bounds"
         }
         val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            decodeWithImageDecoder(bytes)
+            decodeWithImageDecoder(bytes, maxDimensionPx)
         } else {
-            decodeWithBitmapFactory(bytes)
+            decodeWithBitmapFactory(bytes, maxDimensionPx)
         }
         try {
             val out = ByteArrayOutputStream()
@@ -270,24 +273,24 @@ object LocalProfileStore {
     }
 
     @RequiresApi(Build.VERSION_CODES.P)
-    private fun decodeWithImageDecoder(bytes: ByteArray): Bitmap {
+    private fun decodeWithImageDecoder(bytes: ByteArray, maxDimensionPx: Int): Bitmap {
         val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val w = info.size.width.coerceAtLeast(1)
             val h = info.size.height.coerceAtLeast(1)
             val longest = max(w, h)
-            if (longest > MAX_PHOTO_DIMENSION_PX) {
-                val scale = MAX_PHOTO_DIMENSION_PX.toFloat() / longest
+            if (longest > maxDimensionPx) {
+                val scale = maxDimensionPx.toFloat() / longest
                 decoder.setTargetSize(
-                    (w * scale).roundToInt().coerceIn(1, MAX_PHOTO_DIMENSION_PX),
-                    (h * scale).roundToInt().coerceIn(1, MAX_PHOTO_DIMENSION_PX),
+                    (w * scale).roundToInt().coerceIn(1, maxDimensionPx),
+                    (h * scale).roundToInt().coerceIn(1, maxDimensionPx),
                 )
             }
         }
     }
 
-    private fun decodeWithBitmapFactory(bytes: ByteArray): Bitmap {
+    private fun decodeWithBitmapFactory(bytes: ByteArray, maxDimensionPx: Int): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val rawW = bounds.outWidth
@@ -295,7 +298,7 @@ object LocalProfileStore {
         require(rawW > 0 && rawH > 0) { "Unsupported image format" }
 
         var sampleSize = 1
-        while (max(rawW / sampleSize, rawH / sampleSize) > MAX_PHOTO_DIMENSION_PX * 2) {
+        while (max(rawW / sampleSize, rawH / sampleSize) > maxDimensionPx * 2) {
             sampleSize *= 2
         }
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
@@ -312,11 +315,11 @@ object LocalProfileStore {
         }
 
         val longest = max(oriented.width, oriented.height)
-        if (longest <= MAX_PHOTO_DIMENSION_PX) return oriented
+        if (longest <= maxDimensionPx) return oriented
 
-        val scale = MAX_PHOTO_DIMENSION_PX.toFloat() / longest
-        val targetW = (oriented.width * scale).roundToInt().coerceIn(1, MAX_PHOTO_DIMENSION_PX)
-        val targetH = (oriented.height * scale).roundToInt().coerceIn(1, MAX_PHOTO_DIMENSION_PX)
+        val scale = maxDimensionPx.toFloat() / longest
+        val targetW = (oriented.width * scale).roundToInt().coerceIn(1, maxDimensionPx)
+        val targetH = (oriented.height * scale).roundToInt().coerceIn(1, maxDimensionPx)
         return Bitmap.createScaledBitmap(oriented, targetW, targetH, true).also {
             if (it !== oriented) oriented.recycle()
         }
@@ -349,7 +352,7 @@ object LocalProfileStore {
         }
     }
 
-    private fun readBoundedBytes(stream: InputStream, maxBytes: Int): ByteArray {
+    internal fun readBoundedBytes(stream: InputStream, maxBytes: Int): ByteArray {
         val buffer = ByteArray(16 * 1024)
         val out = ByteArrayOutputStream()
         var total = 0

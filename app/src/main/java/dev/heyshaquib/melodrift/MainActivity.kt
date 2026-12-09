@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -61,6 +62,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -68,6 +70,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -124,6 +128,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
@@ -146,9 +153,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import dev.heyshaquib.melodrift.data.model.durationMillis
+import dev.heyshaquib.melodrift.data.settings.AlbumsSort
 import dev.heyshaquib.melodrift.data.settings.AppSettings
+import dev.heyshaquib.melodrift.data.settings.ArtistsSort
 import dev.heyshaquib.melodrift.data.settings.BitPerfectMode
+import dev.heyshaquib.melodrift.data.settings.GenresSort
+import dev.heyshaquib.melodrift.data.settings.LibrarySection
 import dev.heyshaquib.melodrift.data.settings.LibrarySort
+import dev.heyshaquib.melodrift.data.settings.MadeForYouSort
+import dev.heyshaquib.melodrift.data.settings.PlaylistsSort
+import dev.heyshaquib.melodrift.data.settings.SongsSort
 import dev.heyshaquib.melodrift.data.settings.ThemeMode
 import dev.heyshaquib.melodrift.ui.components.DacVolumeHud
 import dev.heyshaquib.melodrift.ui.components.DacVolumeKeys
@@ -161,8 +175,6 @@ import dev.heyshaquib.melodrift.ui.screens.EqualizerPresetPage
 import dev.heyshaquib.melodrift.ui.screens.SettingsChoicePage
 import dev.heyshaquib.melodrift.ui.screens.EqualizerScreen
 import dev.heyshaquib.melodrift.ui.screens.HistoryScreen
-import dev.heyshaquib.melodrift.ui.screens.LibraryReplayEntry
-import dev.heyshaquib.melodrift.ui.screens.libraryLinks
 import dev.heyshaquib.melodrift.ui.screens.SettingsScreen
 import dev.heyshaquib.melodrift.playback.LinkRequest
 import dev.heyshaquib.melodrift.playback.MusicLink
@@ -214,6 +226,9 @@ import dev.heyshaquib.melodrift.ui.components.FLOATING_BAR_MAX_WIDTH
 import dev.heyshaquib.melodrift.ui.components.FloatingBottomBar
 import dev.heyshaquib.melodrift.ui.components.GlassNavBar
 import dev.heyshaquib.melodrift.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
+import dev.heyshaquib.melodrift.ui.components.AccentDoneCircleButton
+import dev.heyshaquib.melodrift.ui.components.ArtworkCircleAction
+import dev.heyshaquib.melodrift.ui.components.ArtworkPageActions
 import dev.heyshaquib.melodrift.ui.components.FrostedTopBar
 import dev.heyshaquib.melodrift.ui.components.LocalAppBackdrop
 import dev.heyshaquib.melodrift.ui.components.LocalLiquidGlassEnabled
@@ -284,14 +299,36 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.heyshaquib.melodrift.ui.screens.localizedLabel
+import dev.heyshaquib.melodrift.data.LocalGroup
 import dev.heyshaquib.melodrift.data.LocalGroups
+import dev.heyshaquib.melodrift.data.library.LocalArtistPictureStore
+import dev.heyshaquib.melodrift.data.library.LocalLibraryCatalog
+import dev.heyshaquib.melodrift.data.library.LocalMadeForYou
 import dev.heyshaquib.melodrift.data.toGroup
 import dev.heyshaquib.melodrift.data.settings.LibraryViewType
 import dev.heyshaquib.melodrift.data.settings.LocalMusicSort
 import dev.heyshaquib.melodrift.ui.screens.HomeScreen
 import dev.heyshaquib.melodrift.ui.screens.LibraryGridPage
-import dev.heyshaquib.melodrift.ui.screens.LibraryScreen
 import dev.heyshaquib.melodrift.ui.screens.SearchScreen
+import dev.heyshaquib.melodrift.ui.screens.library.AlbumsMoreMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.AlbumsSortMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.ArtistsSortMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.FoldersSortMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.GenresSortMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryAlbumsScreen
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryArtistsScreen
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryFoldersScreen
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryGenresScreen
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryMadeForYouScreen
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryPlaylistsScreen
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryRootScreen
+import dev.heyshaquib.melodrift.ui.screens.library.LibrarySongsScreen
+import dev.heyshaquib.melodrift.ui.screens.library.MadeForYouMoreMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.MadeForYouSortMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.PlaylistsMoreMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.PlaylistsSortMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.SongsMoreMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.library.SongsSortMenuOverlay
 import dev.heyshaquib.melodrift.data.settings.SongSort
 import dev.heyshaquib.melodrift.ui.onboarding.OnboardingScreen
 import dev.heyshaquib.melodrift.ui.replay.ReplayScreen
@@ -845,6 +882,40 @@ private fun MelodriftApp(
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val librarySort by AppSettings.librarySort.collectAsStateWithLifecycle()
+    val libraryLayout by AppSettings.libraryLayout.collectAsStateWithLifecycle()
+    val playlistsSort by AppSettings.playlistsSort.collectAsStateWithLifecycle()
+    val showReplayInPlaylists by AppSettings.showReplayInPlaylists.collectAsStateWithLifecycle()
+    val artistsSort by AppSettings.artistsSort.collectAsStateWithLifecycle()
+    val albumsSort by AppSettings.albumsSort.collectAsStateWithLifecycle()
+    val albumsViewType by AppSettings.albumsViewType.collectAsStateWithLifecycle()
+    val songsSort by AppSettings.songsSort.collectAsStateWithLifecycle()
+    val songsFavouritesOnly by AppSettings.songsFavouritesOnly.collectAsStateWithLifecycle()
+    val madeForYouSort by AppSettings.madeForYouSort.collectAsStateWithLifecycle()
+    val genresSort by AppSettings.genresSort.collectAsStateWithLifecycle()
+    val foldersSort by AppSettings.foldersSort.collectAsStateWithLifecycle()
+    val pinnedPlaylists by AppSettings.pinnedPlaylists.collectAsStateWithLifecycle()
+
+    val librarySongsState by viewModel.librarySongs.collectAsStateWithLifecycle()
+    val librarySongs = (librarySongsState as? UiState.Success)?.data.orEmpty()
+    val localYearsByKey by viewModel.localYearsByKey.collectAsStateWithLifecycle()
+    val localGenresByKey by viewModel.localGenresByKey.collectAsStateWithLifecycle()
+    val localPlayCountsByKey by viewModel.localPlayCountsByKey.collectAsStateWithLifecycle()
+    val madeForYouItems by viewModel.madeForYou.collectAsStateWithLifecycle()
+    val artistPictures by LocalArtistPictureStore.pictures.collectAsStateWithLifecycle()
+
+    var playlistsSortMenuOpen by remember { mutableStateOf(false) }
+    var playlistsMoreMenuOpen by remember { mutableStateOf(false) }
+    var artistsSortMenuOpen by remember { mutableStateOf(false) }
+    var albumsSortMenuOpen by remember { mutableStateOf(false) }
+    var albumsMoreMenuOpen by remember { mutableStateOf(false) }
+    var songsSortMenuOpen by remember { mutableStateOf(false) }
+    var songsMoreMenuOpen by remember { mutableStateOf(false) }
+    var madeForYouSortMenuOpen by remember { mutableStateOf(false) }
+    var madeForYouMoreMenuOpen by remember { mutableStateOf(false) }
+    var genresSortMenuOpen by remember { mutableStateOf(false) }
+    var foldersSortMenuOpen by remember { mutableStateOf(false) }
+    var editingLibrarySections by rememberSaveable { mutableStateOf(false) }
+
     // An offline playlist's page is the store's, and follows it: a track
     // removed from its menu, or a like from the player, leaves no stale row.
     LaunchedEffect(topDetail?.browseId, offlinePlaylists) {
@@ -854,6 +925,7 @@ private fun MelodriftApp(
         }
     }
     LaunchedEffect(localMusicFolderUri, filterNonMusicAudio) {
+        viewModel.loadLibrarySongs()
         val open = topDetail?.browseId
         if (open == "local:all" || LocalGroups.folderOf(open) == "local:all") {
             viewModel.reloadLocalDetail(open!!)
@@ -1039,6 +1111,37 @@ private fun MelodriftApp(
         gone.forEach(pageStates::removeState)
         pageKeysSeen.removeAll(gone.toSet())
     }
+    val libraryCategoryListStates = remember { mutableMapOf<Long, LazyListState>() }
+    val libraryAlbumGridStates = remember { mutableMapOf<Long, LazyGridState>() }
+    LaunchedEffect(navigator.entries.map { it.id }) {
+        val openIds = navigator.entries.mapTo(HashSet()) { it.id }
+        libraryCategoryListStates.keys.retainAll(openIds)
+        libraryAlbumGridStates.keys.retainAll(openIds)
+    }
+    LaunchedEffect(route) {
+        playlistsSortMenuOpen = false
+        playlistsMoreMenuOpen = false
+        artistsSortMenuOpen = false
+        albumsSortMenuOpen = false
+        albumsMoreMenuOpen = false
+        songsSortMenuOpen = false
+        songsMoreMenuOpen = false
+        madeForYouSortMenuOpen = false
+        madeForYouMoreMenuOpen = false
+        genresSortMenuOpen = false
+        foldersSortMenuOpen = false
+        if (route != null || detail != null || selectedTab != TAB_LIBRARY) {
+            editingLibrarySections = false
+        }
+    }
+    LaunchedEffect(selectedTab, route, detail) {
+        if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
+            editingLibrarySections = editingLibrarySections
+            viewModel.loadLibrarySongs()
+        } else if (editingLibrarySections) {
+            editingLibrarySections = false
+        }
+    }
     val detailTitleDrop = with(LocalDensity.current) { DETAIL_TITLE_DROP.toPx() }
     val detailScrolled by remember(detailListState, detailTitleDrop) {
         derivedStateOf {
@@ -1062,6 +1165,9 @@ private fun MelodriftApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
+    val songsLabel = stringResource(R.string.library_songs)
+    val albumsLabel = stringResource(R.string.albums)
+    val recentlyAddedLabel = stringResource(R.string.recently_added)
     val tabs = remember(homeLabel, libraryLabel, searchLabel) {
         listOf(
             BottomTab(homeLabel, MelodriftIcons.Home),
@@ -1460,14 +1566,61 @@ private fun MelodriftApp(
         }
     }
 
+    var hasStoragePermission by remember { mutableStateOf(LocalMediaRepository.hasStoragePermission(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = LocalMediaRepository.hasStoragePermission(context)
+                if (granted != hasStoragePermission) {
+                    hasStoragePermission = granted
+                    if (granted) viewModel.loadLibrarySongs()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        hasStoragePermission = granted
         if (granted) {
             viewModel.reloadLocalDetail("local:all")
             viewModel.loadLibrarySongs()
         } else {
             Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
+        }
+    }
+    val openAudioFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                val song = LocalMediaRepository.songFromUri(context, uri)
+                playFrom(
+                    listOf(song),
+                    0,
+                    QueueSource(openedFileLabel, PlaybackSourceType.SHARED_LINK, song.localUri),
+                )
+                showNowPlaying = true
+            }
+        }
+    }
+    var pendingArtistPictureName by remember { mutableStateOf<String?>(null) }
+    val pickArtistPictureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val artistName = pendingArtistPictureName
+        pendingArtistPictureName = null
+        if (uri != null && !artistName.isNullOrBlank()) {
+            viewModel.setCustomArtistPicture(artistName, uri)
         }
     }
     val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -1989,7 +2142,9 @@ private fun MelodriftApp(
                     // redraw itself as its own replacement — which then fades
                     // out from under the identical copy fading in behind it.
                     val key = destination.key
-                    val pageRoute = (destination as? AppDestination.Route)?.entry?.route
+                    val pageEntry = (destination as? AppDestination.Route)?.entry
+                    val pageEntryId = pageEntry?.id ?: -1L
+                    val pageRoute = pageEntry?.route
                     val live = (destination as? AppDestination.Release)?.let { release ->
                         detailStack.lastOrNull()?.takeIf { it.browseId == release.browseId }
                     }
@@ -2041,6 +2196,244 @@ private fun MelodriftApp(
                                     contentPadding = listPadding,
                                 )
                             }
+                        } else if (pageRoute == AppRoute.LibraryPlaylists) {
+                            val subListState = remember(pageEntryId) {
+                                libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
+                            }
+                            LibraryPlaylistsScreen(
+                                playlists = offlinePlaylists,
+                                madeForYouItems = madeForYouItems,
+                                pinnedPlaylists = pinnedPlaylists,
+                                sort = playlistsSort,
+                                showReplayInPlaylists = showReplayInPlaylists,
+                                contentPadding = listPadding,
+                                onOpenPlaylist = viewModel::openLocalGroup,
+                                onLongPressPlaylist = { group ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = group.browseId,
+                                            title = group.title,
+                                            subtitle = group.subtitle,
+                                            thumbnailUrl = group.thumbnailUrl,
+                                            type = BrowseType.PLAYLIST,
+                                            songs = group.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                onOpenReplayMix = viewModel::openMadeForYouMix,
+                                onLongPressReplayMix = { entry ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = entry.browseId,
+                                            title = entry.title,
+                                            subtitle = entry.subtitle,
+                                            thumbnailUrl = null,
+                                            type = BrowseType.PLAYLIST,
+                                            songs = entry.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                listState = subListState,
+                            )
+                        } else if (pageRoute == AppRoute.LibraryArtists) {
+                            val subListState = remember(pageEntryId) {
+                                libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
+                            }
+                            LibraryArtistsScreen(
+                                songs = librarySongs,
+                                customPictures = artistPictures,
+                                sort = artistsSort,
+                                contentPadding = listPadding,
+                                onOpenArtist = viewModel::openLocalGroup,
+                                onLongPressArtist = { group ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = group.browseId,
+                                            title = group.title,
+                                            subtitle = group.subtitle,
+                                            thumbnailUrl = LocalArtistPictureStore.resolveArtwork(
+                                                artistName = group.title,
+                                                songs = group.songs,
+                                                customMap = artistPictures,
+                                            ),
+                                            type = BrowseType.ARTIST,
+                                            songs = group.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                listState = subListState,
+                            )
+                        } else if (pageRoute == AppRoute.LibraryAlbums) {
+                            val subGridState = remember(pageEntryId) {
+                                libraryAlbumGridStates.getOrPut(pageEntryId) { LazyGridState() }
+                            }
+                            val subListState = remember(pageEntryId) {
+                                libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
+                            }
+                            LibraryAlbumsScreen(
+                                songs = librarySongs,
+                                yearsByKey = localYearsByKey,
+                                sort = albumsSort,
+                                viewType = albumsViewType,
+                                contentPadding = listPadding,
+                                onOpenAlbum = viewModel::openLocalGroup,
+                                onLongPressAlbum = { group ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = group.browseId,
+                                            title = group.title,
+                                            subtitle = group.subtitle,
+                                            thumbnailUrl = group.thumbnailUrl
+                                                ?: group.songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                                            type = BrowseType.ALBUM,
+                                            songs = group.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                onPlaySongs = { albumSongs ->
+                                    if (albumSongs.isNotEmpty()) {
+                                        QueueShuffle.disableForNextQueue()
+                                        playFrom(
+                                            albumSongs,
+                                            0,
+                                            QueueSource(albumsLabel, PlaybackSourceType.BROWSE, "local:all"),
+                                        )
+                                    }
+                                },
+                                onShuffleSongs = { albumSongs ->
+                                    if (albumSongs.isNotEmpty()) {
+                                        QueueShuffle.enableForNextQueue()
+                                        playFrom(
+                                            albumSongs,
+                                            albumSongs.indices.random(),
+                                            QueueSource(albumsLabel, PlaybackSourceType.BROWSE, "local:all"),
+                                        )
+                                    }
+                                },
+                                gridState = subGridState,
+                                listState = subListState,
+                            )
+                        } else if (pageRoute == AppRoute.LibrarySongs) {
+                            val subListState = remember(pageEntryId) {
+                                libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
+                            }
+                            LibrarySongsScreen(
+                                songs = librarySongs,
+                                likedUris = offlineLiked,
+                                playsByKey = localPlayCountsByKey,
+                                sort = songsSort,
+                                favouritesOnly = songsFavouritesOnly,
+                                currentSong = player.song,
+                                isPlaying = player.isPlaying,
+                                contentPadding = listPadding,
+                                onSongClick = { songList, idx ->
+                                    playFrom(
+                                        songList,
+                                        idx,
+                                        QueueSource(songsLabel, PlaybackSourceType.BROWSE, "local:all"),
+                                    )
+                                },
+                                onSongMenu = openSongMenu,
+                                onSongSwipe = onSongSwipe,
+                                onPlayAll = { songList ->
+                                    if (songList.isNotEmpty()) {
+                                        QueueShuffle.disableForNextQueue()
+                                        playFrom(
+                                            songList,
+                                            0,
+                                            QueueSource(songsLabel, PlaybackSourceType.BROWSE, "local:all"),
+                                        )
+                                    }
+                                },
+                                onShuffleAll = { songList ->
+                                    if (songList.isNotEmpty()) {
+                                        QueueShuffle.enableForNextQueue()
+                                        playFrom(
+                                            songList,
+                                            songList.indices.random(),
+                                            QueueSource(songsLabel, PlaybackSourceType.BROWSE, "local:all"),
+                                        )
+                                    }
+                                },
+                                listState = subListState,
+                            )
+                        } else if (pageRoute == AppRoute.LibraryMadeForYou) {
+                            val subListState = remember(pageEntryId) {
+                                libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
+                            }
+                            LibraryMadeForYouScreen(
+                                items = madeForYouItems,
+                                sort = madeForYouSort,
+                                contentPadding = listPadding,
+                                onOpenMix = viewModel::openMadeForYouMix,
+                                onLongPressMix = { entry ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = entry.browseId,
+                                            title = entry.title,
+                                            subtitle = entry.subtitle,
+                                            thumbnailUrl = null,
+                                            type = BrowseType.PLAYLIST,
+                                            songs = entry.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                listState = subListState,
+                            )
+                        } else if (pageRoute == AppRoute.LibraryGenres) {
+                            val subListState = remember(pageEntryId) {
+                                libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
+                            }
+                            LibraryGenresScreen(
+                                songs = librarySongs,
+                                genresByKey = localGenresByKey,
+                                sort = genresSort,
+                                contentPadding = listPadding,
+                                onOpenGenre = viewModel::openLocalGroup,
+                                onLongPressGenre = { group ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = group.browseId,
+                                            title = group.title,
+                                            subtitle = group.subtitle,
+                                            thumbnailUrl = group.thumbnailUrl,
+                                            type = BrowseType.PLAYLIST,
+                                            songs = group.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                listState = subListState,
+                            )
+                        } else if (pageRoute == AppRoute.LibraryFolders) {
+                            val subListState = remember(pageEntryId) {
+                                libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
+                            }
+                            LibraryFoldersScreen(
+                                songs = librarySongs,
+                                sort = foldersSort,
+                                contentPadding = listPadding,
+                                onOpenFolder = viewModel::openLocalGroup,
+                                onLongPressFolder = { group ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = group.browseId,
+                                            title = group.title,
+                                            subtitle = group.subtitle,
+                                            thumbnailUrl = group.thumbnailUrl,
+                                            type = BrowseType.PLAYLIST,
+                                            songs = group.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                listState = subListState,
+                            )
                         } else if (pageRoute == AppRoute.Replay) {
                             ReplayScreen(
                                 state = replay,
@@ -2509,36 +2902,64 @@ private fun MelodriftApp(
                                     )
                                 },
                             )
-                            else -> LibraryScreen(
-                                state = libraryState,
-                                listState = libraryListState,
-                                onShelfItemClick = onLibraryItemClick,
-                                // Every shelf here has a menu behind it now — the account's
-                                // own playlists get rename and delete on top of what a saved
-                                // album or a Liked Music card gets. Holding an artist still
-                                // does nothing; see [onBrowseLongPress].
-                                onShelfItemLongPress = onBrowseLongPress,
-                                onNewPlaylist = { creatingOfflinePlaylist = true },
-                                onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                replay = {
-                                    LibraryReplayEntry(
-                                        cards = replayCards,
-                                        loading = replay.loading,
-                                        holder = profile.name,
-                                        memberSince = replay.memberSince,
-                                        onOpenReplay = { page ->
-                                            replayLandingPage = page
-                                            navigator.push(AppRoute.Replay)
-                                        },
-                                    )
+                            else -> LibraryRootScreen(
+                                layout = libraryLayout,
+                                editingSections = editingLibrarySections,
+                                onExitEditing = { editingLibrarySections = false },
+                                onToggleSection = AppSettings::toggleLibrarySection,
+                                onMoveSection = AppSettings::moveLibrarySection,
+                                onOpenSection = { section ->
+                                    editingLibrarySections = false
+                                    val target = when (section) {
+                                        LibrarySection.PLAYLISTS -> AppRoute.LibraryPlaylists
+                                        LibrarySection.ARTISTS -> AppRoute.LibraryArtists
+                                        LibrarySection.ALBUMS -> AppRoute.LibraryAlbums
+                                        LibrarySection.SONGS -> AppRoute.LibrarySongs
+                                        LibrarySection.MADE_FOR_YOU -> AppRoute.LibraryMadeForYou
+                                        LibrarySection.GENRES -> AppRoute.LibraryGenres
+                                        LibrarySection.FOLDERS -> AppRoute.LibraryFolders
+                                    }
+                                    navigator.push(target)
                                 },
-                                onRetry = viewModel::loadLibrary,
+                                hasStoragePermission = hasStoragePermission,
+                                onRequestPermission = { mediaPermissionLauncher.launch(mediaPermission) },
+                                onOpenAudioFile = { openAudioFileLauncher.launch(arrayOf("audio/*")) },
+                                songs = librarySongs,
+                                yearsByKey = localYearsByKey,
+                                listState = libraryListState,
                                 refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
+                                onRefresh = {
+                                    viewModel.refresh(MainViewModel.Feed.LIBRARY)
+                                    viewModel.loadLibrarySongs()
+                                },
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
-                                links = libraryLinks(),
-                                deviceItems = emptyList(),
+                                onOpenAlbum = viewModel::openLocalGroup,
+                                onPlaySingle = { song ->
+                                    playRadio(
+                                        song,
+                                        QueueSource(
+                                            recentlyAddedLabel,
+                                            PlaybackSourceType.BROWSE,
+                                            "local:all",
+                                        ),
+                                    )
+                                },
+                                onAlbumLongPress = { group ->
+                                    openBrowseMenu(
+                                        BrowseTarget(
+                                            browseId = group.browseId,
+                                            title = group.title,
+                                            subtitle = group.subtitle,
+                                            thumbnailUrl = group.thumbnailUrl
+                                                ?: group.songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                                            type = BrowseType.ALBUM,
+                                            songs = group.songs,
+                                            fromCard = true,
+                                        ),
+                                    )
+                                },
+                                onSingleLongPress = openSongMenu,
                             )
                         }
                     }
@@ -2627,17 +3048,51 @@ private fun MelodriftApp(
                 }
 
                 val settingsOpen = route != null && AppRoute.Settings in navigator
+                val libraryRootVisible = route == null && detail == null && selectedTab == TAB_LIBRARY
+                val isLibrarySubroute = route == AppRoute.LibraryPlaylists ||
+                    route == AppRoute.LibraryArtists ||
+                    route == AppRoute.LibraryAlbums ||
+                    route == AppRoute.LibrarySongs ||
+                    route == AppRoute.LibraryMadeForYou ||
+                    route == AppRoute.LibraryGenres ||
+                    route == AppRoute.LibraryFolders
+                val isLocalArtistDetail = detail != null &&
+                    !isLocalDetail &&
+                    detail.type == BrowseType.ARTIST &&
+                    LocalGroups.isArtist(detail.browseId)
                 val hasToolbarActionsBesideSettings = !settingsOpen && (
-                    (route == null && detail == null && selectedTab == TAB_LIBRARY) ||
+                    libraryRootVisible ||
+                        isLibrarySubroute ||
                         route is AppRoute.LibraryShowAll ||
-                        (isLocalDetail && detail != null)
+                        (isLocalDetail && detail != null) ||
+                        isLocalArtistDetail
                     )
                 val standaloneProfileAvatar =
                     !settingsOpen && !isReleaseDetail && !hasToolbarActionsBesideSettings && profile.hasIdentity
 
+                val activeLibEntryId = visibleEntry?.id
+                val activeLibScrolled = when {
+                    route == AppRoute.LibraryAlbums && albumsViewType == LibraryViewType.GRID ->
+                        activeLibEntryId?.let { libraryAlbumGridStates[it] }?.let {
+                            it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 24
+                        } ?: false
+                    isLibrarySubroute ->
+                        activeLibEntryId?.let { libraryCategoryListStates[it] }?.let {
+                            it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 24
+                        } ?: false
+                    else -> false
+                }
+
                 FrostedTopBar(
                     title = when (route) {
                         AppRoute.History -> stringResource(R.string.history)
+                        AppRoute.LibraryPlaylists -> stringResource(R.string.playlists)
+                        AppRoute.LibraryArtists -> stringResource(R.string.artists)
+                        AppRoute.LibraryAlbums -> stringResource(R.string.albums)
+                        AppRoute.LibrarySongs -> stringResource(R.string.library_songs)
+                        AppRoute.LibraryMadeForYou -> stringResource(R.string.made_for_you)
+                        AppRoute.LibraryGenres -> stringResource(R.string.library_genres)
+                        AppRoute.LibraryFolders -> stringResource(R.string.library_folders)
                         is AppRoute.LibraryShowAll -> route.shelf.title
                         is AppRoute.ArtistShelf -> route.shelf.title
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
@@ -2659,16 +3114,17 @@ private fun MelodriftApp(
                     transparentBackdrop = true,
                     artworkPageChrome = true,
                     backButtonHazeState = hazeState,
-                    actionsPillChrome = !standaloneProfileAvatar,
+                    actionsPillChrome = !standaloneProfileAvatar && !libraryRootVisible && !isLibrarySubroute,
                     trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
                     // Search has no large in-list header to hand the title back to —
                     // the field takes that space — so its bar title is always up.
                     scrolled = {
                         when {
-                            // The page leads with its own large "Replay", so the bar
+                            // The page leads with its own large heading, so the bar
                             // stays out of the way until that has been scrolled off.
                             route == AppRoute.Replay -> replayScrolled
                             route == AppRoute.Profile -> profileScrolled
+                            isLibrarySubroute -> activeLibScrolled
                             route != null -> true
                             detail != null && detailActiveShelf != null -> true
                             detail != null -> detailScrolled
@@ -2710,139 +3166,274 @@ private fun MelodriftApp(
                     } else null,
                     actions = {
                         // None on Settings or the pages opened from it.
-                        if (!(route != null && AppRoute.Settings in navigator)) {
-                            // Left of the account photo, and only on Library itself:
-                            // a history is a record of what was played, which reads
-                            // as that tab's business rather than every tab's.
-                            if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
-                                IconButton(
-                                    onClick = {
-                                        navigator.push(AppRoute.History)
-                                        viewModel.loadHistory()
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.History,
-                                        contentDescription = stringResource(R.string.listening_history),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            // Left of the account photo, and only on a Library
-                            // "Show all" grid — the same control the Downloads
-                            // folder offers (see `LocalSearchField`), adapted to
-                            // the one thing a playlist or album card carries: a
-                            // title.
-                            if (route is AppRoute.LibraryShowAll) {
-                                Box {
-                                    IconButton(onClick = { librarySortMenuOpen = true }) {
-                                        Icon(
-                                            Icons.AutoMirrored.Rounded.Sort,
-                                            contentDescription = stringResource(R.string.sort_library),
-                                            tint = MaterialTheme.colorScheme.onSurface,
+                        if (!settingsOpen) {
+                            // Library root displays TWO separated liquid-glass pills:
+                            // [Edit Sections] and [History | Settings/Avatar], morphing
+                            // to an accent circular Done button while editing sections.
+                            if (libraryRootVisible) {
+                                AnimatedContent(
+                                    targetState = editingLibrarySections,
+                                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+                                    label = "library_topbar_actions",
+                                ) { editing ->
+                                    if (editing) {
+                                        AccentDoneCircleButton(
+                                            contentDescription = stringResource(R.string.library_done),
+                                            onClick = { editingLibrarySections = false },
                                         )
+                                    } else {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
+                                                contentDescription = stringResource(R.string.edit_sections),
+                                                onClick = { editingLibrarySections = true },
+                                                hazeState = hazeState,
+                                            )
+                                            ArtworkPageActions(hazeState = hazeState) {
+                                                IconButton(
+                                                    onClick = {
+                                                        navigator.push(AppRoute.History)
+                                                        viewModel.loadHistory()
+                                                    },
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.History,
+                                                        contentDescription = stringResource(R.string.listening_history),
+                                                        tint = MaterialTheme.colorScheme.onSurface,
+                                                    )
+                                                }
+                                                TopBarSettingsButton(
+                                                    onClick = { navigator.push(AppRoute.Settings) },
+                                                    profile = profile,
+                                                    standalone = false,
+                                                )
+                                            }
+                                        }
                                     }
-                                    DropdownMenu(
-                                        expanded = librarySortMenuOpen,
-                                        onDismissRequest = { librarySortMenuOpen = false },
-                                    ) {
-                                        LibrarySort.entries.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option.localizedLabel()) },
-                                                trailingIcon = if (option == librarySort) {
-                                                    { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                                } else null,
-                                                onClick = {
-                                                    AppSettings.setLibrarySort(option)
-                                                    librarySortMenuOpen = false
-                                                },
+                                }
+                            } else if (isLibrarySubroute) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    when (route) {
+                                        AppRoute.LibraryPlaylists -> {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                                contentDescription = stringResource(R.string.new_playlist),
+                                                onClick = { creatingOfflinePlaylist = true },
+                                                hazeState = hazeState,
+                                            )
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_library),
+                                                onClick = { playlistsSortMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                            ArtworkCircleAction(
+                                                icon = Icons.Rounded.MoreHoriz,
+                                                contentDescription = stringResource(R.string.more),
+                                                onClick = { playlistsMoreMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                        }
+                                        AppRoute.LibraryArtists -> {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_library),
+                                                onClick = { artistsSortMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                        }
+                                        AppRoute.LibraryAlbums -> {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_library),
+                                                onClick = { albumsSortMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                            ArtworkCircleAction(
+                                                icon = Icons.Rounded.MoreHoriz,
+                                                contentDescription = stringResource(R.string.more),
+                                                onClick = { albumsMoreMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                        }
+                                        AppRoute.LibrarySongs -> {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_songs),
+                                                onClick = { songsSortMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                            ArtworkCircleAction(
+                                                icon = Icons.Rounded.MoreHoriz,
+                                                contentDescription = stringResource(R.string.more),
+                                                onClick = { songsMoreMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                        }
+                                        AppRoute.LibraryMadeForYou -> {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_library),
+                                                onClick = { madeForYouSortMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                            ArtworkCircleAction(
+                                                icon = Icons.Rounded.MoreHoriz,
+                                                contentDescription = stringResource(R.string.more),
+                                                onClick = { madeForYouMoreMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                        }
+                                        AppRoute.LibraryGenres -> {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_library),
+                                                onClick = { genresSortMenuOpen = true },
+                                                hazeState = hazeState,
+                                            )
+                                        }
+                                        AppRoute.LibraryFolders -> {
+                                            ArtworkCircleAction(
+                                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_music),
+                                                onClick = { foldersSortMenuOpen = true },
+                                                hazeState = hazeState,
                                             )
                                         }
                                     }
                                 }
-                            }
-                            // Sort, only on an album or playlist page or a device
-                            // folder — an artist page has no single track list to
-                            // reorder. A folder's opens its own menu: its sort
-                            // orders, and list or grid for its tabs.
-                            //
-                            // Search and the overflow flank it, as the share and
-                            // "…" pair do on Apple Music's album page: the header
-                            // below is left with just the sleeve, the title and
-                            // Shuffle / Play / Add.
-                            if ((isReleaseDetail || isLocalDetail) && detail != null) {
-                                val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
-                                if (releaseSongs.isNotEmpty()) {
-                                    IconButton(onClick = { detailSearching = !detailSearching }) {
+                            } else {
+                                if (route is AppRoute.LibraryShowAll) {
+                                    Box {
+                                        IconButton(onClick = { librarySortMenuOpen = true }) {
+                                            Icon(
+                                                Icons.AutoMirrored.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_library),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = librarySortMenuOpen,
+                                            onDismissRequest = { librarySortMenuOpen = false },
+                                        ) {
+                                            LibrarySort.entries.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = { Text(option.localizedLabel()) },
+                                                    trailingIcon = if (option == librarySort) {
+                                                        { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                                    } else null,
+                                                    onClick = {
+                                                        AppSettings.setLibrarySort(option)
+                                                        librarySortMenuOpen = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                // Sort, only on an album or playlist page or a device
+                                // folder — an artist page has no single track list to
+                                // reorder. A folder's opens its own menu: its sort
+                                // orders, and list or grid for its tabs.
+                                //
+                                // Search and the overflow flank it, as the share and
+                                // "…" pair do on Apple Music's album page: the header
+                                // below is left with just the sleeve, the title and
+                                // Shuffle / Play / Add.
+                                if ((isReleaseDetail || isLocalDetail) && detail != null) {
+                                    val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
+                                    if (releaseSongs.isNotEmpty()) {
+                                        IconButton(onClick = { detailSearching = !detailSearching }) {
+                                            Icon(
+                                                if (detailSearching) Icons.Rounded.Close else MelodriftIcons.Search,
+                                                contentDescription = stringResource(
+                                                    if (detailSearching) R.string.close_search else R.string.search_this_list,
+                                                ),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { if (isLocalDetail) folderMenuOpen = true else songSortMenuOpen = true },
+                                    ) {
                                         Icon(
-                                            if (detailSearching) Icons.Rounded.Close else MelodriftIcons.Search,
+                                            Icons.AutoMirrored.Rounded.Sort,
                                             contentDescription = stringResource(
-                                                if (detailSearching) R.string.close_search else R.string.search_this_list,
+                                                if (isLocalDetail) R.string.sort_music else R.string.sort_songs,
                                             ),
                                             tint = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
+                                    if (isReleaseDetail && releaseSongs.isNotEmpty()) {
+                                        IconButton(
+                                            modifier = Modifier.menuAnchor(),
+                                            onClick = {
+                                                openBrowseMenu(BrowseTarget(
+                                                    browseId = detail.browseId,
+                                                    title = detail.title,
+                                                    subtitle = detail.subtitle,
+                                                    thumbnailUrl = detail.thumbnailUrl,
+                                                    type = detail.type,
+                                                    songs = releaseSongs.sortedForDetail(songSort).map { song ->
+                                                        if (detail.type == BrowseType.ALBUM) {
+                                                            song.copy(albumName = song.albumName ?: detail.title)
+                                                        } else {
+                                                            song
+                                                        }
+                                                    },
+                                                    fromCard = false,
+                                                ))
+                                            },
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.MoreHoriz,
+                                                contentDescription = stringResource(R.string.more),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
                                 }
-                                // The menu itself is [FrostedSortMenu], composed
-                                // with the app's other frosted overlays further
-                                // down — in the main hierarchy, where the haze
-                                // can see the content it blurs.
-                                IconButton(
-                                    onClick = { if (isLocalDetail) folderMenuOpen = true else songSortMenuOpen = true },
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.Sort,
-                                        contentDescription = stringResource(
-                                            if (isLocalDetail) R.string.sort_music else R.string.sort_songs,
-                                        ),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                if (isReleaseDetail && releaseSongs.isNotEmpty()) {
-                                    // The page's own tracks, in the order the page
-                                    // shows them, so the sheet has them already and
-                                    // Play, Shuffle and Open are the buttons beside
-                                    // the one that opened it rather than rows on it.
-                                    // Download lives in the sheet too — and the
-                                    // tracks arrive stamped with the album they came
-                                    // off, which is what the download record groups
-                                    // them under.
+                                val localArtistDetail = detail.takeIf { isLocalArtistDetail }
+                                if (localArtistDetail != null) {
+                                    val artistSongs = (localArtistDetail.songs as? UiState.Success)?.data.orEmpty()
                                     IconButton(
                                         modifier = Modifier.menuAnchor(),
                                         onClick = {
-                                            openBrowseMenu(BrowseTarget(
-                                                browseId = detail.browseId,
-                                                title = detail.title,
-                                                subtitle = detail.subtitle,
-                                                thumbnailUrl = detail.thumbnailUrl,
-                                                type = detail.type,
-                                                songs = releaseSongs.sortedForDetail(songSort).map { song ->
-                                                    if (detail.type == BrowseType.ALBUM) {
-                                                        song.copy(albumName = song.albumName ?: detail.title)
-                                                    } else {
-                                                        song
-                                                    }
-                                                },
-                                                 fromCard = false,
-                                             ))
-                                         },
-                                     ) {
-                                         Icon(
-                                             Icons.Rounded.MoreHoriz,
-                                             contentDescription = stringResource(R.string.more),
-                                             tint = MaterialTheme.colorScheme.onSurface,
-                                         )
-                                     }
-                                 }
-                             }
-                             // Not on a release page, whose pill already carries
-                             // three of its own controls — Apple Music leaves the
-                             // profile off its album pages too.
-                             if (!isReleaseDetail) TopBarSettingsButton(
-                                onClick = { navigator.push(AppRoute.Settings) },
-                                profile = profile,
-                                standalone = standaloneProfileAvatar,
-                            )
+                                            openBrowseMenu(
+                                                BrowseTarget(
+                                                    browseId = localArtistDetail.browseId,
+                                                    title = localArtistDetail.title,
+                                                    subtitle = localArtistDetail.subtitle,
+                                                    thumbnailUrl = localArtistDetail.thumbnailUrl,
+                                                    type = BrowseType.ARTIST,
+                                                    songs = artistSongs,
+                                                    fromCard = false,
+                                                ),
+                                            )
+                                        },
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.MoreHoriz,
+                                            contentDescription = stringResource(R.string.more),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                                // Not on a release page, whose pill already carries
+                                // three of its own controls — Apple Music leaves the
+                                // profile off its album pages too.
+                                if (!isReleaseDetail) TopBarSettingsButton(
+                                    onClick = { navigator.push(AppRoute.Settings) },
+                                    profile = profile,
+                                    standalone = standaloneProfileAvatar,
+                                )
+                            }
                         }
                     },
                 )
@@ -3592,7 +4183,12 @@ private fun MelodriftApp(
             val pinnableId = target.browseId?.takeIf {
                 target.type == BrowseType.PLAYLIST &&
                     !OfflinePlaylists.isLikedPage(it) &&
-                    !it.startsWith(LocalGroups.PREFIX)
+                    !it.startsWith(LocalGroups.PREFIX) &&
+                    !LocalMadeForYou.isMadeForYouMix(it)
+            }
+            val artistPictureName = target.title.takeIf {
+                target.type == BrowseType.ARTIST &&
+                    target.browseId?.let(LocalGroups::isArtist) == true
             }
             // One of the offline player's own playlists, which are the user's
             // to rename and delete — all but Liked, which is the app's.
@@ -3687,6 +4283,23 @@ private fun MelodriftApp(
                         OfflinePlaylists.delete(p.browseId)
                     }
                 },
+                onChooseArtistPicture = artistPictureName?.let { name ->
+                    {
+                        browseActions = null
+                        pendingArtistPictureName = name
+                        pickArtistPictureLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    }
+                },
+                onRemoveArtistPicture = artistPictureName
+                    ?.takeIf { LocalArtistPictureStore.hasCustomPicture(it, artistPictures) }
+                    ?.let { name ->
+                        {
+                            browseActions = null
+                            viewModel.removeCustomArtistPicture(name)
+                        }
+                    },
             )
         }
         // In a recompose scope of its own, as the track menu's is.
@@ -3814,6 +4427,191 @@ private fun MelodriftApp(
                     folderMenuOpen = false
                 },
                 onDismiss = { folderMenuOpen = false },
+            )
+        }
+
+        if (playlistsSortMenuOpen) {
+            BackHandler { playlistsSortMenuOpen = false }
+            PlaylistsSortMenuOverlay(
+                hazeState = hazeState,
+                selected = playlistsSort,
+                onSelect = { option ->
+                    AppSettings.setPlaylistsSort(option)
+                    playlistsSortMenuOpen = false
+                },
+                onDismiss = { playlistsSortMenuOpen = false },
+            )
+        }
+
+        if (playlistsMoreMenuOpen) {
+            BackHandler { playlistsMoreMenuOpen = false }
+            PlaylistsMoreMenuOverlay(
+                hazeState = hazeState,
+                showReplay = showReplayInPlaylists,
+                onToggleShowReplay = { AppSettings.setShowReplayInPlaylists(!showReplayInPlaylists) },
+                onCreatePlaylist = { creatingOfflinePlaylist = true },
+                onDismiss = { playlistsMoreMenuOpen = false },
+            )
+        }
+
+        if (artistsSortMenuOpen) {
+            BackHandler { artistsSortMenuOpen = false }
+            ArtistsSortMenuOverlay(
+                hazeState = hazeState,
+                selected = artistsSort,
+                onSelect = { option ->
+                    AppSettings.setArtistsSort(option)
+                    artistsSortMenuOpen = false
+                },
+                onDismiss = { artistsSortMenuOpen = false },
+            )
+        }
+
+        if (albumsSortMenuOpen) {
+            BackHandler { albumsSortMenuOpen = false }
+            AlbumsSortMenuOverlay(
+                hazeState = hazeState,
+                selected = albumsSort,
+                onSelect = { option ->
+                    AppSettings.setAlbumsSort(option)
+                    albumsSortMenuOpen = false
+                },
+                onDismiss = { albumsSortMenuOpen = false },
+            )
+        }
+
+        if (albumsMoreMenuOpen) {
+            BackHandler { albumsMoreMenuOpen = false }
+            val albumPlayableSongs = remember(librarySongs, localYearsByKey, albumsSort) {
+                LocalLibraryCatalog.sortAlbums(
+                    items = LocalLibraryCatalog.buildAlbumEntries(librarySongs, localYearsByKey),
+                    sort = albumsSort,
+                ).flatMap { it.group.songs }.distinctBy(LocalLibraryCatalog::songKey)
+            }
+            AlbumsMoreMenuOverlay(
+                hazeState = hazeState,
+                viewType = albumsViewType,
+                onToggleViewType = {
+                    val next = if (albumsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
+                    AppSettings.setAlbumsViewType(next)
+                },
+                onPlayAll = {
+                    if (albumPlayableSongs.isNotEmpty()) {
+                        QueueShuffle.disableForNextQueue()
+                        playFrom(albumPlayableSongs, 0, QueueSource(albumsLabel, PlaybackSourceType.BROWSE, "local:all"))
+                    }
+                },
+                onShuffleAll = {
+                    if (albumPlayableSongs.isNotEmpty()) {
+                        QueueShuffle.enableForNextQueue()
+                        playFrom(
+                            albumPlayableSongs,
+                            albumPlayableSongs.indices.random(),
+                            QueueSource(albumsLabel, PlaybackSourceType.BROWSE, "local:all"),
+                        )
+                    }
+                },
+                onDismiss = { albumsMoreMenuOpen = false },
+            )
+        }
+
+        if (songsSortMenuOpen) {
+            BackHandler { songsSortMenuOpen = false }
+            SongsSortMenuOverlay(
+                hazeState = hazeState,
+                selected = songsSort,
+                onSelect = { option ->
+                    AppSettings.setSongsSort(option)
+                    songsSortMenuOpen = false
+                },
+                onDismiss = { songsSortMenuOpen = false },
+            )
+        }
+
+        if (songsMoreMenuOpen) {
+            BackHandler { songsMoreMenuOpen = false }
+            val songActionList = remember(librarySongs, songsSort, songsFavouritesOnly, offlineLiked, localPlayCountsByKey) {
+                LocalLibraryCatalog.filterAndSortSongs(
+                    songs = librarySongs,
+                    sort = songsSort,
+                    favouritesOnly = songsFavouritesOnly,
+                    likedUris = offlineLiked,
+                    playsByKey = localPlayCountsByKey,
+                )
+            }
+            SongsMoreMenuOverlay(
+                hazeState = hazeState,
+                favouritesOnly = songsFavouritesOnly,
+                onToggleFavouritesOnly = { AppSettings.setSongsFavouritesOnly(!songsFavouritesOnly) },
+                onPlayAll = {
+                    if (songActionList.isNotEmpty()) {
+                        QueueShuffle.disableForNextQueue()
+                        playFrom(songActionList, 0, QueueSource(songsLabel, PlaybackSourceType.BROWSE, "local:all"))
+                    }
+                },
+                onShuffleAll = {
+                    if (songActionList.isNotEmpty()) {
+                        QueueShuffle.enableForNextQueue()
+                        playFrom(
+                            songActionList,
+                            songActionList.indices.random(),
+                            QueueSource(songsLabel, PlaybackSourceType.BROWSE, "local:all"),
+                        )
+                    }
+                },
+                onDismiss = { songsMoreMenuOpen = false },
+            )
+        }
+
+        if (madeForYouSortMenuOpen) {
+            BackHandler { madeForYouSortMenuOpen = false }
+            MadeForYouSortMenuOverlay(
+                hazeState = hazeState,
+                selected = madeForYouSort,
+                onSelect = { option ->
+                    AppSettings.setMadeForYouSort(option)
+                    madeForYouSortMenuOpen = false
+                },
+                onDismiss = { madeForYouSortMenuOpen = false },
+            )
+        }
+
+        if (madeForYouMoreMenuOpen) {
+            BackHandler { madeForYouMoreMenuOpen = false }
+            MadeForYouMoreMenuOverlay(
+                hazeState = hazeState,
+                onRefresh = { viewModel.loadLibrarySongs() },
+                onOpenReplay = {
+                    replayLandingPage = ReplayStoryPage.INTRO
+                    navigator.push(AppRoute.Replay)
+                },
+                onDismiss = { madeForYouMoreMenuOpen = false },
+            )
+        }
+
+        if (genresSortMenuOpen) {
+            BackHandler { genresSortMenuOpen = false }
+            GenresSortMenuOverlay(
+                hazeState = hazeState,
+                selected = genresSort,
+                onSelect = { option ->
+                    AppSettings.setGenresSort(option)
+                    genresSortMenuOpen = false
+                },
+                onDismiss = { genresSortMenuOpen = false },
+            )
+        }
+
+        if (foldersSortMenuOpen) {
+            BackHandler { foldersSortMenuOpen = false }
+            FoldersSortMenuOverlay(
+                hazeState = hazeState,
+                selected = foldersSort,
+                onSelect = { option ->
+                    AppSettings.setFoldersSort(option)
+                    foldersSortMenuOpen = false
+                },
+                onDismiss = { foldersSortMenuOpen = false },
             )
         }
 
@@ -4075,7 +4873,8 @@ private fun SongSort.localizedLabel(): String = when (this) {
 private fun String?.isDeviceFolder(): Boolean =
     this != null && startsWith("local:") &&
         !startsWith(LocalGroups.PREFIX) &&
-        !startsWith(OfflinePlaylists.PREFIX)
+        !startsWith(OfflinePlaylists.PREFIX) &&
+        !startsWith(LocalMadeForYou.PREFIX)
 
 /** `M:SS`/`H:MM:SS`, the same shape [String?.durationMillis] parses back. */
 private fun formatDurationText(ms: Long): String {

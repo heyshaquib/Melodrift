@@ -16,7 +16,7 @@ data class LocalGroup(
     /** The credit under the title: an album's artist, or blank. */
     val subtitle: String,
     val thumbnailUrl: String?,
-    /** [BrowseType.ALBUM], [BrowseType.PLAYLIST] for a playlist downloaded whole, [BrowseType.OTHER] for an artist. */
+    /** [BrowseType.ALBUM], [BrowseType.PLAYLIST] for a playlist/genre/directory, [BrowseType.ARTIST] for an artist. */
     val type: BrowseType,
     /** In the release's own order — see [sortedForAlbum]. */
     val songs: List<Song>,
@@ -42,6 +42,7 @@ object LocalGroups {
     private const val ALBUM = "album"
     private const val ARTIST = "artist"
     private const val FOLDER = "folder"
+    private const val GENRE = "genre"
 
     fun albumPageId(folderId: String, name: String): String = pageId(ALBUM, folderId, name)
 
@@ -50,13 +51,15 @@ object LocalGroups {
     /** One directory on the device, by its full path — see [foldersOf]. */
     fun directoryPageId(folderId: String, path: String): String = pageId(FOLDER, folderId, path)
 
+    fun genrePageId(folderId: String, genre: String): String = pageId(GENRE, folderId, genre)
+
     // `local:group:album:downloads:Some: Name` — the folder id is always
     // `local:<word>`, so only its word is stored and the name, which may hold
     // colons of its own, is everything after it.
     private fun pageId(kind: String, folderId: String, name: String) =
         "$PREFIX$kind:${folderId.removePrefix("local:")}:$name"
 
-    private val KINDS = setOf(ALBUM, ARTIST, FOLDER)
+    private val KINDS = setOf(ALBUM, ARTIST, FOLDER, GENRE)
 
     private class Parsed(val kind: String, val folderId: String, val name: String)
 
@@ -75,9 +78,9 @@ object LocalGroups {
         parse(browseId)?.let {
             when (it.kind) {
                 ALBUM -> BrowseType.ALBUM
-                // A directory is a list somebody put together by hand, which is
-                // what a playlist is too — and it plays like one.
-                FOLDER -> BrowseType.PLAYLIST
+                ARTIST -> BrowseType.ARTIST
+                // A directory or genre is a list of tracks — and plays like a playlist.
+                FOLDER, GENRE -> BrowseType.PLAYLIST
                 else -> BrowseType.OTHER
             }
         }
@@ -85,6 +88,10 @@ object LocalGroups {
     fun isArtist(browseId: String?): Boolean = parse(browseId)?.kind == ARTIST
 
     fun isDirectory(browseId: String?): Boolean = parse(browseId)?.kind == FOLDER
+
+    fun isGenre(browseId: String?): Boolean = parse(browseId)?.kind == GENRE
+
+    fun genreNameOf(browseId: String?): String? = parse(browseId)?.takeIf { it.kind == GENRE }?.name
 
     /** Splits credited artist strings (e.g. `"A, B & C"`) into individual local credits without breaking `"AC/DC"`. */
     fun splitArtistNames(credit: String?): List<String> {
@@ -102,17 +109,38 @@ object LocalGroups {
     )
 
     /** The rows of [folderSongs] the grouping [browseId] names, in the order its page lists them. */
-    fun songsOf(browseId: String, folderSongs: List<Song>): List<Song> {
+    fun songsOf(
+        browseId: String,
+        folderSongs: List<Song>,
+        genresByKey: Map<String, String> = emptyMap(),
+    ): List<Song> {
         val group = parse(browseId) ?: return emptyList()
         return when (group.kind) {
             ALBUM -> folderSongs.filter { it.albumName == group.name }.sortedForAlbum()
             FOLDER -> folderSongs.filter { it.directory() == group.name }.sortedByTitle()
+            GENRE -> folderSongs.filter { song ->
+                val rawGenre = genresByKey[song.localUri ?: song.videoId]
+                    ?: genresByKey[song.videoId]
+                    ?: return@filter false
+                splitGenreLabels(rawGenre).any { it.equals(group.name, ignoreCase = true) }
+            }.sortedByTitle()
             else -> folderSongs.filter { song ->
                 song.artist == group.name ||
                     splitArtistNames(song.artist).any { it.equals(group.name, ignoreCase = true) }
             }.sortedByTitle()
         }
     }
+
+    fun splitGenreLabels(raw: String?): List<String> {
+        val cleaned = raw?.trim().orEmpty()
+        if (cleaned.isEmpty()) return emptyList()
+        return cleaned.split(GENRE_SEPARATOR)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+    }
+
+    private val GENRE_SEPARATOR = Regex("""\s*[,;/]\s*""")
 
     /**
      * The Albums tab: groups songs by their embedded album tag.
@@ -173,14 +201,28 @@ object LocalGroups {
      * For a page opened by its id alone, such as from the player's "Playing
      * from", so it gets the same cover and credit as when its tab row opens it.
      */
-    fun groupOf(browseId: String, songs: List<Song>): LocalGroup? {
+    fun groupOf(
+        browseId: String,
+        songs: List<Song>,
+        genresByKey: Map<String, String> = emptyMap(),
+    ): LocalGroup? {
         val group = parse(browseId) ?: return null
         return when (group.kind) {
             ALBUM -> album(group.folderId, group.name, songs)
             FOLDER -> folder(group.folderId, group.name, songs)
+            GENRE -> genre(group.folderId, group.name, songs)
             else -> artist(group.folderId, group.name, songs)
         }
     }
+
+    private fun genre(folderId: String, name: String, songs: List<Song>) = LocalGroup(
+        browseId = genrePageId(folderId, name),
+        title = name,
+        subtitle = "",
+        thumbnailUrl = songs.firstNotNullOfOrNull { it.thumbnailUrl },
+        type = BrowseType.PLAYLIST,
+        songs = songs.sortedByTitle(),
+    )
 
     private fun album(folderId: String, name: String, songs: List<Song>) = LocalGroup(
         browseId = albumPageId(folderId, name),
@@ -195,8 +237,8 @@ object LocalGroups {
         browseId = artistPageId(folderId, name),
         title = name,
         subtitle = "",
-        thumbnailUrl = null,
-        type = BrowseType.OTHER,
+        thumbnailUrl = songs.firstNotNullOfOrNull { it.thumbnailUrl },
+        type = BrowseType.ARTIST,
         songs = songs.sortedByTitle(),
     )
 

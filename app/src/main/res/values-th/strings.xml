@@ -202,7 +202,7 @@
     <plurals name="log_copied_line_count">
         <item quantity="other">คัดลอกล็อกแล้ว · %1$d บรรทัด</item>
     </plurals>
-    <string name="like">ถูกใจ</string>
+    <string name="like">รายการโปรด</string>
     <string name="listening_history">ประวัติการฟัง</string>
     <string name="monthly_listeners">ผู้ฟังรายเดือน %1$s คน</string>
     <string name="no_playlists_yet">ยังไม่มีเพลย์ลิสต์ ใช้แถวด้านบนเพื่อสร้างเพลย์ลิสต์</string>
@@ -214,7 +214,7 @@
     <string name="pause_after_song">จะหยุดชั่วคราวเมื่อเพลงนี้จบ</string>
     <string name="pause_countdown">อีก %1$s จะหยุดเล่นชั่วคราว</string>
     <string name="playlist_name">ชื่อเพลย์ลิสต์</string>
-    <string name="remove_from_liked">นำออกจากเพลงที่ถูกใจ</string>
+    <string name="remove_from_liked">นำออกจากรายการโปรด</string>
     <string name="remove_from_playlist">นำออกจากเพลย์ลิสต์นี้</string>
     <string name="rename_playlist">เปลี่ยนชื่อเพลย์ลิสต์</string>
     <string name="reorder_songs">จัดลำดับเพลงใหม่</string>
@@ -363,15 +363,15 @@
 
     <string name="lyrics_offset">Lyrics offset</string>
 
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">เพลงโปรด</string>
 
     <string name="auto_empty_playlists_title">No playlists available</string>
 
     <string name="auto_empty_playlists_subtitle">สร้างเพลย์ลิสต์ใน Melodrift บนโทรศัพท์ของคุณ</string>
 
-    <string name="auto_empty_liked_title">No liked songs</string>
+    <string name="auto_empty_liked_title">ไม่มีเพลงโปรด</string>
 
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_subtitle">แตะรูปดาวบนเพลงเพื่อบันทึกไว้ที่นี่</string>
 
     <string name="auto_empty_offline_title">No offline songs</string>
 
@@ -597,7 +597,7 @@
     <string name="folder">โฟลเดอร์</string>
     <string name="no_local_folders">ไม่มีโฟลเดอร์ที่มีเพลง</string>
     <string name="offline_playlist_empty">เพลย์ลิสต์นี้ยังว่างอยู่ เพิ่มเพลงได้จากเมนูของเพลง</string>
-    <string name="offline_liked_empty">เพลงที่คุณถูกใจในอุปกรณ์นี้จะแสดงที่นี่</string>
+    <string name="offline_liked_empty">เพลงที่คุณติดดาวไว้บนอุปกรณ์นี้จะปรากฏที่นี่</string>
     <string name="saved_on_this_device">บันทึกไว้ในอุปกรณ์นี้</string>
     <string name="progressive_blur">เบลอแบบไล่ระดับ</string>
     <string name="glass_performance">ประสิทธิภาพกระจกที่ดีขึ้น</string>
@@ -912,4 +912,47 @@
         <item quantity="other">ฟังเพลงต่อเนื่อง %1$d วัน</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">จัดมาให้คุณ</string>
+    <string name="recently_added">เพิ่มล่าสุด</string>
+    <string name="search_in_playlists">ค้นหาในเพลย์ลิสต์</string>
+    <string name="search_in_artists">ค้นหาในศิลปิน</string>
+    <string name="search_in_albums">ค้นหาในอัลบั้ม</string>
+    <string name="search_in_songs">ค้นหาในเพลง</string>
+    <string name="search_in_made_for_you">ค้นหาในจัดมาให้คุณ</string>
+    <string name="search_in_genres">ค้นหาในแนวเพลง</string>
+    <string name="search_in_folders">ค้นหาในโฟลเดอร์</string>
+    <string name="edit_sections">แก้ไขส่วนต่างๆ</string>
+    <string name="library_done">เสร็จสิ้น</string>
+    <string name="library_genres">แนวเพลง</string>
+    <string name="library_folders">โฟลเดอร์</string>
+    <string name="library_songs">เพลง</string>
+    <string name="favourites_only">เฉพาะรายการโปรด</string>
+    <string name="show_replay_playlists">แสดงเพลย์ลิสต์ Replay</string>
+    <string name="sort_artist_ascending">ศิลปิน (A–Z)</string>
+    <string name="sort_album_ascending">อัลบั้ม (A–Z)</string>
+    <string name="sort_song_count">จำนวนเพลงมากสุด</string>
+    <string name="sort_album_count">จำนวนอัลบั้มมากสุด</string>
+    <string name="sort_most_played">เล่นบ่อยสุด</string>
+    <string name="sort_year_newest">ปีล่าสุด</string>
+    <string name="choose_artist_picture">เลือกรูปภาพศิลปิน</string>
+    <string name="remove_artist_picture">ลบรูปภาพศิลปิน</string>
+    <string name="artist_picture_failed">ไม่สามารถโหลดรูปภาพที่เลือกได้</string>
+    <string name="replay_all_time">Replay ตลอดกาล</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">สถานีของคุณ</string>
+    <string name="discovery_station_title">สถานีค้นพบเพลงใหม่</string>
+    <string name="shelf_listen_again">ฟังอีกครั้ง</string>
+    <string name="shelf_forgotten_favorites">เพลงโปรดที่ลืมเลือน</string>
+    <string name="updated_today">อัปเดตวันนี้</string>
+    <string name="grant_storage_permission">อนุญาตการเข้าถึงคลังเพลง</string>
+    <string name="library_empty_hint">เพิ่มไฟล์เพลงในอุปกรณ์ของคุณ หรือเลือกโฟลเดอร์เพลงในการตั้งค่า</string>
+    <string name="open_audio_file">เปิดไฟล์เสียง</string>
+    <string name="move_up">เลื่อนขึ้น</string>
+    <string name="move_down">เลื่อนลง</string>
+    <string name="refresh">รีเฟรช</string>
+    <string name="pinned">ปักหมุดแล้ว</string>
+    <plurals name="album_count_plural">
+        <item quantity="other">%1$d อัลบั้ม</item>
+    </plurals>
 </resources>

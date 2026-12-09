@@ -190,7 +190,7 @@
         <item quantity="one">लॉग कॉपी किया गया · %1$d लाइन</item>
         <item quantity="other">लॉग कॉपी किया गया · %1$d लाइनें</item>
     </plurals>
-    <string name="like">पसंद</string>
+    <string name="like">पसंदीदा</string>
     <string name="listening_history">सुनने का इतिहास</string>
     <string name="monthly_listeners">%1$s मासिक श्रोता</string>
     <string name="no_playlists_yet">अभी तक कोई प्लेलिस्ट नहीं है। एक बनाने के लिए ऊपर दी गई पंक्ति का इस्तेमाल करें।</string>
@@ -202,7 +202,7 @@
     <string name="pause_after_song">यह गाना खत्म होने पर रुक जाएगा</string>
     <string name="pause_countdown">प्लेबैक रुकने में %1$s बाकी</string>
     <string name="playlist_name">प्लेलिस्ट का नाम</string>
-    <string name="remove_from_liked">पसंदीदा संगीत से हटाएं</string>
+    <string name="remove_from_liked">पसंदीदा से हटाएँ</string>
     <string name="remove_from_playlist">इस प्लेलिस्ट से हटाएं</string>
     <string name="rename_playlist">प्लेलिस्ट का नाम बदलें</string>
     <string name="reorder_songs">गानों का क्रम बदलें</string>
@@ -436,15 +436,15 @@
 
     <string name="lyrics_offset">Lyrics offset</string>
 
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">पसंदीदा गाने</string>
 
     <string name="auto_empty_playlists_title">No playlists available</string>
 
     <string name="auto_empty_playlists_subtitle">अपने फ़ोन पर Melodrift में एक प्लेलिस्ट बनाएं</string>
 
-    <string name="auto_empty_liked_title">No liked songs</string>
+    <string name="auto_empty_liked_title">कोई पसंदीदा गाना नहीं</string>
 
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_subtitle">यहाँ सहेजने के लिए किसी गाने के स्टार पर टैप करें</string>
 
     <string name="auto_empty_offline_title">No offline songs</string>
 
@@ -624,7 +624,7 @@
     <string name="folder">फ़ोल्डर</string>
     <string name="no_local_folders">संगीत वाला कोई फ़ोल्डर नहीं</string>
     <string name="offline_playlist_empty">यह प्लेलिस्ट अभी खाली है। गानों के मेनू से उन्हें जोड़ें।</string>
-    <string name="offline_liked_empty">इस डिवाइस पर पसंद किए गए गाने यहाँ दिखेंगे</string>
+    <string name="offline_liked_empty">इस डिवाइस पर जिन गानों को आप पसंदीदा बनाएँगे वे यहाँ दिखेंगे</string>
     <string name="saved_on_this_device">इस डिवाइस पर सेव किया गया</string>
     <string name="progressive_blur">क्रमिक ब्लर</string>
     <string name="glass_performance">ग्लास के लिए बेहतर परफ़ॉर्मेंस</string>
@@ -954,4 +954,48 @@
         <item quantity="other">संगीत के साथ लगातार %1$d दिन</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">आपके लिए बनाए गए</string>
+    <string name="recently_added">हाल ही में जोड़े गए</string>
+    <string name="search_in_playlists">प्लेलिस्ट में खोजें</string>
+    <string name="search_in_artists">कलाकारों में खोजें</string>
+    <string name="search_in_albums">एल्बम में खोजें</string>
+    <string name="search_in_songs">गानों में खोजें</string>
+    <string name="search_in_made_for_you">आपके लिए बनाए गए में खोजें</string>
+    <string name="search_in_genres">शैलियों में खोजें</string>
+    <string name="search_in_folders">फ़ोल्डर में खोजें</string>
+    <string name="edit_sections">अनुभाग संपादित करें</string>
+    <string name="library_done">हो गया</string>
+    <string name="library_genres">शैलियाँ</string>
+    <string name="library_folders">फ़ोल्डर</string>
+    <string name="library_songs">गाने</string>
+    <string name="favourites_only">केवल पसंदीदा</string>
+    <string name="show_replay_playlists">Replay प्लेलिस्ट दिखाएँ</string>
+    <string name="sort_artist_ascending">कलाकार (A–Z)</string>
+    <string name="sort_album_ascending">एल्बम (A–Z)</string>
+    <string name="sort_song_count">सबसे अधिक गाने</string>
+    <string name="sort_album_count">सबसे अधिक एल्बम</string>
+    <string name="sort_most_played">सबसे अधिक बजाए गए</string>
+    <string name="sort_year_newest">नवीनतम वर्ष</string>
+    <string name="choose_artist_picture">कलाकार की तस्वीर चुनें</string>
+    <string name="remove_artist_picture">कलाकार की तस्वीर हटाएँ</string>
+    <string name="artist_picture_failed">चयनित तस्वीर लोड नहीं हो सकी</string>
+    <string name="replay_all_time">ऑल-टाइम Replay</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">आपका स्टेशन</string>
+    <string name="discovery_station_title">डिस्कवरी स्टेशन</string>
+    <string name="shelf_listen_again">फिर से सुनें</string>
+    <string name="shelf_forgotten_favorites">भुलाए गए पसंदीदा</string>
+    <string name="updated_today">आज अपडेट किया गया</string>
+    <string name="grant_storage_permission">लाइब्रेरी एक्सेस की अनुमति दें</string>
+    <string name="library_empty_hint">अपने डिवाइस पर संगीत फ़ाइलें जोड़ें या सेटिंग्स में कोई संगीत फ़ोल्डर चुनें।</string>
+    <string name="open_audio_file">ऑडियो फ़ाइल खोलें</string>
+    <string name="move_up">ऊपर ले जाएँ</string>
+    <string name="move_down">नीचे ले जाएँ</string>
+    <string name="refresh">रिफ्रेश करें</string>
+    <string name="pinned">पिन किया गया</string>
+    <plurals name="album_count_plural">
+        <item quantity="one">%1$d एल्बम</item>
+        <item quantity="other">%1$d एल्बम</item>
+    </plurals>
 </resources>

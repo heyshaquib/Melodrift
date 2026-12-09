@@ -26,7 +26,7 @@
     <string name="high_quality">高音質</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">インストゥルメンタル</string>
-    <string name="like">高評価</string>
+    <string name="like">お気に入り</string>
     <string name="mixing">ミキシング</string>
     <string name="lossless">ロスレス</string>
     <string name="lyrics_by">歌詞提供：%1$s</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">%1$s ラジオを再生中</string>
     <string name="queue">再生キュー</string>
-    <string name="remove_from_liked">高く評価した音楽から削除</string>
+    <string name="remove_from_liked">お気に入りから削除</string>
     <string name="remove_from_queue">再生キューから削除</string>
     <string name="repeat_all">すべてリピート</string>
     <string name="repeat_off">リピート: オフ</string>

@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.profile.LocalProfile
 import dev.heyshaquib.melodrift.ui.icons.SfIcons
@@ -379,9 +381,61 @@ private fun ArtworkPageBackButton(
     }
 }
 
+/** Circular floating control button matching [ArtworkPageBackButton] in Glass/Blur mode. */
+@Composable
+fun ArtworkCircleAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    hazeState: HazeState?,
+    modifier: Modifier = Modifier,
+) {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val contentColor = if (useLiquidGlass && !reduceDynamicBlur) {
+        glassContentColor()
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(TOP_CONTROL_SIZE)
+            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState)),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = contentColor,
+        )
+    }
+}
+
+/** Accent-filled Done checkmark circle shown in Mornye Library Edit Sections mode. */
+@Composable
+fun AccentDoneCircleButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(TOP_CONTROL_SIZE)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+}
+
 /** One shared pill for every action at the right of a floating top bar. */
 @Composable
-private fun ArtworkPageActions(
+fun ArtworkPageActions(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,

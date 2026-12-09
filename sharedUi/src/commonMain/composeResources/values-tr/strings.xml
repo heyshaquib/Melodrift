@@ -26,7 +26,7 @@
     <string name="high_quality">Yüksek kalite</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">Enstrümantal</string>
-    <string name="like">Beğen</string>
+    <string name="like">Favori</string>
     <string name="mixing">Miksleniyor</string>
     <string name="lossless">Kayıpsız</string>
     <string name="lyrics_by">Sözler: %1$s</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">%1$s Radyosu çalıyor</string>
     <string name="queue">Sıra</string>
-    <string name="remove_from_liked">Beğenilen Müzikten kaldır</string>
+    <string name="remove_from_liked">Favorilerden kaldır</string>
     <string name="remove_from_queue">Sıradan kaldır</string>
     <string name="repeat_all">Tümünü tekrarla</string>
     <string name="repeat_off">Tekrar kapalı</string>

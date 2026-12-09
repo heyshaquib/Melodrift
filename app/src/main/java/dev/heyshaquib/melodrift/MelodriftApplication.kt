@@ -76,6 +76,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
         ListeningStats.init(this)
         dev.heyshaquib.melodrift.data.stats.ListeningRhythmStore.init(this)
         dev.heyshaquib.melodrift.data.profile.LocalProfileStore.init(this)
+        dev.heyshaquib.melodrift.data.library.LocalArtistPictureStore.init(this)
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
             SingletonImageLoader.get(this).let { loader ->
                 loader.memoryCache?.clear()
@@ -88,6 +89,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components {
+                add(dev.heyshaquib.melodrift.ui.artwork.LocalAudioArtFetcher.Factory(this@MelodriftApplication))
                 add(SvgDecoder.Factory())
             }
             .memoryCache {

@@ -26,7 +26,7 @@
     <string name="high_quality">高品质</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">纯音乐</string>
-    <string name="like">喜欢</string>
+    <string name="like">收藏</string>
     <string name="mixing">混音中</string>
     <string name="lossless">无损</string>
     <string name="lyrics_by">歌词来自 %1$s</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">正在播放 %1$s 电台</string>
     <string name="queue">播放队列</string>
-    <string name="remove_from_liked">从喜欢的音乐中移除</string>
+    <string name="remove_from_liked">从喜爱歌曲中移除</string>
     <string name="remove_from_queue">从播放队列中移除</string>
     <string name="repeat_all">全部循环</string>
     <string name="repeat_off">循环已关闭</string>

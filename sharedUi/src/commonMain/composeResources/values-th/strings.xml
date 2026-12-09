@@ -26,7 +26,7 @@
     <string name="high_quality">คุณภาพสูง</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
     <string name="instrumental">บรรเลง</string>
-    <string name="like">ถูกใจ</string>
+    <string name="like">รายการโปรด</string>
     <string name="mixing">กำลังมิกซ์</string>
     <string name="lossless">ไม่สูญเสียคุณภาพ</string>
     <string name="lyrics_by">เนื้อเพลงโดย %1$s</string>
@@ -82,7 +82,7 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_radio">กำลังเล่นวิทยุ %1$s</string>
     <string name="queue">คิว</string>
-    <string name="remove_from_liked">นำออกจากเพลงที่ถูกใจ</string>
+    <string name="remove_from_liked">นำออกจากรายการโปรด</string>
     <string name="remove_from_queue">นำออกจากคิว</string>
     <string name="repeat_all">วนซ้ำทั้งหมด</string>
     <string name="repeat_off">ปิดวนซ้ำ</string>

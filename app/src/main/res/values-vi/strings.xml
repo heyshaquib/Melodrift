@@ -215,7 +215,7 @@
     <plurals name="log_copied_line_count">
         <item quantity="other">Đã sao chép nhật ký · %1$d dòng</item>
     </plurals>
-    <string name="like">Thích</string>
+    <string name="like">Yêu thích</string>
     <string name="listening_history">Lịch sử nghe</string>
     <string name="monthly_listeners">%1$s người nghe hàng tháng</string>
     <string name="no_playlists_yet">Chưa có danh sách phát nào. Dùng hàng bên trên để tạo danh sách phát.</string>
@@ -227,7 +227,7 @@
     <string name="pause_after_song">Sẽ tạm dừng khi hết bài hát này</string>
     <string name="pause_countdown">%1$s cho đến khi tạm dừng phát</string>
     <string name="playlist_name">Tên danh sách phát</string>
-    <string name="remove_from_liked">Xóa khỏi Nhạc đã thích</string>
+    <string name="remove_from_liked">Xóa khỏi Yêu thích</string>
     <string name="remove_from_playlist">Xóa khỏi danh sách phát này</string>
     <string name="rename_playlist">Đổi tên danh sách phát</string>
     <string name="reorder_songs">Sắp xếp lại bài hát</string>
@@ -389,15 +389,15 @@
 
     <string name="lyrics_offset">Lyrics offset</string>
 
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">Bài hát Yêu thích</string>
 
     <string name="auto_empty_playlists_title">No playlists available</string>
 
     <string name="auto_empty_playlists_subtitle">Tạo danh sách phát trong Melodrift trên điện thoại của bạn</string>
 
-    <string name="auto_empty_liked_title">No liked songs</string>
+    <string name="auto_empty_liked_title">Chưa có bài hát yêu thích</string>
 
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_subtitle">Chạm vào ngôi sao trên bài hát để lưu vào đây</string>
 
     <string name="auto_empty_offline_title">No offline songs</string>
 
@@ -584,7 +584,7 @@
     <string name="folder">Thư mục</string>
     <string name="no_local_folders">Không có thư mục nào chứa nhạc</string>
     <string name="offline_playlist_empty">Danh sách phát này vẫn trống. Thêm bài hát từ menu của chúng.</string>
-    <string name="offline_liked_empty">Các bài hát bạn thích trên thiết bị này sẽ hiện ở đây</string>
+    <string name="offline_liked_empty">Các bài hát bạn đánh dấu yêu thích trên thiết bị này sẽ hiện ở đây</string>
     <string name="saved_on_this_device">Đã lưu trên thiết bị này</string>
     <string name="progressive_blur">Làm mờ dần</string>
     <string name="glass_performance">Hiệu năng kính tốt hơn</string>
@@ -899,4 +899,47 @@
         <item quantity="other">%1$d ngày liên tiếp nghe nhạc</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">Dành cho bạn</string>
+    <string name="recently_added">Mới thêm gần đây</string>
+    <string name="search_in_playlists">Tìm trong Playlist</string>
+    <string name="search_in_artists">Tìm trong Nghệ sĩ</string>
+    <string name="search_in_albums">Tìm trong Album</string>
+    <string name="search_in_songs">Tìm trong Bài hát</string>
+    <string name="search_in_made_for_you">Tìm trong Dành cho bạn</string>
+    <string name="search_in_genres">Tìm trong Thể loại</string>
+    <string name="search_in_folders">Tìm trong Thư mục</string>
+    <string name="edit_sections">Sửa các mục</string>
+    <string name="library_done">Xong</string>
+    <string name="library_genres">Thể loại</string>
+    <string name="library_folders">Thư mục</string>
+    <string name="library_songs">Bài hát</string>
+    <string name="favourites_only">Chỉ mục yêu thích</string>
+    <string name="show_replay_playlists">Hiển thị playlist Replay</string>
+    <string name="sort_artist_ascending">Nghệ sĩ (A–Z)</string>
+    <string name="sort_album_ascending">Album (A–Z)</string>
+    <string name="sort_song_count">Nhiều bài hát nhất</string>
+    <string name="sort_album_count">Nhiều album nhất</string>
+    <string name="sort_most_played">Nghe nhiều nhất</string>
+    <string name="sort_year_newest">Năm mới nhất</string>
+    <string name="choose_artist_picture">Chọn ảnh nghệ sĩ</string>
+    <string name="remove_artist_picture">Xóa ảnh nghệ sĩ</string>
+    <string name="artist_picture_failed">Không thể tải hình ảnh đã chọn</string>
+    <string name="replay_all_time">Replay Mọi thời đại</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">Đài của bạn</string>
+    <string name="discovery_station_title">Đài Khám phá</string>
+    <string name="shelf_listen_again">Nghe lại</string>
+    <string name="shelf_forgotten_favorites">Yêu thích bị lãng quên</string>
+    <string name="updated_today">Cập nhật hôm nay</string>
+    <string name="grant_storage_permission">Cho phép truy cập thư viện</string>
+    <string name="library_empty_hint">Thêm tệp nhạc trên thiết bị hoặc chọn thư mục nhạc trong Cài đặt.</string>
+    <string name="open_audio_file">Mở tệp âm thanh</string>
+    <string name="move_up">Di chuyển lên</string>
+    <string name="move_down">Di chuyển xuống</string>
+    <string name="refresh">Làm mới</string>
+    <string name="pinned">Đã ghim</string>
+    <plurals name="album_count_plural">
+        <item quantity="other">%1$d album</item>
+    </plurals>
 </resources>

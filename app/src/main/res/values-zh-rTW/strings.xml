@@ -186,7 +186,7 @@
     <plurals name="log_copied_line_count">
         <item quantity="other">日誌已複製 · %1$d 行</item>
     </plurals>
-    <string name="like">喜歡</string>
+    <string name="like">收藏</string>
     <string name="listening_history">收聽記錄</string>
     <string name="monthly_listeners">%1$s 位月度聽眾</string>
     <string name="no_playlists_yet">還沒有播放列表，使用上方的選項建立一個吧。</string>
@@ -198,7 +198,7 @@
     <string name="pause_after_song">這首歌結束後暫停</string>
     <string name="pause_countdown">還有 %1$s 播放將暫停</string>
     <string name="playlist_name">播放列表名稱</string>
-    <string name="remove_from_liked">從喜歡的音樂中移除</string>
+    <string name="remove_from_liked">從喜愛歌曲中移除</string>
     <string name="remove_from_playlist">從此播放列表中移除</string>
     <string name="rename_playlist">重新命名播放列表</string>
     <string name="reorder_songs">重新排序歌曲</string>
@@ -425,15 +425,15 @@
 
     <string name="lyrics_offset">Lyrics offset</string>
 
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">喜愛歌曲</string>
 
     <string name="auto_empty_playlists_title">No playlists available</string>
 
     <string name="auto_empty_playlists_subtitle">請在手機上的 Melodrift 建立播放清單</string>
 
-    <string name="auto_empty_liked_title">No liked songs</string>
+    <string name="auto_empty_liked_title">沒有喜愛歌曲</string>
 
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_subtitle">點一下歌曲上的星號即可將歌曲儲存在此</string>
 
     <string name="auto_empty_offline_title">No offline songs</string>
 
@@ -611,7 +611,7 @@
     <string name="folder">資料夾</string>
     <string name="no_local_folders">沒有包含音樂的資料夾</string>
     <string name="offline_playlist_empty">這個播放清單還是空的。可從歌曲選單中加入。</string>
-    <string name="offline_liked_empty">你在這部裝置上喜歡的歌曲會顯示在這裡</string>
+    <string name="offline_liked_empty">你在這部裝置上標記為喜愛的歌曲會顯示在這裡</string>
     <string name="saved_on_this_device">已儲存在這部裝置上</string>
     <string name="progressive_blur">漸進模糊</string>
     <string name="glass_performance">提升玻璃效能</string>
@@ -926,4 +926,47 @@
         <item quantity="other">連續 %1$d 天收聽音樂</item>
     </plurals>
     <!-- End Mornye Local Profile -->
+    <string name="made_for_you">專屬於你</string>
+    <string name="recently_added">最近加入</string>
+    <string name="search_in_playlists">搜尋播放清單</string>
+    <string name="search_in_artists">搜尋藝人</string>
+    <string name="search_in_albums">搜尋專輯</string>
+    <string name="search_in_songs">搜尋歌曲</string>
+    <string name="search_in_made_for_you">搜尋專屬於你</string>
+    <string name="search_in_genres">搜尋類型</string>
+    <string name="search_in_folders">搜尋資料夾</string>
+    <string name="edit_sections">編輯項目</string>
+    <string name="library_done">完成</string>
+    <string name="library_genres">音樂類型</string>
+    <string name="library_folders">資料夾</string>
+    <string name="library_songs">歌曲</string>
+    <string name="favourites_only">僅限喜愛項目</string>
+    <string name="show_replay_playlists">顯示 Replay 播放清單</string>
+    <string name="sort_artist_ascending">藝人 (A–Z)</string>
+    <string name="sort_album_ascending">專輯 (A–Z)</string>
+    <string name="sort_song_count">歌曲數最多</string>
+    <string name="sort_album_count">專輯數最多</string>
+    <string name="sort_most_played">最常播放</string>
+    <string name="sort_year_newest">最新年份</string>
+    <string name="choose_artist_picture">選擇藝人圖片</string>
+    <string name="remove_artist_picture">移除藝人圖片</string>
+    <string name="artist_picture_failed">無法載入所選圖片</string>
+    <string name="replay_all_time">歷來 Replay</string>
+    <string name="replay_year_title">Replay %1$d</string>
+    <string name="melodrift_replay">Melodrift Replay</string>
+    <string name="personal_station_title">個人電台</string>
+    <string name="discovery_station_title">探索電台</string>
+    <string name="shelf_listen_again">重溫經典</string>
+    <string name="shelf_forgotten_favorites">遺忘的最愛</string>
+    <string name="updated_today">今日更新</string>
+    <string name="grant_storage_permission">允許存取資料庫</string>
+    <string name="library_empty_hint">在裝置中加入音樂檔案，或在「設定」中選擇音樂資料夾。</string>
+    <string name="open_audio_file">開啟音訊檔案</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
+    <string name="refresh">重新整理</string>
+    <string name="pinned">已釘選</string>
+    <plurals name="album_count_plural">
+        <item quantity="other">%1$d 張專輯</item>
+    </plurals>
 </resources>

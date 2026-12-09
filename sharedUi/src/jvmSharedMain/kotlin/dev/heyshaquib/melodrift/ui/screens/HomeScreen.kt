@@ -57,10 +57,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storage
 import dev.heyshaquib.melodrift.ui.icons.MelodriftIcons
 import coil3.compose.AsyncImage
@@ -961,11 +961,25 @@ internal fun ShelfCard(
                 trackKey = "local:smb",
                 icon = Icons.Rounded.Storage,
             )
-            "local:offline:liked" -> ServiceCard(
-                colors = listOf(Color(0xFF6A1B9A), Color(0xFFE91E63)),
-                trackKey = "local:offline:liked",
-                icon = Icons.Rounded.Favorite,
-            )
+            "local:offline:liked" -> {
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(shape)
+                        .thumbnailBorder(shape)
+                        .background(Color(0xFFF2F2F7)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = Color(0xFFFA2D48),
+                        modifier = Modifier.size(56.dp),
+                    )
+                }
+            }
             else -> {
                 Box(
                     modifier = Modifier

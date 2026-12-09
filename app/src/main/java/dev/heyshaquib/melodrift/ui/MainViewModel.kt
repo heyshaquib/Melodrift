@@ -9,8 +9,13 @@ import androidx.lifecycle.viewModelScope
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
 import dev.heyshaquib.melodrift.data.LocalHomeFeed
+import dev.heyshaquib.melodrift.data.library.LocalArtistPictureStore
+import dev.heyshaquib.melodrift.data.library.LocalMadeForYou
+import dev.heyshaquib.melodrift.data.library.MadeForYouEntry
 import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.toSong
+import dev.heyshaquib.melodrift.data.profile.LocalProfileStore
+import dev.heyshaquib.melodrift.data.stats.ReplayPeriod
 import dev.heyshaquib.melodrift.data.model.TopPick
 import dev.heyshaquib.melodrift.data.stats.ListeningStats
 import dev.heyshaquib.melodrift.data.lyrics.EmbeddedLyrics
@@ -93,6 +98,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Every track in the Local Music library, read for on-device Search. */
     private val _librarySongs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
+    val librarySongs: StateFlow<UiState<List<Song>>> = _librarySongs.asStateFlow()
+
+    private val _localYearsByKey = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val localYearsByKey: StateFlow<Map<String, Int>> = _localYearsByKey.asStateFlow()
+
+    private val _localGenresByKey = MutableStateFlow<Map<String, String>>(emptyMap())
+    val localGenresByKey: StateFlow<Map<String, String>> = _localGenresByKey.asStateFlow()
+
+    private val _localPlayCountsByKey = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val localPlayCountsByKey: StateFlow<Map<String, Int>> = _localPlayCountsByKey.asStateFlow()
+
+    private val _madeForYou = MutableStateFlow<List<MadeForYouEntry>>(emptyList())
+    val madeForYou: StateFlow<List<MadeForYouEntry>> = _madeForYou.asStateFlow()
 
     /**
      * Local search results matching [query]. Null while the query is blank.
@@ -710,6 +728,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        viewModelScope.launch {
+            combine(
+                _librarySongs,
+                OfflinePlaylists.playlists,
+                LocalIndexStore.indexRevision,
+                ListeningStats.changeVersion,
+                LocalProfileStore.profile,
+            ) { songsState, playlists, _, _, profile ->
+                CatalogInputs(songsState, playlists, profile.name)
+            }.collect { inputs ->
+                refreshLocalCatalogMetadata(inputs.songsState, inputs.playlists, inputs.ownerName)
+            }
+        }
+    }
+
+    private data class CatalogInputs(
+        val songsState: UiState<List<Song>>,
+        val playlists: List<dev.heyshaquib.melodrift.data.OfflinePlaylist>,
+        val ownerName: String,
+    )
+
+    private suspend fun refreshLocalCatalogMetadata(
+        songsState: UiState<List<Song>>,
+        playlists: List<dev.heyshaquib.melodrift.data.OfflinePlaylist>,
+        ownerName: String,
+    ) {
+        val songs = (songsState as? UiState.Success)?.data.orEmpty()
+        withContext(Dispatchers.IO) {
+            val years = HashMap<String, Int>()
+            LocalIndexStore.indexedTracks().forEach { entity ->
+                val y = entity.year?.takeIf { it > 0 } ?: return@forEach
+                years[entity.trackKey] = y
+            }
+            val genres = LocalIndexStore.allGenresByKey()
+            val stats = ListeningStats.recentTrackStats(limit = 500)
+            val plays = HashMap<String, Int>(stats.size * 2)
+            stats.forEach { stat ->
+                if (stat.plays > 0) {
+                    plays[stat.trackKey] = stat.plays
+                }
+            }
+            val res = getApplication<Application>().resources
+            val catalog = LocalMadeForYou.buildCatalog(
+                librarySongs = songs,
+                playlists = playlists,
+                likedKeys = OfflinePlaylists.liked.value,
+                ownerName = ownerName,
+                replayAllTimeTitle = res.getString(R.string.replay_all_time),
+                replayYearTitle = { year -> res.getString(R.string.replay_year_title, year) },
+                replaySubtitle = res.getString(R.string.melodrift_replay),
+                yourStationTitle = res.getString(R.string.personal_station_title),
+                discoveryTitle = res.getString(R.string.discovery_station_title),
+                listenAgainTitle = res.getString(R.string.shelf_listen_again),
+                forgottenFavoritesTitle = res.getString(R.string.shelf_forgotten_favorites),
+                updatedTodayLabel = res.getString(R.string.updated_today),
+            )
+            _localYearsByKey.value = years
+            _localGenresByKey.value = genres
+            _localPlayCountsByKey.value = plays
+            _madeForYou.value = catalog
+        }
     }
 
     private var topPickQueues: Map<String, List<Song>> = emptyMap()
@@ -990,6 +1069,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fun browseTypeOf(browseId: String, fallback: BrowseType = BrowseType.OTHER): BrowseType = when {
             browseId.startsWith(LocalGroups.PREFIX) -> LocalGroups.typeOf(browseId) ?: fallback
             browseId.startsWith(OfflinePlaylists.PREFIX) -> BrowseType.PLAYLIST
+            browseId.startsWith(LocalMadeForYou.PREFIX) -> BrowseType.PLAYLIST
             browseId.startsWith("UC") -> BrowseType.ARTIST
             browseId.startsWith("MPREb") || browseId.startsWith("VLOLAK") || browseId.startsWith("OLAK") -> BrowseType.ALBUM
             browseId.startsWith("VL") || browseId.startsWith("PL") -> BrowseType.PLAYLIST
@@ -1024,10 +1104,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             OfflinePlaylists.get(browseId)?.let { name = it.title }
             val local = localPageState(browseId)
             if (local is UiState.Success) {
-                val group = LocalGroups.groupOf(browseId, local.data)
-                if (name == null && group != null && group.title.isNotBlank()) name = group.title
-                if (thumbnailUrl == null) artwork = group?.thumbnailUrl
-                if (subtitle.isBlank()) credit = group?.subtitle?.ifBlank { null }
+                if (LocalMadeForYou.isMadeForYouMix(browseId)) {
+                    val mix = _madeForYou.value.firstOrNull { it.browseId == browseId }
+                    if (name == null) name = mix?.title
+                    if (credit == null) credit = mix?.subtitle?.ifBlank { null }
+                    if (thumbnailUrl == null) artwork = mix?.firstArtworkUrl
+                } else {
+                    val group = LocalGroups.groupOf(browseId, local.data, LocalIndexStore.allGenresByKey())
+                    if (name == null && group != null && group.title.isNotBlank()) name = group.title
+                    if (thumbnailUrl == null) {
+                        artwork = if (LocalGroups.isArtist(browseId)) {
+                            LocalArtistPictureStore.resolveArtwork(
+                                artistName = name ?: title,
+                                songs = local.data,
+                            )
+                        } else {
+                            group?.thumbnailUrl
+                        }
+                    }
+                    if (subtitle.isBlank()) credit = group?.subtitle?.ifBlank { null }
+                }
             }
             val state = local ?: UiState.Error(text(R.string.no_tracks_here))
             _detailStack.value = _detailStack.value.map {
@@ -1053,14 +1149,75 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun openLocalGroup(group: LocalGroup) {
         if (_detailStack.value.lastOrNull()?.browseId == group.browseId) return
+        val resolvedArt = if (LocalGroups.isArtist(group.browseId)) {
+            LocalArtistPictureStore.resolveArtwork(group.title, group.songs) ?: group.thumbnailUrl
+        } else {
+            group.thumbnailUrl
+        }
         _detailStack.value += DetailPage(
             browseId = group.browseId,
             title = group.title,
             subtitle = group.subtitle,
-            thumbnailUrl = group.thumbnailUrl,
+            thumbnailUrl = resolvedArt,
             songs = if (group.songs.isEmpty()) UiState.Error(text(R.string.no_tracks_here)) else UiState.Success(group.songs),
             type = group.type,
         )
+    }
+
+    fun openMadeForYouMix(entry: MadeForYouEntry) {
+        if (_detailStack.value.lastOrNull()?.browseId == entry.browseId) return
+        _detailStack.value += DetailPage(
+            browseId = entry.browseId,
+            title = entry.title,
+            subtitle = entry.subtitle,
+            thumbnailUrl = entry.firstArtworkUrl,
+            songs = if (entry.songs.isEmpty()) UiState.Error(text(R.string.no_tracks_here)) else UiState.Success(entry.songs),
+            type = BrowseType.PLAYLIST,
+        )
+    }
+
+    fun setCustomArtistPicture(artistName: String, uri: Uri) {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val result = runCatching {
+                val png = LocalArtistPictureStore.loadAndNormalizeUri(ctx, uri)
+                LocalArtistPictureStore.setCustomPicture(artistName, png)
+            }
+            result.onSuccess { file ->
+                val fileUri = "file://${file.absolutePath}"
+                val targetId = LocalGroups.artistPageId("local:all", artistName)
+                _detailStack.value = _detailStack.value.map { page ->
+                    if (page.browseId.equals(targetId, ignoreCase = true) ||
+                        (LocalGroups.isArtist(page.browseId) && page.title.equals(artistName, ignoreCase = true))
+                    ) {
+                        page.copy(thumbnailUrl = fileUri)
+                    } else {
+                        page
+                    }
+                }
+            }.onFailure {
+                Toast.makeText(ctx, text(R.string.artist_picture_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun removeCustomArtistPicture(artistName: String) {
+        viewModelScope.launch {
+            LocalArtistPictureStore.removeCustomPicture(artistName)
+            val fallbackSongs = (_librarySongs.value as? UiState.Success)?.data.orEmpty()
+            val targetId = LocalGroups.artistPageId("local:all", artistName)
+            val fallbackArt = LocalGroups.songsOf(targetId, fallbackSongs)
+                .firstNotNullOfOrNull { it.thumbnailUrl }
+            _detailStack.value = _detailStack.value.map { page ->
+                if (page.browseId.equals(targetId, ignoreCase = true) ||
+                    (LocalGroups.isArtist(page.browseId) && page.title.equals(artistName, ignoreCase = true))
+                ) {
+                    page.copy(thumbnailUrl = fallbackArt)
+                } else {
+                    page
+                }
+            }
+        }
     }
 
     /** Renames an open page in place — a device playlist, whose title is the store's. */
@@ -1091,9 +1248,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 text(if (playlist.isLiked) R.string.offline_liked_empty else R.string.offline_playlist_empty)
             }
         }
+        if (LocalMadeForYou.isMadeForYouMix(browseId)) {
+            val cached = _madeForYou.value.firstOrNull { it.browseId == browseId }
+            if (cached != null) {
+                return nonEmpty(cached.songs) { text(R.string.no_tracks_here) }
+            }
+            val songs = (_librarySongs.value as? UiState.Success)?.data
+                ?: withContext(Dispatchers.IO) {
+                    if (LocalMediaRepository.hasStoragePermission(context)) {
+                        runCatching { LocalMediaRepository.getLocalMusic(context) }.getOrDefault(emptyList())
+                    } else {
+                        emptyList()
+                    }
+                }
+            val resolved = LocalMadeForYou.resolveMix(
+                browseId = browseId,
+                librarySongs = songs,
+                playlists = OfflinePlaylists.playlists.value,
+                likedKeys = OfflinePlaylists.liked.value,
+                ownerName = LocalProfileStore.profile.value.name,
+            )
+            return nonEmpty(resolved?.songs.orEmpty()) { text(R.string.no_tracks_here) }
+        }
         LocalGroups.folderOf(browseId)?.let { folderId ->
             return when (val folder = localPageState(folderId)) {
-                is UiState.Success -> nonEmpty(LocalGroups.songsOf(browseId, folder.data)) { text(R.string.no_tracks_here) }
+                is UiState.Success -> nonEmpty(
+                    LocalGroups.songsOf(browseId, folder.data, LocalIndexStore.allGenresByKey()),
+                ) { text(R.string.no_tracks_here) }
                 null -> UiState.Error(text(R.string.no_tracks_here))
                 else -> folder
             }

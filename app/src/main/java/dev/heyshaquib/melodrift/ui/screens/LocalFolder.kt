@@ -31,12 +31,12 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -302,10 +302,18 @@ internal fun LazyListScope.localFolderItems(
         if (folder.selectable) state.select(song) else onSongLongPress(song)
     }
     val groupClick: (LocalGroup) -> Unit = { group ->
-        if (state.selecting && group.type != BrowseType.OTHER) state.toggle(group) else folder.onOpenGroup(group)
+        if (state.selecting && group.type != BrowseType.OTHER && group.type != BrowseType.ARTIST) {
+            state.toggle(group)
+        } else {
+            folder.onOpenGroup(group)
+        }
     }
     val groupHold: (LocalGroup) -> Unit = { group ->
-        if (folder.selectable && group.type != BrowseType.OTHER) state.select(group) else folder.onGroupLongPress(group)
+        if (folder.selectable && group.type != BrowseType.OTHER && group.type != BrowseType.ARTIST) {
+            state.select(group)
+        } else {
+            folder.onGroupLongPress(group)
+        }
     }
 
     val isCurrentRow = playingRowMatcher(songs, currentSong)
@@ -639,7 +647,7 @@ private fun LocalGroup.albumSubtitle(): String {
 private fun LocalGroup.coverArt(): String? = thumbnailUrl ?: songs.firstOrNull()?.thumbnailUrl
 
 private fun LocalGroup.placeholderIcon(): ImageVector = when {
-    OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Favorite
+    OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Star
     LocalGroups.isDirectory(browseId) -> Icons.Rounded.Folder
     type == BrowseType.PLAYLIST -> Icons.AutoMirrored.Rounded.QueueMusic
     else -> Icons.Rounded.Album
