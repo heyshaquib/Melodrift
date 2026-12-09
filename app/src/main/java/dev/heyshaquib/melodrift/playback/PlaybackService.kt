@@ -3,6 +3,7 @@ package dev.heyshaquib.melodrift.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -33,7 +34,9 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -50,6 +53,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
@@ -64,6 +68,8 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import dev.heyshaquib.melodrift.ui.artwork.LocalArtworkResolver
 import kotlinx.coroutines.guava.future
 import dev.heyshaquib.melodrift.playback.audio.DspChain
 import dev.heyshaquib.melodrift.playback.audio.PrecisionAudioSink
@@ -941,6 +947,7 @@ class PlaybackService : MediaLibraryService() {
             .setId(SESSION_ID)
             .setSessionActivity(sessionActivity())
             .setSessionExtras(transportSlotReservations())
+            .setBitmapLoader(CacheBitmapLoader(MelodriftBitmapLoader(this)))
             .build()
         refreshCustomLayouts()
     }
@@ -5467,4 +5474,48 @@ internal fun isControllerAllowed(
     automotive ||
     autoCompanion ||
     packageName in TRUSTED_CONTROLLER_PACKAGES
+
+/**
+ * Offline-strict Media3 [BitmapLoader] that resolves local `/albumart` track URIs using the same
+ * tag/sidecar fallback chain as Coil and quietly returns `null` when a track has no artwork
+ * instead of failing repeatedly with `ParserException`.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private class MelodriftBitmapLoader(context: Context) : BitmapLoader {
+    private val appContext = context.applicationContext
+    private val executor = DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get()
+    private val fallback = DataSourceBitmapLoader.Builder(appContext)
+        .setExecutorService(executor)
+        .setDataSourceFactory(LocalOnlyDataSourceFactory(appContext))
+        .setMaximumOutputDimension(NOTIFICATION_ART_PX)
+        .build()
+
+    override fun supportsMimeType(mimeType: String): Boolean = fallback.supportsMimeType(mimeType)
+
+    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> {
+        @Suppress("UNCHECKED_CAST")
+        return Futures.catching(
+            fallback.decodeBitmap(data),
+            Throwable::class.java,
+            com.google.common.base.Function { null },
+            MoreExecutors.directExecutor(),
+        ) as ListenableFuture<Bitmap>
+    }
+
+    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
+        if (LocalArtworkResolver.isLocalAudioArtUri(uri)) {
+            @Suppress("UNCHECKED_CAST")
+            return executor.submit<Bitmap?> {
+                LocalArtworkResolver.resolveBitmap(appContext, uri, NOTIFICATION_ART_PX)
+            } as ListenableFuture<Bitmap>
+        }
+        @Suppress("UNCHECKED_CAST")
+        return Futures.catching(
+            fallback.loadBitmap(uri),
+            Throwable::class.java,
+            com.google.common.base.Function { null },
+            MoreExecutors.directExecutor(),
+        ) as ListenableFuture<Bitmap>
+    }
+}
 

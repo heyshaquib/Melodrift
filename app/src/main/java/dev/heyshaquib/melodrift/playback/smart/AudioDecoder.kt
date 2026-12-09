@@ -24,6 +24,7 @@
 package dev.heyshaquib.melodrift.playback.smart
 
 import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaDataSource
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -47,8 +48,13 @@ import kotlin.math.max
  */
 object AudioDecoder {
 
-    private const val TAG = "BitChordAudioDecoder"
+    private const val TAG = "MelodriftAudioDecoder"
     private const val TIMEOUT_US = 10_000L
+
+    private fun hasPlatformDecoder(mime: String): Boolean =
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+        }
 
     /** Decoded mono PCM at the container's own sample rate; the caller resamples. */
     data class Pcm(val samples: FloatArray, val sampleRate: Double)
@@ -200,8 +206,13 @@ object AudioDecoder {
             val endUs = (endSeconds * 1_000_000).toLong()
             extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
 
+            if (!hasPlatformDecoder(mime)) {
+                Log.d(TAG, "No platform decoder for $mime")
+                return null
+            }
+
             codec = runCatching { MediaCodec.createDecoderByType(mime) }
-                .onFailure { Log.w(TAG, "No decoder for $mime", it) }
+                .onFailure { Log.w(TAG, "Failed to create decoder for $mime", it) }
                 .getOrNull() ?: return null
             codec.configure(format, null, null, 0)
             codec.start()

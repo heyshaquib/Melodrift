@@ -1288,7 +1288,7 @@ object FloatingTabBarDefaults {
     fun colors(
         backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
         accessoryBackgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        indicatorColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+        indicatorColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
     ): FloatingTabBarColors = FloatingTabBarColors(
         backgroundColor = backgroundColor,
         accessoryBackgroundColor = accessoryBackgroundColor,

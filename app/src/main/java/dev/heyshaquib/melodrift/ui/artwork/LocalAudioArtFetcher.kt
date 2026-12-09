@@ -2,10 +2,12 @@ package dev.heyshaquib.melodrift.ui.artwork
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.util.LruCache
 import android.util.Size
 import coil3.ImageLoader
 import coil3.decode.DataSource
@@ -24,13 +26,13 @@ import java.nio.channels.FileChannel
 
 /**
  * Fetches artwork for local MediaStore track URIs (`content://.../audio/media/<id>/albumart`)
- * reliably offline without spamming uncaught [java.io.FileNotFoundException] warnings when
- * MediaStore lacks cached album thumbnails for Opus/Ogg/FLAC/M4A files:
+ * reliably offline without spamming uncaught [java.io.FileNotFoundException] or Media3
+ * bitmap decode warnings when MediaStore lacks cached thumbnails for FLAC/Opus/Ogg/M4A files:
  *
- * 1. Opens the MediaStore `/albumart` stream (or `loadThumbnail` on API 29+).
- * 2. Falls back to [EmbeddedArt.extract] directly from the audio file descriptor.
- * 3. Falls back to [MediaMetadataRetriever.getEmbeddedPicture].
- * 4. Falls back to sidecar cover artwork (`cover.jpg`, `folder.jpg`, etc.) next to the track.
+ * 1. Extracts embedded artwork directly via pure-Kotlin [EmbeddedArt] (ID3/FLAC/MP4/Ogg).
+ * 2. Checks companion folder cover artwork (`cover.jpg`, `folder.jpg`, etc.).
+ * 3. Falls back to MediaStore `/albumart` stream and `loadThumbnail` (cached negatively per session).
+ * 4. Calls [MediaMetadataRetriever.getEmbeddedPicture] only when the container isn't one [EmbeddedArt] parses.
  */
 class LocalAudioArtFetcher(
     private val context: Context,
@@ -38,102 +40,170 @@ class LocalAudioArtFetcher(
     private val options: Options,
 ) : Fetcher {
 
-    override suspend fun fetch(): FetchResult? {
-        val rawString = uri.toString()
+    override suspend fun fetch(): FetchResult {
+        val artUri = Uri.parse(uri.toString())
+        val resolved = LocalArtworkResolver.resolveBytes(context, artUri)
+            ?: throw AbsentLocalArtworkException
+
+        return SourceFetchResult(
+            source = ImageSource(source = Buffer().write(resolved.bytes), fileSystem = options.fileSystem),
+            mimeType = resolved.mimeType,
+            dataSource = DataSource.DISK,
+        )
+    }
+
+    class Factory(private val context: Context) : Fetcher.Factory<coil3.Uri> {
+        override fun create(data: coil3.Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
+            if (!LocalArtworkResolver.isLocalAudioArtUri(data.scheme, data.path)) return null
+            return LocalAudioArtFetcher(context.applicationContext, data, options)
+        }
+    }
+}
+
+/** Suppresses stack traces so missing local art settles Coil's error state quietly without falling through to ContentUriFetcher. */
+private object AbsentLocalArtworkException : RuntimeException("No local album art found", null, true, false)
+
+/**
+ * Shared offline resolver used by both Coil ([LocalAudioArtFetcher]) and Media3's session/notification
+ * [androidx.media3.common.util.BitmapLoader].
+ */
+internal object LocalArtworkResolver {
+
+    data class ResolvedBytes(val bytes: ByteArray, val mimeType: String)
+
+    private const val NEGATIVE_TTL_MS = 60_000L
+    private val negativeCache = LruCache<String, Long>(512)
+
+    private val FOLDER_COVER_NAMES = listOf(
+        "cover.jpg",
+        "cover.jpeg",
+        "cover.png",
+        "folder.jpg",
+        "folder.jpeg",
+        "folder.png",
+        "album.jpg",
+        "album.png",
+        "front.jpg",
+        "front.png",
+    )
+
+    fun isLocalAudioArtUri(uri: Uri): Boolean = isLocalAudioArtUri(uri.scheme, uri.path)
+
+    fun isLocalAudioArtUri(scheme: String?, path: String?): Boolean {
+        if (scheme != "content") return false
+        if (path == null) return false
+        return path.endsWith("/albumart") && path.contains("/audio/media/")
+    }
+
+    fun resolveBitmap(context: Context, artUri: Uri, maxSizePx: Int): Bitmap? {
+        val resolved = resolveBytes(context, artUri) ?: return null
+        return decodeSampledBitmap(resolved.bytes, maxSizePx)
+    }
+
+    fun resolveBytes(context: Context, artUri: Uri): ResolvedBytes? {
+        val rawString = artUri.toString()
+        val cachedMissAt = negativeCache.get(rawString)
+        if (cachedMissAt != null && System.currentTimeMillis() - cachedMissAt < NEGATIVE_TTL_MS) {
+            return null
+        }
+
         val mediaUriString = rawString.removeSuffix("/albumart")
         val mediaUri = Uri.parse(mediaUriString)
-        val artUri = Uri.parse(rawString)
 
-        // 1. Try MediaStore albumart stream cleanly
-        runCatching {
-            context.contentResolver.openAssetFileDescriptor(artUri, "r")?.use { afd ->
-                val buffer = afd.createInputStream().use { input ->
-                    val bytes = input.readBytes()
-                    if (bytes.isEmpty()) return@use null
-                    Buffer().write(bytes)
-                } ?: return@use null
-                return SourceFetchResult(
-                    source = ImageSource(source = buffer, fileSystem = options.fileSystem),
-                    mimeType = "image/*",
-                    dataSource = DataSource.DISK,
-                )
-            }
-        }
-
-        // 2. Try API 29+ MediaStore content thumbnail
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching {
-                val bmp = context.contentResolver.loadThumbnail(mediaUri, Size(512, 512), null)
-                val out = ByteArrayOutputStream()
-                try {
-                    if (bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)) {
-                        val buffer = Buffer().write(out.toByteArray())
-                        return SourceFetchResult(
-                            source = ImageSource(source = buffer, fileSystem = options.fileSystem),
-                            mimeType = "image/jpeg",
-                            dataSource = DataSource.DISK,
-                        )
-                    }
-                } finally {
-                    bmp.recycle()
-                }
-            }
-        }
-
-        // 3. Extract embedded tags directly via header/metadata walker
+        // 1. Pure-Kotlin tag extraction (ID3, FLAC, MP4, Ogg/Opus) without native retriever noise
+        var handledByEmbeddedArt = false
         val extracted = runCatching {
             context.contentResolver.openFileDescriptor(mediaUri, "r")?.use { pfd ->
-                readWithEmbeddedArt(pfd)
+                readWithEmbeddedArt(pfd) { handled -> handledByEmbeddedArt = handled }
             }
         }.getOrNull()
         if (extracted != null && extracted.bytes.isNotEmpty()) {
-            return SourceFetchResult(
-                source = ImageSource(source = Buffer().write(extracted.bytes), fileSystem = options.fileSystem),
-                mimeType = extracted.mime,
-                dataSource = DataSource.DISK,
-            )
+            negativeCache.remove(rawString)
+            return ResolvedBytes(extracted.bytes, extracted.mime)
         }
 
-        // 4. MediaMetadataRetriever embedded picture fallback
-        val retrieverBytes = runCatching {
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, mediaUri)
-                retriever.embeddedPicture
-            } finally {
-                retriever.release()
-            }
-        }.getOrNull()
-        if (retrieverBytes != null && retrieverBytes.isNotEmpty()) {
-            return SourceFetchResult(
-                source = ImageSource(source = Buffer().write(retrieverBytes), fileSystem = options.fileSystem),
-                mimeType = "image/*",
-                dataSource = DataSource.DISK,
-            )
-        }
-
-        // 5. Companion folder artwork next to backing file
+        // 2. Companion folder artwork next to backing file
         val localPath = LocalIndexStore.track(mediaUriString)?.localPath
         val coverFile = localPath?.let(::findFolderCover)
         if (coverFile != null && coverFile.isFile) {
             val bytes = runCatching { coverFile.readBytes() }.getOrNull()
             if (bytes != null && bytes.isNotEmpty()) {
-                return SourceFetchResult(
-                    source = ImageSource(source = Buffer().write(bytes), fileSystem = options.fileSystem),
-                    mimeType = "image/*",
-                    dataSource = DataSource.DISK,
-                )
+                negativeCache.remove(rawString)
+                return ResolvedBytes(bytes, "image/*")
             }
         }
 
-        // Absent artwork: return empty buffer? No — returning null falls back to default, which would
-        // call MediaStore again and log FileNotFoundException; instead return null only if not ours.
-        // Wait: returning null delegates to the next Fetcher (ContentUriFetcher). Returning a small
-        // sentinel failure would trigger Coil's error state quietly without throwing noisy binder traces.
+        // 3. MediaStore cached thumbnail & stream fallback
+        if (!handledByEmbeddedArt) {
+            runCatching {
+                context.contentResolver.openAssetFileDescriptor(artUri, "r")?.use { afd ->
+                    val bytes = afd.createInputStream().use { it.readBytes() }
+                    if (bytes.isNotEmpty()) {
+                        negativeCache.remove(rawString)
+                        return ResolvedBytes(bytes, "image/*")
+                    }
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching {
+                    val bmp = context.contentResolver.loadThumbnail(mediaUri, Size(512, 512), null)
+                    val out = ByteArrayOutputStream()
+                    try {
+                        if (bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)) {
+                            val bytes = out.toByteArray()
+                            if (bytes.isNotEmpty()) {
+                                negativeCache.remove(rawString)
+                                return ResolvedBytes(bytes, "image/jpeg")
+                            }
+                        }
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+            }
+
+            // 4. MediaMetadataRetriever fallback only for containers EmbeddedArt does not parse
+            val retrieverBytes = runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, mediaUri)
+                    retriever.embeddedPicture
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+            if (retrieverBytes != null && retrieverBytes.isNotEmpty()) {
+                negativeCache.remove(rawString)
+                return ResolvedBytes(retrieverBytes, "image/*")
+            }
+        }
+
+        negativeCache.put(rawString, System.currentTimeMillis())
         return null
     }
 
-    private fun readWithEmbeddedArt(pfd: ParcelFileDescriptor): EmbeddedArt.Picture? {
+    private fun decodeSampledBitmap(bytes: ByteArray, maxSizePx: Int): Bitmap? {
+        if (bytes.isEmpty()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val width = bounds.outWidth
+        val height = bounds.outHeight
+        if (width <= 0 || height <= 0) return null
+
+        var sampleSize = 1
+        val target = maxSizePx.coerceAtLeast(64)
+        while ((width / sampleSize) > target * 2 || (height / sampleSize) > target * 2) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+    }
+
+    private fun readWithEmbeddedArt(
+        pfd: ParcelFileDescriptor,
+        onContainerKnown: (Boolean) -> Unit,
+    ): EmbeddedArt.Picture? {
         val fis = ParcelFileDescriptor.AutoCloseInputStream(ParcelFileDescriptor.dup(pfd.fileDescriptor))
         return fis.use { stream ->
             val channel: FileChannel = stream.channel
@@ -152,8 +222,21 @@ class LocalAudioArtFetcher(
                     return if (total == toRead) buf.array() else buf.array().copyOf(total)
                 }
             }
+            val magic = reader.read(0, 12)
+            onContainerKnown(isSupportedContainerMagic(magic))
             EmbeddedArt.extract(reader)
         }
+    }
+
+    private fun isSupportedContainerMagic(magic: ByteArray): Boolean {
+        if (magic.size < 12) return false
+        return (magic[0] == 'I'.code.toByte() && magic[1] == 'D'.code.toByte() && magic[2] == '3'.code.toByte()) ||
+            (magic[0] == 'f'.code.toByte() && magic[1] == 'L'.code.toByte() &&
+                magic[2] == 'a'.code.toByte() && magic[3] == 'C'.code.toByte()) ||
+            (magic[4] == 'f'.code.toByte() && magic[5] == 't'.code.toByte() &&
+                magic[6] == 'y'.code.toByte() && magic[7] == 'p'.code.toByte()) ||
+            (magic[0] == 'O'.code.toByte() && magic[1] == 'g'.code.toByte() &&
+                magic[2] == 'g'.code.toByte() && magic[3] == 'S'.code.toByte())
     }
 
     private fun findFolderCover(audioPath: String): File? {
@@ -163,29 +246,5 @@ class LocalAudioArtFetcher(
             .asSequence()
             .map { File(dir, it) }
             .firstOrNull { it.isFile && it.length() in 1L..(8L * 1024L * 1024L) }
-    }
-
-    class Factory(private val context: Context) : Fetcher.Factory<coil3.Uri> {
-        override fun create(data: coil3.Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
-            if (data.scheme != "content") return null
-            val path = data.path ?: return null
-            if (!path.endsWith("/albumart") || !path.contains("/audio/media/")) return null
-            return LocalAudioArtFetcher(context.applicationContext, data, options)
-        }
-    }
-
-    private companion object {
-        val FOLDER_COVER_NAMES = listOf(
-            "cover.jpg",
-            "cover.jpeg",
-            "cover.png",
-            "folder.jpg",
-            "folder.jpeg",
-            "folder.png",
-            "album.jpg",
-            "album.png",
-            "front.jpg",
-            "front.png",
-        )
     }
 }
