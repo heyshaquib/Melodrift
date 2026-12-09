@@ -234,9 +234,19 @@ import dev.heyshaquib.melodrift.ui.components.topBarHeight
 import dev.heyshaquib.melodrift.ui.components.AppLanguageDialog
 import dev.heyshaquib.melodrift.ui.icons.MelodriftIcons
 import androidx.media3.common.Player
+import dev.heyshaquib.melodrift.data.OfflinePlaylists
 import dev.heyshaquib.melodrift.data.model.PLAYLISTS_SHELF
 import dev.heyshaquib.melodrift.data.model.TopPick
 import dev.heyshaquib.melodrift.data.model.TopPickKind
+import dev.heyshaquib.melodrift.data.profile.LocalProfileStore
+import dev.heyshaquib.melodrift.data.profile.ProfileOverviewStore
+import dev.heyshaquib.melodrift.data.profile.ProfileSnapshot
+import dev.heyshaquib.melodrift.data.stats.ListeningRhythmStore
+import dev.heyshaquib.melodrift.data.stats.ListeningStats
+import dev.heyshaquib.melodrift.ui.profile.ProfileEditScreen
+import dev.heyshaquib.melodrift.ui.profile.ProfileScreen
+import dev.heyshaquib.melodrift.ui.profile.ProfileShareScreen
+import dev.heyshaquib.melodrift.ui.screens.rememberHomeGreeting
 import dev.heyshaquib.melodrift.ui.player.NowPlayingScreen
 import dev.heyshaquib.melodrift.ui.player.rememberMiniAutoMixArtwork
 import dev.heyshaquib.melodrift.ui.player.QueueBulkAction
@@ -275,7 +285,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.heyshaquib.melodrift.ui.screens.localizedLabel
 import dev.heyshaquib.melodrift.data.LocalGroups
-import dev.heyshaquib.melodrift.data.OfflinePlaylists
 import dev.heyshaquib.melodrift.data.toGroup
 import dev.heyshaquib.melodrift.data.settings.LibraryViewType
 import dev.heyshaquib.melodrift.data.settings.LocalMusicSort
@@ -574,6 +583,8 @@ private fun MelodriftApp(
     var showReplayShare by rememberSaveable { mutableStateOf(false) }
     /** Which story card the share sheet is for, or null for the whole Replay. */
     var replaySharePage by rememberSaveable { mutableStateOf<ReplayStoryPage?>(null) }
+    var showProfileShare by rememberSaveable { mutableStateOf(false) }
+    var profileEditCloseHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
     // The Replay year story, opened from its button on Home, and the card of it
     // the share sheet is up for. Apart from the ordinary Replay's, because the
     // year story is drawn from a calendar year rather than the page's period.
@@ -967,6 +978,33 @@ private fun MelodriftApp(
         derivedStateOf {
             replayListState.firstVisibleItemIndex > 0 ||
                 replayListState.firstVisibleItemScrollOffset > 24
+        }
+    }
+
+    val profile by LocalProfileStore.profile.collectAsStateWithLifecycle()
+    val profileEntryId = navigator.entries.lastOrNull { it.route == AppRoute.Profile }?.id
+    val profileListState = remember(profileEntryId) { LazyListState() }
+    val profileScrolled by remember(profileListState) {
+        derivedStateOf {
+            profileListState.firstVisibleItemIndex > 0 ||
+                profileListState.firstVisibleItemScrollOffset > 24
+        }
+    }
+    val listeningVer by ListeningStats.changeVersion.collectAsStateWithLifecycle()
+    val indexRev by dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.indexRevision.collectAsStateWithLifecycle()
+    val rhythmVer by ListeningRhythmStore.changeVersion.collectAsStateWithLifecycle()
+    var profileSnapshot by remember { mutableStateOf(ProfileSnapshot()) }
+    var profileLoading by remember { mutableStateOf(true) }
+    val profileRelevant = route == AppRoute.Settings || route == AppRoute.Profile || showProfileShare
+    LaunchedEffect(listeningVer, indexRev, rhythmVer, offlinePlaylists, profileRelevant) {
+        if (profileRelevant || profileSnapshot.overview.allTime.isEmpty) {
+            profileSnapshot = ProfileOverviewStore.load(
+                listeningVersion = listeningVer,
+                indexRevision = indexRev,
+                rhythmVersion = rhythmVer,
+                playlistHash = offlinePlaylists.hashCode(),
+            )
+            profileLoading = false
         }
     }
 
@@ -1818,7 +1856,11 @@ private fun MelodriftApp(
     // other than Home back to Home. Only Home itself hands back to the system.
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop()) selectedTab = TAB_HOME
+        if (navigator.visibleRoute() == AppRoute.ProfileEdit && profileEditCloseHandler != null) {
+            profileEditCloseHandler?.invoke()
+        } else if (!navigator.pop()) {
+            selectedTab = TAB_HOME
+        }
     }
 
     Box(
@@ -1853,6 +1895,7 @@ private fun MelodriftApp(
         val replayDrawable = replay.summary?.isEmpty == false
         BackHandler(enabled = replayDrawable && replayStory != null && !showReplayShare) { replayStory = null }
         BackHandler(enabled = replayDrawable && showReplayShare) { showReplayShare = false }
+        BackHandler(enabled = showProfileShare) { showProfileShare = false }
 
         // On a tablet the page and the player stand side by side rather than
         // one over the other: everything a phone stacks in a single column —
@@ -2001,7 +2044,7 @@ private fun MelodriftApp(
                         } else if (pageRoute == AppRoute.Replay) {
                             ReplayScreen(
                                 state = replay,
-                                holder = "",
+                                holder = profile.name,
                                 onPeriodChange = setReplayPeriod,
                                 onOpenStory = { replayStory = it },
                                 onPlaySong = { song ->
@@ -2039,6 +2082,71 @@ private fun MelodriftApp(
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Profile) {
+                            ProfileScreen(
+                                profile = profile,
+                                snapshot = profileSnapshot,
+                                loading = profileLoading,
+                                playerSong = player.song,
+                                isPlaying = player.isPlaying,
+                                playbackPosition = player.position,
+                                playbackDurationMs = player.durationMs,
+                                listState = profileListState,
+                                contentPadding = listPadding,
+                                onEditProfile = { navigator.push(AppRoute.ProfileEdit) },
+                                onOpenArtist = { id, name, art ->
+                                    openByName(
+                                        browseId = id ?: LocalGroups.artistPageId("local:all", name),
+                                        name = name,
+                                        subtitle = null,
+                                        type = BrowseType.ARTIST,
+                                        artwork = art,
+                                    )
+                                },
+                                onOpenAlbum = { id, title, artist, art ->
+                                    openByName(
+                                        browseId = id ?: LocalGroups.albumPageId("local:all", title),
+                                        name = title,
+                                        subtitle = artist.takeIf { it.isNotBlank() },
+                                        type = BrowseType.ALBUM,
+                                        artwork = art,
+                                    )
+                                },
+                                onPlayTrack = { track ->
+                                    val song = dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.resolveSong(track.trackKey)
+                                        ?: Song(
+                                            videoId = track.trackKey,
+                                            title = track.title,
+                                            artist = track.artist,
+                                            thumbnailUrl = track.artworkUrl,
+                                            artistId = track.artistId,
+                                            albumId = track.albumId,
+                                            albumName = track.album,
+                                            localUri = track.trackKey.takeIf {
+                                                it.startsWith("content://") || it.startsWith("file://")
+                                            },
+                                        )
+                                    playRadio(
+                                        song,
+                                        QueueSource(
+                                            title = context.getString(R.string.profile_title),
+                                            type = PlaybackSourceType.BROWSE,
+                                        ),
+                                    )
+                                },
+                                onOpenReplay = {
+                                    replayLandingPage = ReplayStoryPage.INTRO
+                                    navigator.push(AppRoute.Replay)
+                                },
+                                onShareProfile = { showProfileShare = true },
+                            )
+                        } else if (pageRoute == AppRoute.ProfileEdit) {
+                            ProfileEditScreen(
+                                profile = profile,
+                                contentPadding = listPadding,
+                                onRegisterCloseHandler = { profileEditCloseHandler = it },
+                                onClose = { navigator.pop() },
+                            )
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
                             // The main page and every category's page are the
                             // one screen, each showing its own share of the rows.
@@ -2046,6 +2154,9 @@ private fun MelodriftApp(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
                                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
+                                profile = profile,
+                                profileSnapshot = profileSnapshot,
+                                onOpenProfile = { navigator.push(AppRoute.Profile) },
                                 windowWidth = windowWidth,
                                 onEqualizer = { navigator.push(AppRoute.Equalizer) },
                                 onOpenReplay = {
@@ -2250,7 +2361,7 @@ private fun MelodriftApp(
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                title = stringResource(R.string.listen_now),
+                                title = rememberHomeGreeting(name = profile.name),
                                 onItemClick = { item, shelfTitle ->
                                     val song = shelfSong(item)
                                     // Hoisted because ShelfItem lives in :shared, and
@@ -2281,7 +2392,7 @@ private fun MelodriftApp(
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
                                 topPicks = topPicks,
                                 topPicksLoading = topPicksLoading,
-                                listenerName = null,
+                                listenerName = profile.name.takeIf { it.isNotBlank() },
                                 onTopPickClick = { pick, cardTitle ->
                                     if (pick.kind == TopPickKind.LATEST_RELEASE && pick.browseId != null) {
                                         viewModel.openDetail(
@@ -2413,7 +2524,7 @@ private fun MelodriftApp(
                                     LibraryReplayEntry(
                                         cards = replayCards,
                                         loading = replay.loading,
-                                        holder = "",
+                                        holder = profile.name,
                                         memberSince = replay.memberSince,
                                         onOpenReplay = { page ->
                                             replayLandingPage = page
@@ -2515,6 +2626,15 @@ private fun MelodriftApp(
                     )
                 }
 
+                val settingsOpen = route != null && AppRoute.Settings in navigator
+                val hasToolbarActionsBesideSettings = !settingsOpen && (
+                    (route == null && detail == null && selectedTab == TAB_LIBRARY) ||
+                        route is AppRoute.LibraryShowAll ||
+                        (isLocalDetail && detail != null)
+                    )
+                val standaloneProfileAvatar =
+                    !settingsOpen && !isReleaseDetail && !hasToolbarActionsBesideSettings && profile.hasIdentity
+
                 FrostedTopBar(
                     title = when (route) {
                         AppRoute.History -> stringResource(R.string.history)
@@ -2522,6 +2642,8 @@ private fun MelodriftApp(
                         is AppRoute.ArtistShelf -> route.shelf.title
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
+                        AppRoute.Profile -> stringResource(R.string.profile_title)
+                        AppRoute.ProfileEdit -> stringResource(R.string.profile_edit_action)
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
@@ -2537,6 +2659,7 @@ private fun MelodriftApp(
                     transparentBackdrop = true,
                     artworkPageChrome = true,
                     backButtonHazeState = hazeState,
+                    actionsPillChrome = !standaloneProfileAvatar,
                     trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
                     // Search has no large in-list header to hand the title back to —
                     // the field takes that space — so its bar title is always up.
@@ -2545,6 +2668,7 @@ private fun MelodriftApp(
                             // The page leads with its own large "Replay", so the bar
                             // stays out of the way until that has been scrolled off.
                             route == AppRoute.Replay -> replayScrolled
+                            route == AppRoute.Profile -> profileScrolled
                             route != null -> true
                             detail != null && detailActiveShelf != null -> true
                             detail != null -> detailScrolled
@@ -2716,6 +2840,8 @@ private fun MelodriftApp(
                              // profile off its album pages too.
                              if (!isReleaseDetail) TopBarSettingsButton(
                                 onClick = { navigator.push(AppRoute.Settings) },
+                                profile = profile,
+                                standalone = standaloneProfileAvatar,
                             )
                         }
                     },
@@ -3220,13 +3346,23 @@ private fun MelodriftApp(
                 ) {
                     ReplayShareSheet(
                         summary = summary,
-                        holder = "",
+                        holder = profile.name,
                         memberSince = replay.memberSince,
                         page = replaySharePage,
                         onDismiss = { showReplayShare = false },
                     )
                 }
             }
+        }
+
+        // ---- Share the Profile ----
+        if (showProfileShare) {
+            ProfileShareScreen(
+                profile = profile,
+                snapshot = profileSnapshot,
+                currentSongArtworkUrl = player.song?.thumbnailUrl,
+                onDismiss = { showProfileShare = false },
+            )
         }
 
         // ---- Replay year story ----

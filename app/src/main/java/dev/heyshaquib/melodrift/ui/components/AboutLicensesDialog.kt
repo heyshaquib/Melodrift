@@ -36,7 +36,7 @@ private val OPEN_SOURCE_CREDITS = listOf(
     ),
     CreditEntry(
         title = "Mornye (zarzet)",
-        detail = "Bit-perfect USB and AAudio exclusive transport adaptations · LGPL-3.0",
+        detail = "Bit-perfect USB & AAudio exclusive audio and local listener profile · LGPL-3.0",
     ),
     CreditEntry(
         title = "Orchard (SFG545)",

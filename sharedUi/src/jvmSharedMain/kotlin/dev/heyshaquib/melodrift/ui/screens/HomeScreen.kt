@@ -445,7 +445,7 @@ private fun HomeTitle(
         // is a year to tell. Sized off the wordmark so the two keep their
         // proportion under the system font scale.
         Row(
-            modifier = Modifier.padding(bottom = 14.dp),
+            modifier = Modifier.padding(bottom = if (title.isBlank()) 14.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -461,12 +461,16 @@ private fun HomeTitle(
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
-        // "Listen now" is hidden for now; the wordmark above stays.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
+        if (title.isNotBlank()) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
     }
 }
 

@@ -74,6 +74,8 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
         ListeningStats.init(this)
+        dev.heyshaquib.melodrift.data.stats.ListeningRhythmStore.init(this)
+        dev.heyshaquib.melodrift.data.profile.LocalProfileStore.init(this)
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
             SingletonImageLoader.get(this).let { loader ->
                 loader.memoryCache?.clear()

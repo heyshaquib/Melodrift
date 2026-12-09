@@ -244,4 +244,17 @@
     <string name="mix_view_seconds">%1$d s</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Brak nadchodzącego przejścia Automix</string>
+    <string name="home_greeting_morning_1">Dzień dobry</string>
+    <string name="home_greeting_morning_2">Pora wstawać</string>
+    <string name="home_greeting_morning_3">Świeży start</string>
+    <string name="home_greeting_afternoon_1">Dzień dobry</string>
+    <string name="home_greeting_afternoon_2">Popołudniowy rytm</string>
+    <string name="home_greeting_afternoon_3">Utrzymaj klimat</string>
+    <string name="home_greeting_evening_1">Dobry wieczór</string>
+    <string name="home_greeting_evening_2">Czas na relaks</string>
+    <string name="home_greeting_evening_3">Złota godzina</string>
+    <string name="home_greeting_night_1">Dobranoc</string>
+    <string name="home_greeting_night_2">Nocna sesja</string>
+    <string name="home_greeting_night_3">Ciche godziny</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
 </resources>

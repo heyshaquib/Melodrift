@@ -244,4 +244,17 @@
     <string name="search_recent_searches">최근 검색</string>
     <string name="shelf_recently_added">최근 추가됨</string>
     <string name="automix_overview_unavailable">예정된 자동 믹스 전환 없음</string>
+    <string name="home_greeting_morning_1">좋은 아침이에요</string>
+    <string name="home_greeting_morning_2">상쾌한 아침</string>
+    <string name="home_greeting_morning_3">새로운 시작</string>
+    <string name="home_greeting_afternoon_1">좋은 오후예요</string>
+    <string name="home_greeting_afternoon_2">오후의 그루브</string>
+    <string name="home_greeting_afternoon_3">분위기를 이어가세요</string>
+    <string name="home_greeting_evening_1">좋은 저녁이에요</string>
+    <string name="home_greeting_evening_2">긴장을 풀 시간</string>
+    <string name="home_greeting_evening_3">골든 아워</string>
+    <string name="home_greeting_night_1">안녕히 주무세요</string>
+    <string name="home_greeting_night_2">심야 세션</string>
+    <string name="home_greeting_night_3">조용한 시간</string>
+    <string name="home_greeting_named">%2$s 님, %1$s</string>
 </resources>

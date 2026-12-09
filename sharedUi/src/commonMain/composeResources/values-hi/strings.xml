@@ -244,4 +244,17 @@
     <string name="mix_view_seconds">%1$d सेकंड</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">आगे कोई ऑटोमिक्स ट्रांज़िशन नहीं है</string>
+    <string name="home_greeting_morning_1">सुप्रभात</string>
+    <string name="home_greeting_morning_2">उठो और चमको</string>
+    <string name="home_greeting_morning_3">नई शुरुआत</string>
+    <string name="home_greeting_afternoon_1">शुभ दोपहर</string>
+    <string name="home_greeting_afternoon_2">दोपहर की धुन</string>
+    <string name="home_greeting_afternoon_3">यही लय बनाए रखें</string>
+    <string name="home_greeting_evening_1">शुभ संध्या</string>
+    <string name="home_greeting_evening_2">आराम करने का समय</string>
+    <string name="home_greeting_evening_3">सुनहरा समय</string>
+    <string name="home_greeting_night_1">शुभ रात्रि</string>
+    <string name="home_greeting_night_2">देर रात का संगीत</string>
+    <string name="home_greeting_night_3">शांत घंटे</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
 </resources>

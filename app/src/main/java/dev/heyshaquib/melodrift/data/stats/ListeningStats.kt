@@ -100,6 +100,9 @@ object ListeningStats {
     @Volatile
     private var version = 0L
 
+    private val _changeVersion = MutableStateFlow(0L)
+    val changeVersion: StateFlow<Long> = _changeVersion.asStateFlow()
+
     /** The last summary handed out, and what it was computed from. */
     private var cached: Cached? = null
 
@@ -318,6 +321,7 @@ object ListeningStats {
                 if (file.delete() && temporary.renameTo(file)) Unit else temporary.delete()
             }
             version++
+            _changeVersion.value = version
         }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
     }
 
@@ -569,6 +573,11 @@ object ListeningStats {
         return months().mapNotNull { read(it.toString()) }
     }
 
+    /** Flushes buffered listens and returns every stored month bucket on [Dispatchers.IO]. */
+    suspend fun snapshotAll(): List<StoredBucket> = withContext(Dispatchers.IO) {
+        exportAll()
+    }
+
     /**
      * Replaces everything held with [buckets].
      *
@@ -584,6 +593,7 @@ object ListeningStats {
             directory.listFiles()?.forEach { it.delete() }
             directory.mkdirs()
             version++
+            _changeVersion.value = version
             cached = null
             buckets.forEach { bucket ->
                 val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()

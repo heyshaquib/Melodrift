@@ -48,6 +48,11 @@ object ListeningRecorder {
     private var playCounted = false
     private var samplesSinceFlush = 0
 
+    // Tracks the overall track listen session across pauses until the track actually changes or ends.
+    private var sessionId: String? = null
+    private var sessionPlayedMs: Long = 0L
+    private var sessionPlayCounted = false
+
     /**
      * One tick of the player's sampler.
      *
@@ -58,6 +63,11 @@ object ListeningRecorder {
     @Synchronized
     fun onSample(song: Song, durationMs: Long) {
         val now = System.currentTimeMillis()
+        if (song.videoId != sessionId) {
+            sessionId = song.videoId
+            sessionPlayedMs = 0L
+            sessionPlayCounted = false
+        }
         if (song.videoId != currentId) {
             // A new track anchors the clock and contributes nothing yet — see
             // the class note on undercounting.
@@ -71,6 +81,7 @@ object ListeningRecorder {
         lastSampleAt = now
         if (step <= 0L) return
         playedThisTrack += step
+        sessionPlayedMs += step
 
         val length = durationMs.takeIf { it > 0 } ?: song.durationMillis()
         val threshold = if (length > 0) {
@@ -79,7 +90,10 @@ object ListeningRecorder {
             PLAY_FLOOR_MS
         }
         val counts = !playCounted && playedThisTrack >= threshold
-        if (counts) playCounted = true
+        if (counts) {
+            playCounted = true
+            sessionPlayCounted = true
+        }
 
         ListeningStats.record(enriched(song), step, counts)
 
@@ -87,6 +101,46 @@ object ListeningRecorder {
             samplesSinceFlush = 0
             ListeningStats.flush()
         }
+    }
+
+    /**
+     * Closes the active listening session on a track transition or natural queue end and
+     * records whether the outgoing track finished or was skipped early.
+     */
+    @Synchronized
+    fun onTrackTransition(previousEnded: Boolean, nowMs: Long = System.currentTimeMillis()) {
+        val active = sessionId
+        val played = sessionPlayedMs
+        val counted = sessionPlayCounted
+        sessionId = null
+        sessionPlayedMs = 0L
+        sessionPlayCounted = false
+        if (active == null) return
+        val outcome = rhythmOutcomeFor(
+            playedMs = played,
+            playCounted = counted,
+            previousEnded = previousEnded,
+        ) ?: return
+        ListeningRhythmStore.record(outcome, atMs = nowMs)
+    }
+
+    /** Clears pending rhythm session state on teardown without logging a spurious skip. */
+    @Synchronized
+    fun resetSession() {
+        sessionId = null
+        sessionPlayedMs = 0L
+        sessionPlayCounted = false
+    }
+
+    internal fun rhythmOutcomeFor(
+        playedMs: Long,
+        playCounted: Boolean,
+        previousEnded: Boolean,
+    ): RhythmKind? = when {
+        playCounted -> RhythmKind.PLAYED_THROUGH
+        previousEnded && playedMs >= ListeningRhythmStore.MIN_SESSION_MS -> RhythmKind.PLAYED_THROUGH
+        playedMs >= ListeningRhythmStore.MIN_SESSION_MS -> RhythmKind.SKIPPED
+        else -> null
     }
 
     /**

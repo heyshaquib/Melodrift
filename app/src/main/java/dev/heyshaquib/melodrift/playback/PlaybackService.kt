@@ -661,6 +661,7 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             if (state == Player.STATE_ENDED) {
+                ListeningRecorder.onTrackTransition(previousEnded = true)
                 SleepTimer.cancel()
                 lastPositionSeconds = 0
                 // A missed/empty AutoPlay response can let the last queued
@@ -2419,6 +2420,7 @@ class PlaybackService : MediaLibraryService() {
         // id doesn't change: repeat-one plays the same song again, and without
         // this the second play through is a continuation of the first and is
         // never counted.
+        ListeningRecorder.onTrackTransition(previousEnded = previousEnded)
         ListeningRecorder.onStopped()
 
         NerdStats.current.value = null
@@ -3912,6 +3914,7 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob = null
         serviceLyrics = null
         trackAnalyzer.release()
+        ListeningRecorder.resetSession()
         ListeningRecorder.onStopped()
         scope.cancel()
         QueueShuffle.isCrossfadeTransitioning = null

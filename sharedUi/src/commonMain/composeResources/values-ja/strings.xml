@@ -244,4 +244,17 @@
     <string name="mix_view_seconds">%1$d 秒</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">次のオートミックス切り替えはありません</string>
+    <string name="home_greeting_morning_1">おはようございます</string>
+    <string name="home_greeting_morning_2">気持ちのいい朝</string>
+    <string name="home_greeting_morning_3">新しいスタート</string>
+    <string name="home_greeting_afternoon_1">こんにちは</string>
+    <string name="home_greeting_afternoon_2">午後のグルーヴ</string>
+    <string name="home_greeting_afternoon_3">いい流れのまま</string>
+    <string name="home_greeting_evening_1">こんばんは</string>
+    <string name="home_greeting_evening_2">くつろぎの時間</string>
+    <string name="home_greeting_evening_3">ゴールデンアワー</string>
+    <string name="home_greeting_night_1">おやすみなさい</string>
+    <string name="home_greeting_night_2">深夜のセッション</string>
+    <string name="home_greeting_night_3">静かな時間</string>
+    <string name="home_greeting_named">%2$sさん、%1$s</string>
 </resources>

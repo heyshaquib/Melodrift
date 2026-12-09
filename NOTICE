@@ -51,7 +51,9 @@ THIRD-PARTY & COMBINED WORK NOTICES (INCLUDED IN MELODRIFT)
    Scope   : Bit-perfect USB & AAudio exclusive transport adaptations under
              `app/src/main/cpp/bitperfect/` and
              `app/src/main/java/dev/heyshaquib/melodrift/playback/audio/bitperfect/`
-             (plus related playback/routing helpers retaining Mornye headers).
+             and local listener profile & analytics adaptations under
+             `app/src/main/java/dev/heyshaquib/melodrift/data/profile/` and
+             `app/src/main/java/dev/heyshaquib/melodrift/ui/profile/`.
 
 4. DST Decoder (`app/src/main/cpp/dsd/dst/`)
    Copyright (c) 2014 Peter Ross <pross@xvid.org> (via DSD-Nexus)

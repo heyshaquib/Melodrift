@@ -9,6 +9,7 @@ import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.localdb.TrackAnalysisEntity
 import dev.heyshaquib.melodrift.data.localdb.TrackLyricsEntity
 import dev.heyshaquib.melodrift.data.model.Song
+import dev.heyshaquib.melodrift.data.profile.LocalProfileStore
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.SearchHistory
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Base64
 
 /**
  * The whole of what this app knows about you, as one JSON file you own.
@@ -152,6 +154,17 @@ object Backup {
                 )
             }
         }.getOrDefault(emptyList())
+        val (localProfile, avatarBytes) = LocalProfileStore.readAvatarBytesSnapshot()
+        val exportedProfile = if (localProfile.hasIdentity) {
+            BackupProfile(
+                name = localProfile.name,
+                photoPngBase64 = avatarBytes?.let { Base64.getEncoder().encodeToString(it) },
+                nameEditedMs = localProfile.nameEditedMs,
+                photoEditedMs = localProfile.photoEditedMs,
+            )
+        } else {
+            null
+        }
         val file = BackupFile(
             versionName = BuildConfig.VERSION_NAME,
             exportedAt = Instant.now().toString(),
@@ -162,6 +175,7 @@ object Backup {
             playlists = playlists,
             lyrics = lyrics,
             analysis = analysis,
+            profile = exportedProfile,
         )
         (if (pretty) json else compactJson).encodeToStream(BackupFile.serializer(), file, out)
         out.flush()
@@ -200,6 +214,19 @@ object Backup {
 
         ListeningStats.importAll(file.listening)
         AppSettings.importPrefs(file.settings.mapValues { it.value.decoded() })
+        file.profile?.let { restoredProfile ->
+            val rawPhoto = restoredProfile.photoPngBase64
+                ?.takeIf { it.isNotBlank() }
+                ?.let { encoded -> runCatching { Base64.getDecoder().decode(encoded) }.getOrNull() }
+            runCatching {
+                LocalProfileStore.restoreFromBackup(
+                    name = restoredProfile.name,
+                    rawPhotoBytes = rawPhoto,
+                    nameEditedMs = restoredProfile.nameEditedMs,
+                    photoEditedMs = restoredProfile.photoEditedMs,
+                )
+            }
+        }
         // Shares AppSettings' preference file, so it has already been
         // overwritten by the line above — it just doesn't know yet.
         SearchHistory.reload()
@@ -307,6 +334,15 @@ object Backup {
         val playlists: List<BackupPlaylist> = emptyList(),
         val lyrics: List<BackupLyrics> = emptyList(),
         val analysis: List<BackupAnalysis> = emptyList(),
+        val profile: BackupProfile? = null,
+    )
+
+    @Serializable
+    data class BackupProfile(
+        val name: String = "",
+        val photoPngBase64: String? = null,
+        val nameEditedMs: Long? = null,
+        val photoEditedMs: Long? = null,
     )
 
     @Serializable

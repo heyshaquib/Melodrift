@@ -244,4 +244,17 @@
     <string name="mix_view_seconds">%1$d sn</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Yaklaşan Automix geçişi yok</string>
+    <string name="home_greeting_morning_1">Günaydın</string>
+    <string name="home_greeting_morning_2">Uyan ve ışılda</string>
+    <string name="home_greeting_morning_3">Yeni başlangıç</string>
+    <string name="home_greeting_afternoon_1">Tünaydın</string>
+    <string name="home_greeting_afternoon_2">Öğleden sonra ritmi</string>
+    <string name="home_greeting_afternoon_3">Havayı koru</string>
+    <string name="home_greeting_evening_1">İyi akşamlar</string>
+    <string name="home_greeting_evening_2">Dinlenme vakti</string>
+    <string name="home_greeting_evening_3">Altın saat</string>
+    <string name="home_greeting_night_1">İyi geceler</string>
+    <string name="home_greeting_night_2">Gece oturumu</string>
+    <string name="home_greeting_night_3">Sessiz saatler</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
 </resources>

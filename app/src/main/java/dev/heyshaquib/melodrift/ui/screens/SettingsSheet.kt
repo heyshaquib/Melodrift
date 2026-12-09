@@ -81,6 +81,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import dev.heyshaquib.melodrift.data.lyrics.translationLanguageName
+import dev.heyshaquib.melodrift.data.profile.LocalProfile
+import dev.heyshaquib.melodrift.data.profile.ProfileSnapshot
+import dev.heyshaquib.melodrift.ui.components.ProfileAvatar
+import dev.heyshaquib.melodrift.ui.profile.profileSettingsCardSubtitle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -207,6 +211,9 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    profile: LocalProfile = LocalProfile(),
+    profileSnapshot: ProfileSnapshot = ProfileSnapshot(),
+    onOpenProfile: () -> Unit = {},
     onRescanLocalMusic: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -403,6 +410,38 @@ fun SettingsScreen(
                 placeholder = stringResource(R.string.settings_search_hint),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
+
+            SearchableSettingsGroup(
+                search = search,
+                topSpacing = if (searching) 22.dp else 14.dp,
+            ) {
+                val profileTitle = profile.name.trim().ifEmpty { stringResource(R.string.profile_set_up) }
+                val profileSubtitle = profileSettingsCardSubtitle(context, profileSnapshot)
+                row(
+                    stringResource(R.string.profile_title),
+                    profileTitle,
+                    profileSubtitle,
+                    stringResource(R.string.profile_edit_action),
+                    "profile",
+                    "avatar",
+                    "photo",
+                    "name",
+                    "share",
+                ) {
+                    SettingsRow(
+                        iconContent = {
+                            ProfileAvatar(
+                                name = profile.name,
+                                photoFile = profile.photoFile,
+                                size = 44.dp,
+                            )
+                        },
+                        title = profileTitle,
+                        subtitle = profileSubtitle,
+                        onClick = onOpenProfile,
+                    )
+                }
+            }
 
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).

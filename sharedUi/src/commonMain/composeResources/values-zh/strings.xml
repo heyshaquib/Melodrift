@@ -244,4 +244,17 @@
     <string name="mix_view_seconds">%1$d 秒</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">接下来没有 Automix 过渡</string>
+    <string name="home_greeting_morning_1">早上好</string>
+    <string name="home_greeting_morning_2">清晨好时光</string>
+    <string name="home_greeting_morning_3">全新的一天</string>
+    <string name="home_greeting_afternoon_1">下午好</string>
+    <string name="home_greeting_afternoon_2">午后律动</string>
+    <string name="home_greeting_afternoon_3">保持这份惬意</string>
+    <string name="home_greeting_evening_1">晚上好</string>
+    <string name="home_greeting_evening_2">放松时刻</string>
+    <string name="home_greeting_evening_3">黄金时段</string>
+    <string name="home_greeting_night_1">晚安</string>
+    <string name="home_greeting_night_2">深夜听歌时光</string>
+    <string name="home_greeting_night_3">静谧时分</string>
+    <string name="home_greeting_named">%1$s，%2$s</string>
 </resources>

@@ -17,6 +17,8 @@ import dev.heyshaquib.melodrift.ui.screens.SettingsChoiceKind
  */
 sealed interface AppRoute {
     data object Settings : AppRoute
+    data object Profile : AppRoute
+    data object ProfileEdit : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
     data object History : AppRoute

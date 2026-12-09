@@ -244,4 +244,17 @@
     <string name="mix_view_seconds">%1$d сек.</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Переход Автомикса не запланирован</string>
+    <string name="home_greeting_morning_1">Доброе утро</string>
+    <string name="home_greeting_morning_2">Пора просыпаться</string>
+    <string name="home_greeting_morning_3">Свежий старт</string>
+    <string name="home_greeting_afternoon_1">Добрый день</string>
+    <string name="home_greeting_afternoon_2">Дневной ритм</string>
+    <string name="home_greeting_afternoon_3">Продолжай на той же волне</string>
+    <string name="home_greeting_evening_1">Добрый вечер</string>
+    <string name="home_greeting_evening_2">Время отдохнуть</string>
+    <string name="home_greeting_evening_3">Золотой час</string>
+    <string name="home_greeting_night_1">Спокойной ночи</string>
+    <string name="home_greeting_night_2">Ночная сессия</string>
+    <string name="home_greeting_night_3">Тихие часы</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +31,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
-import dev.heyshaquib.melodrift.ui.icons.SfIcons
 import androidx.compose.material.icons.rounded.Settings
+import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.data.profile.LocalProfile
+import dev.heyshaquib.melodrift.ui.icons.SfIcons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +60,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -68,7 +74,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.ui.theme.stableStatusBarInsets
 import dev.chrisbanes.haze.HazeState
@@ -163,6 +168,8 @@ fun FrostedTopBar(
     artworkPageChrome: Boolean = false,
     /** Source sampled by floating top-bar surfaces when liquid glass is off. */
     backButtonHazeState: HazeState? = null,
+    /** Wraps trailing [actions] inside the shared frosted pill when [artworkPageChrome] is active. */
+    actionsPillChrome: Boolean = true,
     trailingTitle: String? = null,
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
@@ -329,7 +336,7 @@ fun FrostedTopBar(
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
-                if (useFloatingChrome) {
+                if (useFloatingChrome && actionsPillChrome) {
                     ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
                 } else {
                     actions()
@@ -514,26 +521,61 @@ private fun artworkPageSurface(
 @Composable
 fun TopBarSettingsButton(
     onClick: () -> Unit,
+    profile: LocalProfile = LocalProfile(),
+    standalone: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(
-        onClick = onClick,
-        modifier = modifier,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(AVATAR_SIZE)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .thumbnailBorder(CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Settings,
-                contentDescription = stringResource(R.string.settings),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
+    val label = stringResource(R.string.settings)
+    when {
+        standalone && profile.hasIdentity -> {
+            Box(
+                modifier = modifier
+                    .size(TOP_CONTROL_SIZE)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                ProfileAvatar(
+                    name = profile.name,
+                    photoFile = profile.photoFile,
+                    size = TOP_CONTROL_SIZE,
+                    showBorder = false,
+                    contentDescription = label,
+                )
+            }
+        }
+        profile.hasIdentity -> {
+            IconButton(
+                onClick = onClick,
+                modifier = modifier,
+            ) {
+                ProfileAvatar(
+                    name = profile.name,
+                    photoFile = profile.photoFile,
+                    size = AVATAR_SIZE,
+                    contentDescription = label,
+                )
+            }
+        }
+        else -> {
+            val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+            val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+            val iconColor = if (useLiquidGlass && !reduceDynamicBlur) {
+                glassContentColor()
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+            IconButton(
+                onClick = onClick,
+                modifier = modifier,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = label,
+                    tint = iconColor,
+                )
+            }
         }
     }
 }

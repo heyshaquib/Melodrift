@@ -478,6 +478,9 @@ object AppSettings {
     /** Draws the BitChord mark at the top of a shared lyrics card. */
     val lyricsCardLogo = MutableStateFlow(true)
 
+    /** Persisted customization for the shareable listener profile card. */
+    val profileCardStyle = MutableStateFlow("")
+
     val showQueueHistory = MutableStateFlow(false)
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue. */
@@ -1024,6 +1027,7 @@ object AppSettings {
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         pinnedPlaylists.value = readPinnedPlaylists()
+        profileCardStyle.value = prefs.getString(KEY_PROFILE_CARD_STYLE, "").orEmpty()
     }
 
     /**
@@ -1345,6 +1349,11 @@ object AppSettings {
     fun setLyricsCardLogo(value: Boolean) {
         lyricsCardLogo.value = value
         prefs.edit().putBoolean(KEY_LYRICS_CARD_LOGO, value).apply()
+    }
+
+    fun setProfileCardStyle(value: String) {
+        profileCardStyle.value = value
+        prefs.edit().putString(KEY_PROFILE_CARD_STYLE, value).apply()
     }
 
     fun setShowQueueHistory(value: Boolean) {
@@ -1947,6 +1956,7 @@ object AppSettings {
     private const val KEY_SMB_USERNAME = "smb_username"
     private const val KEY_SMB_PASSWORD = "smb_password"
     private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
+    private const val KEY_PROFILE_CARD_STYLE = "profile_card_style"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 }
 
