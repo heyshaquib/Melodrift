@@ -969,4 +969,7 @@
     <plurals name="album_count_plural">
         <item quantity="other">%1$d album</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">Beralih ke %1$s</string>
+    <string name="bt_codec_upgrade_detail">Headphone Anda mendukung %1$s, tetapi ponsel memakai %2$s. Ketuk untuk membuka Opsi pengembang, lalu atur Codec Audio Bluetooth ke %1$s.</string>
+    <string name="bt_codec_upgrade_detail_enable">Headphone Anda mendukung %1$s, tetapi ponsel memakai %2$s. Ketuk untuk membuka Tentang ponsel, ketuk Nomor versi 7 kali untuk mengaktifkan Opsi pengembang, lalu atur Codec Audio Bluetooth ke %1$s.</string>
 </resources>

@@ -969,4 +969,7 @@
     <plurals name="album_count_plural">
         <item quantity="other">%1$d 张专辑</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">切换到 %1$s</string>
+    <string name="bt_codec_upgrade_detail">你的耳机支持 %1$s，但手机正在使用 %2$s。点按打开开发者选项，然后将蓝牙音频编解码器设为 %1$s。</string>
+    <string name="bt_codec_upgrade_detail_enable">你的耳机支持 %1$s，但手机正在使用 %2$s。点按打开“关于手机”，连续点按版本号 7 次开启开发者选项，然后将蓝牙音频编解码器设为 %1$s。</string>
 </resources>

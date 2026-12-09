@@ -933,4 +933,7 @@
         <item quantity="one">%1$d album</item>
         <item quantity="other">%1$d albums</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">Switch to %1$s</string>
+    <string name="bt_codec_upgrade_detail">Your headphones support %1$s, but the phone is using %2$s. Tap to open Developer options, then set Bluetooth audio codec to %1$s.</string>
+    <string name="bt_codec_upgrade_detail_enable">Your headphones support %1$s, but the phone is using %2$s. Tap to open About phone, tap Build number 7 times to turn on Developer options, then set Bluetooth audio codec to %1$s there.</string>
 </resources>

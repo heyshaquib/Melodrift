@@ -998,4 +998,7 @@
         <item quantity="one">%1$d Album</item>
         <item quantity="other">%1$d Alben</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">Zu %1$s wechseln</string>
+    <string name="bt_codec_upgrade_detail">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um die Entwickleroptionen zu öffnen, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>
+    <string name="bt_codec_upgrade_detail_enable">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um „Telefoninfo“ zu öffnen, tippe 7-mal auf Build-Nummer, um die Entwickleroptionen einzuschalten, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>
 </resources>

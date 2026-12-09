@@ -984,4 +984,7 @@
         <item quantity="one">%1$d albüm</item>
         <item quantity="other">%1$d albüm</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">%1$s kodeğine geç</string>
+    <string name="bt_codec_upgrade_detail">Kulaklığınız %1$s destekliyor ama telefon %2$s kullanıyor. Geliştirici seçeneklerini açmak için dokunun, ardından Bluetooth ses kodeğini %1$s yapın.</string>
+    <string name="bt_codec_upgrade_detail_enable">Kulaklığınız %1$s destekliyor ama telefon %2$s kullanıyor. Telefon hakkında sayfasını açmak için dokunun, Geliştirici seçeneklerini açmak için Yapım numarasına 7 kez dokunun, ardından Bluetooth ses kodeğini %1$s yapın.</string>
 </resources>

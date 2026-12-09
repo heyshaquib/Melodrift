@@ -910,4 +910,7 @@
     <plurals name="album_count_plural">
         <item quantity="other">앨범 %1$d개</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">%1$s(으)로 전환</string>
+    <string name="bt_codec_upgrade_detail">헤드폰이 %1$s을(를) 지원하지만 휴대전화는 %2$s을(를) 사용 중입니다. 탭하여 개발자 옵션을 열고 블루투스 오디오 코덱을 %1$s(으)로 설정하세요.</string>
+    <string name="bt_codec_upgrade_detail_enable">헤드폰이 %1$s을(를) 지원하지만 휴대전화는 %2$s을(를) 사용 중입니다. 탭하여 휴대전화 정보를 열고 빌드 번호를 7번 탭해 개발자 옵션을 켠 다음 블루투스 오디오 코덱을 %1$s(으)로 설정하세요.</string>
 </resources>

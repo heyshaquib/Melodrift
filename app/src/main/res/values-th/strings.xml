@@ -955,4 +955,7 @@
     <plurals name="album_count_plural">
         <item quantity="other">%1$d อัลบั้ม</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">เปลี่ยนเป็น %1$s</string>
+    <string name="bt_codec_upgrade_detail">หูฟังของคุณรองรับ %1$s แต่โทรศัพท์ใช้ %2$s แตะเพื่อเปิดตัวเลือกสำหรับนักพัฒนา แล้วตั้งค่าตัวแปลงสัญญาณเสียง Bluetooth เป็น %1$s</string>
+    <string name="bt_codec_upgrade_detail_enable">หูฟังของคุณรองรับ %1$s แต่โทรศัพท์ใช้ %2$s แตะเพื่อเปิดเกี่ยวกับโทรศัพท์ แตะหมายเลขบิลด์ 7 ครั้งเพื่อเปิดตัวเลือกสำหรับนักพัฒนา แล้วตั้งค่าตัวแปลงสัญญาณเสียง Bluetooth เป็น %1$s</string>
 </resources>

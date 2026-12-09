@@ -942,4 +942,7 @@
     <plurals name="album_count_plural">
         <item quantity="other">%1$d album</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">Chuyển sang %1$s</string>
+    <string name="bt_codec_upgrade_detail">Tai nghe của bạn hỗ trợ %1$s nhưng điện thoại đang dùng %2$s. Nhấn để mở Tùy chọn nhà phát triển, rồi đặt Codec âm thanh Bluetooth thành %1$s.</string>
+    <string name="bt_codec_upgrade_detail_enable">Tai nghe của bạn hỗ trợ %1$s nhưng điện thoại đang dùng %2$s. Nhấn để mở Thông tin điện thoại, nhấn Số hiệu bản tạo 7 lần để bật Tùy chọn nhà phát triển, rồi đặt Codec âm thanh Bluetooth thành %1$s.</string>
 </resources>

@@ -1048,4 +1048,7 @@
         <item quantity="many">%1$d альбомов</item>
         <item quantity="other">%1$d альбома</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">Переключить на %1$s</string>
+    <string name="bt_codec_upgrade_detail">Ваши наушники поддерживают %1$s, но телефон использует %2$s. Нажмите, чтобы открыть «Для разработчиков», и выберите %1$s в пункте «Аудиокодек для передачи через Bluetooth».</string>
+    <string name="bt_codec_upgrade_detail_enable">Ваши наушники поддерживают %1$s, но телефон использует %2$s. Нажмите, чтобы открыть «О телефоне», 7 раз нажмите «Номер сборки», чтобы включить режим разработчика, затем выберите %1$s в пункте «Аудиокодек для передачи через Bluetooth».</string>
 </resources>

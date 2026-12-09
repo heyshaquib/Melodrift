@@ -1057,4 +1057,7 @@
         <item quantity="many">%1$d albumów</item>
         <item quantity="other">%1$d albumu</item>
     </plurals>
+    <string name="bt_codec_upgrade_title">Przełącz na %1$s</string>
+    <string name="bt_codec_upgrade_detail">Twoje słuchawki obsługują %1$s, ale telefon używa %2$s. Dotknij, aby otworzyć Opcje programistyczne, i ustaw Kodek audio Bluetooth na %1$s.</string>
+    <string name="bt_codec_upgrade_detail_enable">Twoje słuchawki obsługują %1$s, ale telefon używa %2$s. Dotknij, aby otworzyć Informacje o telefonie, dotknij 7 razy Numer kompilacji, aby włączyć Opcje programistyczne, i ustaw Kodek audio Bluetooth na %1$s.</string>
 </resources>

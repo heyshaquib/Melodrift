@@ -429,17 +429,25 @@ object ListeningStats {
                 ?.let { monthTops += ReplayMonthTop(month, it) }
         }
         val summary = merged.toSummary(ReplayPeriod.THIS_YEAR, today).copy(label = year.toString())
-        // The song that carried the busiest day: the track whose day entry for
-        // that date is biggest. Months recorded before tracks kept per-day
-        // entries have none, and the story picks another song.
+        // The song that carried the busiest day: the track that ranks first on
+        // that date's time and plays, as [rankedByTimeAndPlays] weighs them.
+        // Months recorded before tracks kept per-day entries have none, and
+        // the story picks another song.
         val busiestDaySong = summary.busiestDay?.let { date ->
             val month = runCatching { YearMonth.parse(date.take(7)) }.getOrNull() ?: return@let null
             val best = bucketsOf(month).flatMap { it.tracks }
                 .groupBy { it.id }
-                .mapValues { (_, entries) -> entries.sumOf { it.days[date]?.ms ?: 0L } }
-                .filterValues { it > 0 }
-                .maxByOrNull { it.value }
-                ?.key ?: return@let null
+                .map { (id, entries) ->
+                    Triple(
+                        id,
+                        entries.sumOf { it.days[date]?.ms ?: 0L },
+                        entries.sumOf { it.days[date]?.plays ?: 0 },
+                    )
+                }
+                .filter { it.second > 0 }
+                .rankedByTimeAndPlays(ms = { it.second }, plays = { it.third })
+                .firstOrNull()
+                ?.first ?: return@let null
             summary.songs.firstOrNull { it.song.videoId == best }?.song
         }
         ReplayYearData(year, summary, dayMs, monthTops, busiestDaySong)
@@ -748,49 +756,31 @@ object ListeningStats {
             // For weekly mode, compute per-entity totals from day-level sub-buckets.
             val weekRange = if (period.needsDayFilter()) period.range(today) else null
 
-            val rankedSongs = if (weekRange != null) {
-                tracks.values
-                    .mapNotNull { entry ->
-                        val (ms, plays) = entry.weekRange(weekRange)
-                        if (ms > 0) entry to (ms to plays) else null
-                    }
-                    .sortedWith(compareByDescending<Pair<TrackEntry, Pair<Long, Int>>> { it.second.first }
-                        .thenByDescending { it.second.second })
-                    .map { (entry, msPlays) ->
-                        val (ms, plays) = msPlays
-                        RankedSong(
-                            song = Song(
-                                videoId = entry.id,
-                                title = entry.title,
-                                artist = entry.artist,
-                                thumbnailUrl = entry.art,
-                                artistId = entry.artistId,
-                                albumId = entry.albumId,
-                                albumName = entry.album,
-                            ),
-                            ms = ms,
-                            plays = plays,
-                        )
-                    }
+            val songTotals = if (weekRange != null) {
+                tracks.values.mapNotNull { entry ->
+                    val (ms, plays) = entry.weekRange(weekRange)
+                    if (ms > 0) Triple(entry, ms, plays) else null
+                }
             } else {
-                tracks.values
-                    .sortedWith(compareByDescending<TrackEntry> { it.ms }.thenByDescending { it.plays })
-                    .map {
-                        RankedSong(
-                            song = Song(
-                                videoId = it.id,
-                                title = it.title,
-                                artist = it.artist,
-                                thumbnailUrl = it.art,
-                                artistId = it.artistId,
-                                albumId = it.albumId,
-                                albumName = it.album,
-                            ),
-                            ms = it.ms,
-                            plays = it.plays,
-                        )
-                    }
+                tracks.values.map { Triple(it, it.ms, it.plays) }
             }
+            val rankedSongs = songTotals
+                .rankedByTimeAndPlays(ms = { it.second }, plays = { it.third })
+                .map { (entry, ms, plays) ->
+                    RankedSong(
+                        song = Song(
+                            videoId = entry.id,
+                            title = entry.title,
+                            artist = entry.artist,
+                            thumbnailUrl = entry.art,
+                            artistId = entry.artistId,
+                            albumId = entry.albumId,
+                            albumName = entry.album,
+                        ),
+                        ms = ms,
+                        plays = plays,
+                    )
+                }
 
             // The artist's own picture and page where one has been found, and
             // the track's sleeve where one hasn't -- see [ArtistFacts]. Resolved
@@ -1192,6 +1182,22 @@ data class ReplayMonthTop(val month: YearMonth, val song: RankedSong)
 
 /** A song row, which keeps the whole [Song] so tapping it can play it. */
 data class RankedSong(val song: Song, val ms: Long, val plays: Int)
+
+/**
+ * Orders songs by time listened and times played together, so a short track
+ * on repeat isn't buried under one long mix heard once. Each counts as a share
+ * of the period's highest (time / most time + plays / most plays), which
+ * weighs them equally whatever the scale; time, then plays, breaks a tie.
+ */
+internal fun <T> List<T>.rankedByTimeAndPlays(ms: (T) -> Long, plays: (T) -> Int): List<T> {
+    if (isEmpty()) return this
+    val topMs = maxOf(ms).coerceAtLeast(1L).toDouble()
+    val topPlays = maxOf(plays).coerceAtLeast(1).toDouble()
+    val score = { item: T -> ms(item) / topMs + plays(item) / topPlays }
+    return sortedWith(
+        compareByDescending(score).thenByDescending(ms).thenByDescending(plays),
+    )
+}
 
 /** How far back a Replay reaches. */
 enum class ReplayPeriod(val chip: String) {
