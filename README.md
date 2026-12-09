@@ -1,29 +1,34 @@
-<p align="center">
-  <img src="assets/Logo.png" alt="Melodrift" width="320" />
+<div align="center">
+
+<br/>
+
+<img src="assets/Logo.png" alt="Melodrift" width="320" />
+
+### Offline, Local-Only Android Music Player
+
+<p>
+  Forked from BitChord — featuring frosted &amp; liquid glass UI, artwork-driven theming, and a hi-res native audio engine, built exclusively for audio stored on your device.
 </p>
 
-<h4 align="center">
-  An offline, local-only Android music player forked from BitChord — featuring frosted &amp; liquid glass UI, artwork-driven theming, and a hi-res audio engine, built exclusively for audio stored on your device.
-</h4>
+<br/>
 
-<hr>
-<p align="center">
-  <a href="#features">Features</a> &bull;
-  <a href="#download">Download</a> &bull;
-  <a href="#building">Building &amp; Signing</a> &bull;
-  <a href="#credits">Credits</a> &bull;
-  <a href="#disclaimer">Disclaimer</a> &bull;
-  <a href="#license">License</a>
-</p>
-<hr>
+[![Latest release](https://img.shields.io/github/v/release/heyshaquib/Melodrift?style=for-the-badge&logo=github&label=latest&labelColor=0d1117)](https://github.com/heyshaquib/Melodrift/releases/latest)
+[![License](https://img.shields.io/badge/License-GPL--3.0-7A73C8?style=for-the-badge&labelColor=0d1117)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/heyshaquib/Melodrift/total?style=for-the-badge&labelColor=0d1117)](https://github.com/heyshaquib/Melodrift/releases)
+[![Android 8.0+](https://img.shields.io/badge/Android-26%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117)](https://developer.android.com/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white&labelColor=0d1117)](https://kotlinlang.org/)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white&labelColor=0d1117)](https://developer.android.com/compose)
 
-<p align="center">
-  <a href="https://github.com/heyshaquib/Melodrift/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/heyshaquib/Melodrift?style=for-the-badge&logo=github&label=latest&labelColor=0d1117"></a>
-  <a href="LICENSE"><img alt="GPL-3.0 License" src="https://img.shields.io/badge/License-GPL--3.0-7A73C8?style=for-the-badge&labelColor=0d1117"></a>
-  <a href="https://developer.android.com/"><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-26%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117"></a>
-  <a href="https://kotlinlang.org/"><img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white&labelColor=0d1117"></a>
-  <a href="https://developer.android.com/compose"><img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white&labelColor=0d1117"></a>
-</p>
+<br/>
+
+[**Features**](#features) · [**Download**](#download) · [**Building**](#building) · [**Contributing**](#contributing) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer) · [**License**](#license)
+
+</div>
+
+<br/>
+
+> [!IMPORTANT]
+> **Strictly offline by design:** Melodrift only plays local audio stored on your device (`INTERNET` and `ACCESS_NETWORK_STATE` permissions are completely stripped) and is not affiliated with, endorsed by, or connected to YouTube, Google, or any online streaming service.
 
 ---
 
@@ -36,31 +41,37 @@
     <td width="50%" valign="top">
 
 #### Local Library & Playback
-- **Local-only music player** — scans device audio via MediaStore with filtering for short clips and non-music recordings.
-- **Flexible browsing** — organize and browse by Songs, Artists, Albums, Device Playlists, and Folders, or launch audio directly via **Open with**.
-- **On-device Replay stats** — local listening history across Weekly, Yearly, and Lifetime views with shareable posters.
-- **Queue management** — swipe actions, undo support, multi-select, and queue history.
-- **Android Auto & widgets** — home-screen widgets, Quick Settings playback tile, and Android Auto local browsing.
+- **Room-backed local library** — scans device audio with incremental `MediaStore` diffing, optional SAF folder scoping, and short-clip filtering.
+- **Customizable Library** — browse Playlists, Favourite Songs, Artists, Albums, Songs, and Folders with Mornye-inspired **Edit Sections** ordering & toggles.
+- **Unified Star (`★`) favourites** — single consistent starring control across the player, sheets, track rows, and Favourite Songs.
+- **Recently Added & Quick Play** — responsive local artwork grids alongside Home **`Top Picks for You`** mixes and smart shelves.
+- **On-device Replay & Listener Profile** — Weekly, Yearly, and Lifetime history, 22 computed listener traits, local photo/name profile, and offline **9:16 & 1:1 share posters**.
+- **Queue management & system integration** — swipe actions, undo support, multi-select, queue history, Android Auto local browsing, widgets, Quick Settings tile, and **Open with** playback.
 
 #### Audio Engine
-- **Hi-Res Float32 pipeline** with loudness normalization and peak limiter.
-- **Bit-perfect output** — Android 14 USB DAC mode, AAudio exclusive output, and direct USB audio driver.
-- **FFmpeg & DSD decoding** — broad codec support including ALAC, AC-4, and DSD playback.
-- **Gapless playback & crossfade** (0–12 seconds) plus bundled **offline Automix** beat-matched transitions.
-- **Playback controls** — speed adjustment (0.5×–2.0×), skip silence, sleep timer with gradual fade, built-in/system equalizer, and **Stats for nerds**.
+- **Hi-Res Float32 pipeline** with EBU R128 loudness normalization, ReplayGain analysis, and peak limiter.
+- **Bit-perfect output** — Android 14+ USB DAC mode, AAudio exclusive transport, and direct `libusb` USB audio path, adapted from [Mornye](https://github.com/mornyeapp/Mornye).
+- **Bluetooth LDAC guidance** — optional codec awareness and quality hints for wireless hi-res listening.
+- **FFmpeg & DSD decoding** — broad local format support (`librempeg` & `DSD-Nexus` DST) including FLAC, ALAC, WAV, AIFF, OPUS, AC-4, and DSD.
+- **Gapless playback, crossfade & Automix** — true **0–12s** crossfade plus bundled on-device **ONNX Automix** (`Beat This!` & `open-unmix`) for beat-matched transitions.
+- **Playback controls & DSP** — built-in equalizer with Tone XY pad & L/R balance, playback speed (`0.5×–2.0×`), skip silence, sleep timer with gradual fade, and **Stats for nerds**.
 
     </td>
     <td width="50%" valign="top">
 
 #### Design & Experience
-- **Frosted & Liquid Glass UI** — translucent navigation and sheets powered by Haze with configurable performance modes and iOS-inspired motion.
-- **Artwork-driven theming** — dynamic palettes, mesh backgrounds, and selectable Now Playing themes extracted from local album art.
-- **Synced local lyrics** — word/syllable-level highlighting and karaoke sweep read from local tags and `.lrc` files, complete with shareable lyric cards.
-- **Custom app icons & localization** — selectable monochrome, neon, and liquid-glass icon variants alongside multi-language and RTL support.
+- **Frosted & Liquid Glass UI** — translucent bars and sheets powered by Haze & `Backdrop`, iOS-inspired overscroll physics, and scroll-aware top-bar actions.
+- **Grouped Settings UI & About page** — Mornye-inspired grouped Settings in pure-black Dark and Light themes with instant in-app search and a dedicated **About & Licenses** sub-page.
+- **Red & Monochrome accents** — selectable Mornye-style **Red** and **Monochrome** accent colors alongside dynamic artwork palettes and mesh backgrounds.
+- **Synced local lyrics** — word/syllable-level highlighting and karaoke sweep from embedded tags, local `.lrc` files, or imported lyric files with timing offset & lyric share cards.
+- **Offline JSON backup & restore** — export and restore playlists, starred tracks, settings, and your local Listener Profile via Android's Storage Access Framework (SAF).
+- **Custom app icons & localization** — selectable monochrome, neon, and liquid-glass launcher icons alongside multi-language and RTL support.
 
 #### Offline by Design
-- **No streaming** — designed strictly for local files stored on your phone; no online catalogs, remote accounts, or cloud backups.
-- **On-device processing** — artwork palette extraction, audio analysis, and Automix models are bundled locally and run entirely on-device.
+- **No network permissions** — `INTERNET` and `ACCESS_NETWORK_STATE` permissions are completely stripped and cleartext traffic is disabled.
+- **Zero accounts or telemetry** — no analytics, crash reporters, remote endpoints, cloud sync, or external accounts.
+- **Automated offline verification** — Gradle's `:verifyOffline` task checks manifests, dependencies, runtime classpaths, and production sources.
+- **100% on-device processing** — artwork palette extraction, EBU R128 loudness scans, Replay analytics, listener traits, and Automix models run strictly on-device.
 
     </td>
   </tr>
@@ -74,20 +85,23 @@
 
 <h1><a id="download"></a>Download</h1>
 
-Grab an APK from the [Releases](https://github.com/heyshaquib/Melodrift/releases) page (per-ABI split APKs for `arm64-v8a`, `armeabi-v7a`, `x86_64`, plus a `universal` APK).  
-Installing outside a store requires enabling **Install unknown apps** for your browser or file manager.
+<a href="https://github.com/heyshaquib/Melodrift/releases/latest" target="_blank" rel="noopener noreferrer"><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/supported/android/cozy.svg" alt="Download for Android" height="55"/></a>
+
+Grab the latest APK for **Android 8.0+ (API 26+)** from the [Releases](https://github.com/heyshaquib/Melodrift/releases/latest) page (per-ABI split APKs for `arm64-v8a` [recommended], `armeabi-v7a`, `x86_64`, plus a `universal` APK).  
+Sideloading outside an app store requires enabling **Install unknown apps** for your browser or file manager.
 
 </div>
 
 ---
 
-<h1><a id="building"></a>Building, Signing &amp; Verification</h1>
+<h1><a id="building"></a>Building</h1>
 
 ### Prerequisites
-- JDK 17 (`sourceCompatibility` / `targetCompatibility` 17)
-- Android SDK (`compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`), NDK (`27.0.12077973`), and CMake `3.22.1`
+- **JDK 17** (`sourceCompatibility` / `targetCompatibility` 17)
+- **Android SDK** (`compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`)
+- **Android NDK** and **CMake `3.22.1+`**
 
-### Offline Verification &amp; Tests
+### Offline Verification & Tests
 
 ```bash
 # Verify zero network permissions, banned dependencies, or external endpoints
@@ -97,15 +111,17 @@ Installing outside a store requires enabling **Install unknown apps** for your b
 ./gradlew :shared:jvmTest :sharedUi:jvmTest :app:testDebugUnitTest :app:testReleaseUnitTest
 ```
 
-### Debug &amp; Signed Release Builds
+### Debug & Release Builds
 
 ```bash
-# Build debug APKs (applicationId dev.heyshaquib.melodrift.preview)
+# Build debug APKs (applicationId dev.heyshaquib.melodrift.preview — "Melodrift Preview")
 ./gradlew :app:assembleDebug
 
 # Build release APKs (unsigned if keystore.properties is absent)
 ./gradlew :app:assembleRelease
 ```
+
+### Release Signing
 
 To sign release builds (and preview builds matching the release signature), copy [keystore.properties.example](keystore.properties.example) to gitignored `keystore.properties` and point it at your release keystore:
 
@@ -116,9 +132,17 @@ keytool -genkey -v -keystore melodrift-release.jks \
 
 Then fill `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keystore.properties` (never commit `keystore.properties` or `.jks` files).
 
-### Notices &amp; Licensing
-- [Upstream &amp; Combined Notices](NOTICE)
-- [GPL-3.0 License](LICENSE)
+---
+
+<div align="center">
+
+<h1><a id="contributing"></a>Contributing</h1>
+
+Contributions that keep Melodrift strictly **offline and local-only** are welcome — pull requests that add network permissions, online streaming, or telemetry are out of scope.
+
+[**Contributing Guide**](CONTRIBUTING.md) · [**Code of Conduct**](CODE_OF_CONDUCT.md) · [**Maintainers**](MAINTAINERS.md) · [**Security Policy**](SECURITY.md)
+
+</div>
 
 ---
 
@@ -128,8 +152,8 @@ Then fill `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keysto
 
 **Melodrift** is an offline, local-only fork of **[BitChord](https://github.com/kushagrasinghx/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
 
-Full credit goes to **kushagrasinghx** and the **BitChord** contributors for designing the UI, frosted/liquid glass system, and hi-res audio engine that this fork builds upon.  
-Remaining third-party components include [Mornye](https://github.com/mornyeapp/Mornye), [Orchard](https://github.com/SFG5453/Orchard), librempeg/FFmpeg, DST Decoder (DSD-Nexus), Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, and Jetpack SF Symbols — see [NOTICE](NOTICE).
+Full credit goes to **kushagrasinghx** and the **BitChord** contributors for designing the UI, frosted/liquid glass system, and hi-res audio architecture that this fork builds upon.  
+Additional open-source inspirations and third-party components include **[Mornye](https://github.com/mornyeapp/Mornye)**, **[Orchard](https://github.com/SFG5453/Orchard)**, librempeg/FFmpeg, DST Decoder (DSD-Nexus), Google Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, and Jetpack SF Symbols — see [NOTICE](NOTICE) for full copyright and license notices.
 
 </div>
 
@@ -139,10 +163,10 @@ Remaining third-party components include [Mornye](https://github.com/mornyeapp/M
 
 <h1><a id="disclaimer"></a>Disclaimer &amp; Legal Notice</h1>
 
-**Melodrift** is an independent, open-source **offline local media player**. It does **not** stream media, connect to any online music service, or support any type of third-party streaming platform.
+**Melodrift** is an independent, open-source **offline local media player**. It does **not** stream media, connect to any online music service, or support any third-party streaming platform.
 
 - **Local Playback Only:** Melodrift only indexes and plays audio files already present on your device's local storage. It does not host, download, distribute, or fetch audio from remote servers.
-- **No Third-Party Affiliation:** Melodrift is not affiliated with, endorsed by, or connected to any music streaming service, device manufacturer, or third-party platform.
+- **No Third-Party Affiliation:** Melodrift is not affiliated with, endorsed by, or connected to YouTube, Google, any music streaming service, device manufacturer, or third-party platform.
 - **User Responsibility:** You are solely responsible for the audio files stored on your device and for ensuring your usage complies with applicable local laws.
 - **Copyleft (GPLv3):** Melodrift is free software licensed under the GNU General Public License v3.0. Any redistribution or modified release must remain licensed under GPLv3 and provide Corresponding Source.
 
