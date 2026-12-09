@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.data
 
+import dev.heyshaquib.melodrift.data.library.LocalMadeForYou
 import dev.heyshaquib.melodrift.data.model.HomeShelf
 import dev.heyshaquib.melodrift.data.model.ShelfItem
 import dev.heyshaquib.melodrift.data.model.ShelfLayout
@@ -284,6 +285,7 @@ object LocalHomeFeed {
             val pick = TopPick(
                 kind = TopPickKind.PERSONAL_STATION,
                 images = personalQueue.mapNotNull { it.thumbnailUrl }.distinct().take(3),
+                browseId = LocalMadeForYou.MIX_PERSONAL_STATION,
                 watch = WatchTarget(playlistId = id),
             )
             picks += pick
@@ -299,6 +301,7 @@ object LocalHomeFeed {
                 kind = TopPickKind.MOOD,
                 mood = mood,
                 images = moodQueue.mapNotNull { it.thumbnailUrl }.distinct().take(3),
+                browseId = LocalMadeForYou.moodMixId(mood),
                 watch = WatchTarget(playlistId = id),
             )
             picks += pick
@@ -318,6 +321,7 @@ object LocalHomeFeed {
             val pick = TopPick(
                 kind = TopPickKind.DISCOVERY_STATION,
                 images = unplayedOrLowPlay.mapNotNull { it.thumbnailUrl }.distinct().take(3),
+                browseId = LocalMadeForYou.MIX_DISCOVERY_STATION,
                 watch = WatchTarget(playlistId = id),
             )
             picks += pick
@@ -363,6 +367,7 @@ object LocalHomeFeed {
                 artistName = topArtist.title,
                 artistBrowseId = topArtist.browseId,
                 images = collageImages,
+                browseId = LocalMadeForYou.artistMixId(topArtist.title),
                 watch = WatchTarget(playlistId = id),
             )
             picks += pick
@@ -400,6 +405,7 @@ object LocalHomeFeed {
                 artistName = featuredArtist.title,
                 artistBrowseId = featuredArtist.browseId,
                 images = featuredArtist.songs.mapNotNull { it.thumbnailUrl }.distinct().take(3),
+                browseId = featuredArtist.browseId,
                 watch = WatchTarget(playlistId = id),
             )
             picks += pick
@@ -418,7 +424,7 @@ object LocalHomeFeed {
         else -> TopPickMood.CHILL
     }
 
-    private fun selectMoodTracks(
+    internal fun selectMoodTracks(
         songs: List<Song>,
         mood: TopPickMood,
         genresByKey: Map<String, String>,

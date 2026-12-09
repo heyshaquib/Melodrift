@@ -781,7 +781,7 @@
     <string name="auto_empty_artists_title">Keine lokalen Künstler</string>
     <string name="auto_empty_artists_subtitle">Füge Musikdateien zum Ordner für lokale Musik hinzu</string>
     <string name="about_and_licenses">Über &amp; Lizenzen</string>
-    <string name="about_and_licenses_subtitle">Melodrift %1$s · Offline GPL-3.0</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · GPL-3.0</string>
     <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
     <string name="about_offline_statement">Lokaler Offline-Musikplayer. Spielt nur auf diesem Gerät gespeicherte Audiodateien ohne Netzwerkzugriff, Streaming oder Konten.</string>
     <string name="about_credits_heading">Danksagungen &amp; Open-Source-Komponenten</string>

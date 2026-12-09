@@ -767,7 +767,7 @@
     <string name="auto_empty_artists_title">Yerel sanatçı yok</string>
     <string name="auto_empty_artists_subtitle">Yerel Müzik klasörünüze müzik dosyaları ekleyin</string>
     <string name="about_and_licenses">Hakkında ve Lisanslar</string>
-    <string name="about_and_licenses_subtitle">Melodrift %1$s · Çevrimdışı GPL-3.0</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · GPL-3.0</string>
     <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
     <string name="about_offline_statement">Yalnızca yerel çevrimdışı müzik çalar. Ağ erişimi, çevrimiçi akış veya hesap olmadan yalnızca bu cihazda depolanan ses dosyalarını oynatır.</string>
     <string name="about_credits_heading">Katkılar ve Açık Kaynak Bileşenler</string>

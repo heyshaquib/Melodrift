@@ -786,7 +786,7 @@
     <string name="auto_empty_artists_title">Aucun artiste local</string>
     <string name="auto_empty_artists_subtitle">Ajoutez des fichiers audio au dossier musique local</string>
     <string name="about_and_licenses">À propos et licences</string>
-    <string name="about_and_licenses_subtitle">Melodrift %1$s · Hors ligne GPL-3.0</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · GPL-3.0</string>
     <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
     <string name="about_offline_statement">Lecteur audio local hors ligne. Lit uniquement les fichiers audio enregistrés sur cet appareil, sans accès réseau, streaming ni compte.</string>
     <string name="about_credits_heading">Crédits et composants open source</string>

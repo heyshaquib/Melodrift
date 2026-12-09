@@ -811,7 +811,7 @@
     <string name="auto_empty_artists_title">Нет локальных исполнителей</string>
     <string name="auto_empty_artists_subtitle">Добавьте аудиофайлы в папку локальной музыки</string>
     <string name="about_and_licenses">О приложении и лицензиях</string>
-    <string name="about_and_licenses_subtitle">Melodrift %1$s · Офлайн GPL-3.0</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · GPL-3.0</string>
     <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
     <string name="about_offline_statement">Локальный офлайн-музыкальный плеер. Воспроизводит только аудиофайлы, хранящиеся на этом устройстве, без доступа к сети, стриминга и аккаунтов.</string>
     <string name="about_credits_heading">Благодарности и компоненты с открытым исходным кодом</string>

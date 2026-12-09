@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DragHandle
@@ -552,7 +551,6 @@ private fun sectionIcon(section: LibrarySection): ImageVector = when (section) {
     LibrarySection.ARTISTS -> Icons.Rounded.Person
     LibrarySection.ALBUMS -> Icons.Rounded.Album
     LibrarySection.SONGS -> Icons.Rounded.MusicNote
-    LibrarySection.MADE_FOR_YOU -> Icons.Rounded.AutoAwesome
     LibrarySection.GENRES -> Icons.Rounded.Category
     LibrarySection.FOLDERS -> Icons.Rounded.Folder
 }
@@ -563,7 +561,6 @@ private fun sectionLabel(section: LibrarySection): String = when (section) {
     LibrarySection.ARTISTS -> stringResource(R.string.artists)
     LibrarySection.ALBUMS -> stringResource(R.string.albums)
     LibrarySection.SONGS -> stringResource(R.string.library_songs)
-    LibrarySection.MADE_FOR_YOU -> stringResource(R.string.made_for_you)
     LibrarySection.GENRES -> stringResource(R.string.library_genres)
     LibrarySection.FOLDERS -> stringResource(R.string.library_folders)
 }

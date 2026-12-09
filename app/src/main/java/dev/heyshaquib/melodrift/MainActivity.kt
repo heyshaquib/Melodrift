@@ -312,6 +312,9 @@ import dev.heyshaquib.melodrift.ui.screens.LibraryGridPage
 import dev.heyshaquib.melodrift.ui.screens.SearchScreen
 import dev.heyshaquib.melodrift.ui.screens.library.AlbumsMoreMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.AlbumsSortMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.MadeForYouMoreMenuOverlay
+import dev.heyshaquib.melodrift.ui.screens.MadeForYouScreen
+import dev.heyshaquib.melodrift.ui.screens.MadeForYouSortMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.ArtistsSortMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.FoldersSortMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.GenresSortMenuOverlay
@@ -319,12 +322,9 @@ import dev.heyshaquib.melodrift.ui.screens.library.LibraryAlbumsScreen
 import dev.heyshaquib.melodrift.ui.screens.library.LibraryArtistsScreen
 import dev.heyshaquib.melodrift.ui.screens.library.LibraryFoldersScreen
 import dev.heyshaquib.melodrift.ui.screens.library.LibraryGenresScreen
-import dev.heyshaquib.melodrift.ui.screens.library.LibraryMadeForYouScreen
 import dev.heyshaquib.melodrift.ui.screens.library.LibraryPlaylistsScreen
 import dev.heyshaquib.melodrift.ui.screens.library.LibraryRootScreen
 import dev.heyshaquib.melodrift.ui.screens.library.LibrarySongsScreen
-import dev.heyshaquib.melodrift.ui.screens.library.MadeForYouMoreMenuOverlay
-import dev.heyshaquib.melodrift.ui.screens.library.MadeForYouSortMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.PlaylistsMoreMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.PlaylistsSortMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.SongsMoreMenuOverlay
@@ -1168,6 +1168,7 @@ private fun MelodriftApp(
     val songsLabel = stringResource(R.string.library_songs)
     val albumsLabel = stringResource(R.string.albums)
     val recentlyAddedLabel = stringResource(R.string.recently_added)
+    val updatedTodayLabel = stringResource(R.string.updated_today)
     val tabs = remember(homeLabel, libraryLabel, searchLabel) {
         listOf(
             BottomTab(homeLabel, MelodriftIcons.Home),
@@ -2361,11 +2362,11 @@ private fun MelodriftApp(
                                 },
                                 listState = subListState,
                             )
-                        } else if (pageRoute == AppRoute.LibraryMadeForYou) {
+                        } else if (pageRoute == AppRoute.HomeMadeForYou) {
                             val subListState = remember(pageEntryId) {
                                 libraryCategoryListStates.getOrPut(pageEntryId) { LazyListState() }
                             }
-                            LibraryMadeForYouScreen(
+                            MadeForYouScreen(
                                 items = madeForYouItems,
                                 sort = madeForYouSort,
                                 contentPadding = listPadding,
@@ -2376,7 +2377,7 @@ private fun MelodriftApp(
                                             browseId = entry.browseId,
                                             title = entry.title,
                                             subtitle = entry.subtitle,
-                                            thumbnailUrl = null,
+                                            thumbnailUrl = entry.firstArtworkUrl,
                                             type = BrowseType.PLAYLIST,
                                             songs = entry.songs,
                                             fromCard = true,
@@ -2787,16 +2788,11 @@ private fun MelodriftApp(
                                 topPicksLoading = topPicksLoading,
                                 listenerName = profile.name.takeIf { it.isNotBlank() },
                                 onTopPickClick = { pick, cardTitle ->
-                                    if (pick.kind == TopPickKind.LATEST_RELEASE && pick.browseId != null) {
-                                        viewModel.openDetail(
-                                            browseId = pick.browseId!!,
-                                            title = pick.title,
-                                            subtitle = pick.subtitle,
-                                            thumbnailUrl = pick.images.firstOrNull(),
-                                            type = BrowseType.ALBUM,
-                                        )
-                                    } else {
-                                        val stationSongs = viewModel.songsForTopPick(pick)
+                                    viewModel.openTopPickDetail(
+                                        pick = pick,
+                                        cardTitle = cardTitle,
+                                        updatedTodaySubtitle = updatedTodayLabel,
+                                    ) { stationSongs ->
                                         if (stationSongs.isNotEmpty()) {
                                             playFrom(
                                                 stationSongs,
@@ -2809,18 +2805,56 @@ private fun MelodriftApp(
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
-                                onTopPickLongPress = { pick ->
-                                    pick.browseId?.let { browseId ->
-                                        onShelfLongPress(
-                                            ShelfItem(
-                                                title = pick.title,
-                                                subtitle = pick.artistName.orEmpty(),
-                                                thumbnailUrl = pick.images.firstOrNull(),
-                                                videoId = null,
-                                                browseId = browseId,
-                                            ),
-                                        )
+                                onTopPickLongPress = { pick, cardTitle ->
+                                    val songs = viewModel.songsForTopPick(pick)
+                                    val browseId = pick.browseId
+                                    when (pick.kind) {
+                                        TopPickKind.LATEST_RELEASE -> browseId?.let {
+                                            openBrowseMenu(
+                                                BrowseTarget(
+                                                    browseId = it,
+                                                    title = pick.title.ifBlank { cardTitle },
+                                                    subtitle = pick.subtitle,
+                                                    thumbnailUrl = pick.images.firstOrNull(),
+                                                    type = BrowseType.ALBUM,
+                                                    songs = songs,
+                                                    fromCard = true,
+                                                ),
+                                            )
+                                        }
+                                        TopPickKind.FEATURED_ARTIST -> browseId?.let {
+                                            openBrowseMenu(
+                                                BrowseTarget(
+                                                    browseId = it,
+                                                    title = pick.title.ifBlank { cardTitle },
+                                                    subtitle = pick.subtitle,
+                                                    thumbnailUrl = pick.images.firstOrNull(),
+                                                    type = BrowseType.ARTIST,
+                                                    songs = songs,
+                                                    fromCard = true,
+                                                ),
+                                            )
+                                        }
+                                        else -> if (browseId != null || songs.isNotEmpty()) {
+                                            openBrowseMenu(
+                                                BrowseTarget(
+                                                    browseId = browseId,
+                                                    title = cardTitle,
+                                                    subtitle = updatedTodayLabel,
+                                                    thumbnailUrl = pick.images.firstOrNull()
+                                                        ?: songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                                                    type = BrowseType.PLAYLIST,
+                                                    songs = songs,
+                                                    fromCard = true,
+                                                ),
+                                            )
+                                        }
                                     }
+                                },
+                                onShowAllTopPicks = if (madeForYouItems.isNotEmpty()) {
+                                    { navigator.push(AppRoute.HomeMadeForYou) }
+                                } else {
+                                    null
                                 },
                             )
                             TAB_SEARCH -> SearchScreen(
@@ -2915,7 +2949,6 @@ private fun MelodriftApp(
                                         LibrarySection.ARTISTS -> AppRoute.LibraryArtists
                                         LibrarySection.ALBUMS -> AppRoute.LibraryAlbums
                                         LibrarySection.SONGS -> AppRoute.LibrarySongs
-                                        LibrarySection.MADE_FOR_YOU -> AppRoute.LibraryMadeForYou
                                         LibrarySection.GENRES -> AppRoute.LibraryGenres
                                         LibrarySection.FOLDERS -> AppRoute.LibraryFolders
                                     }
@@ -3053,16 +3086,16 @@ private fun MelodriftApp(
                     route == AppRoute.LibraryArtists ||
                     route == AppRoute.LibraryAlbums ||
                     route == AppRoute.LibrarySongs ||
-                    route == AppRoute.LibraryMadeForYou ||
                     route == AppRoute.LibraryGenres ||
                     route == AppRoute.LibraryFolders
+                val isCollectionListRoute = isLibrarySubroute || route == AppRoute.HomeMadeForYou
                 val isLocalArtistDetail = detail != null &&
                     !isLocalDetail &&
                     detail.type == BrowseType.ARTIST &&
                     LocalGroups.isArtist(detail.browseId)
                 val hasToolbarActionsBesideSettings = !settingsOpen && (
                     libraryRootVisible ||
-                        isLibrarySubroute ||
+                        isCollectionListRoute ||
                         route is AppRoute.LibraryShowAll ||
                         (isLocalDetail && detail != null) ||
                         isLocalArtistDetail
@@ -3076,7 +3109,7 @@ private fun MelodriftApp(
                         activeLibEntryId?.let { libraryAlbumGridStates[it] }?.let {
                             it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 24
                         } ?: false
-                    isLibrarySubroute ->
+                    isCollectionListRoute ->
                         activeLibEntryId?.let { libraryCategoryListStates[it] }?.let {
                             it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 24
                         } ?: false
@@ -3086,11 +3119,11 @@ private fun MelodriftApp(
                 FrostedTopBar(
                     title = when (route) {
                         AppRoute.History -> stringResource(R.string.history)
+                        AppRoute.HomeMadeForYou -> stringResource(R.string.made_for_you)
                         AppRoute.LibraryPlaylists -> stringResource(R.string.playlists)
                         AppRoute.LibraryArtists -> stringResource(R.string.artists)
                         AppRoute.LibraryAlbums -> stringResource(R.string.albums)
                         AppRoute.LibrarySongs -> stringResource(R.string.library_songs)
-                        AppRoute.LibraryMadeForYou -> stringResource(R.string.made_for_you)
                         AppRoute.LibraryGenres -> stringResource(R.string.library_genres)
                         AppRoute.LibraryFolders -> stringResource(R.string.library_folders)
                         is AppRoute.LibraryShowAll -> route.shelf.title
@@ -3114,7 +3147,7 @@ private fun MelodriftApp(
                     transparentBackdrop = true,
                     artworkPageChrome = true,
                     backButtonHazeState = hazeState,
-                    actionsPillChrome = !standaloneProfileAvatar && !libraryRootVisible && !isLibrarySubroute,
+                    actionsPillChrome = !standaloneProfileAvatar && !libraryRootVisible && !isCollectionListRoute,
                     trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
                     // Search has no large in-list header to hand the title back to —
                     // the field takes that space — so its bar title is always up.
@@ -3124,7 +3157,7 @@ private fun MelodriftApp(
                             // stays out of the way until that has been scrolled off.
                             route == AppRoute.Replay -> replayScrolled
                             route == AppRoute.Profile -> profileScrolled
-                            isLibrarySubroute -> activeLibScrolled
+                            isCollectionListRoute -> activeLibScrolled
                             route != null -> true
                             detail != null && detailActiveShelf != null -> true
                             detail != null -> detailScrolled
@@ -3214,7 +3247,7 @@ private fun MelodriftApp(
                                         }
                                     }
                                 }
-                            } else if (isLibrarySubroute) {
+                            } else if (isCollectionListRoute) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -3276,7 +3309,7 @@ private fun MelodriftApp(
                                                 hazeState = hazeState,
                                             )
                                         }
-                                        AppRoute.LibraryMadeForYou -> {
+                                        AppRoute.HomeMadeForYou -> {
                                             ArtworkCircleAction(
                                                 icon = Icons.AutoMirrored.Rounded.Sort,
                                                 contentDescription = stringResource(R.string.sort_library),
@@ -4229,6 +4262,9 @@ private fun MelodriftApp(
                                 subtitle = target.subtitle,
                                 thumbnailUrl = target.thumbnailUrl,
                                 type = target.type,
+                                initialSongs = target.songs.takeIf {
+                                    LocalMadeForYou.isMadeForYouMix(id) || id.startsWith(LocalGroups.PREFIX)
+                                }.orEmpty(),
                             )
                         }
                     },
@@ -4580,7 +4616,10 @@ private fun MelodriftApp(
             BackHandler { madeForYouMoreMenuOpen = false }
             MadeForYouMoreMenuOverlay(
                 hazeState = hazeState,
-                onRefresh = { viewModel.loadLibrarySongs() },
+                onRefresh = {
+                    viewModel.loadLibrarySongs()
+                    viewModel.loadHome(showRefresh = true)
+                },
                 onOpenReplay = {
                     replayLandingPage = ReplayStoryPage.INTRO
                     navigator.push(AppRoute.Replay)

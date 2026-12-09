@@ -51,12 +51,20 @@ object LocalMadeForYou {
     const val MIX_REPLAY_ALL = "local:mix:replay:all"
     private const val MIX_REPLAY_YEAR_PREFIX = "local:mix:replay:year:"
     private const val MIX_STATION_PREFIX = "local:mix:station:"
+    const val MIX_PERSONAL_STATION = "${MIX_STATION_PREFIX}personal"
+    const val MIX_MOOD_PREFIX = "${MIX_STATION_PREFIX}mood:"
+    const val MIX_DISCOVERY_STATION = "${MIX_STATION_PREFIX}discovery"
+    const val MIX_ARTIST_PREFIX = "${MIX_STATION_PREFIX}artist:"
     const val MIX_LISTEN_AGAIN = "local:mix:station:listen-again"
     const val MIX_FORGOTTEN = "local:mix:station:forgotten"
 
     fun isMadeForYouMix(browseId: String?): Boolean = browseId?.startsWith(PREFIX) == true
 
     fun replayYearId(year: Int): String = "$MIX_REPLAY_YEAR_PREFIX$year"
+
+    fun moodMixId(mood: TopPickMood): String = "$MIX_MOOD_PREFIX${mood.name.lowercase(Locale.ROOT)}"
+
+    fun artistMixId(artistName: String): String = "$MIX_ARTIST_PREFIX$artistName"
 
     fun replayShortYearLabel(year: Int): String = "'%02d".format(Locale.ROOT, year % 100)
 
@@ -144,7 +152,7 @@ object LocalMadeForYou {
                 if (queue.isEmpty()) return@forEach
                 when (pick.kind) {
                     TopPickKind.PERSONAL_STATION -> items += MadeForYouEntry(
-                        browseId = "${MIX_STATION_PREFIX}personal",
+                        browseId = MIX_PERSONAL_STATION,
                         title = yourStationTitle,
                         subtitle = updatedTodayLabel,
                         artworkKind = MadeForYouArtKind.Station(
@@ -157,7 +165,7 @@ object LocalMadeForYou {
                     TopPickKind.MOOD -> {
                         val mood = pick.mood ?: TopPickMood.CHILL
                         items += MadeForYouEntry(
-                            browseId = "${MIX_STATION_PREFIX}mood:${mood.name.lowercase(Locale.ROOT)}",
+                            browseId = moodMixId(mood),
                             title = moodTitle(mood),
                             subtitle = updatedTodayLabel,
                             artworkKind = MadeForYouArtKind.Station(
@@ -170,7 +178,7 @@ object LocalMadeForYou {
                         )
                     }
                     TopPickKind.DISCOVERY_STATION -> items += MadeForYouEntry(
-                        browseId = "${MIX_STATION_PREFIX}discovery",
+                        browseId = MIX_DISCOVERY_STATION,
                         title = discoveryTitle,
                         subtitle = updatedTodayLabel,
                         artworkKind = MadeForYouArtKind.Station(
@@ -183,7 +191,7 @@ object LocalMadeForYou {
                     TopPickKind.ARTIST_AND_SIMILAR -> {
                         val artist = pick.artistName ?: pick.title.takeIf { it.isNotBlank() } ?: return@forEach
                         items += MadeForYouEntry(
-                            browseId = "${MIX_STATION_PREFIX}artist:$artist",
+                            browseId = artistMixId(artist),
                             title = artistMixTitle(artist),
                             subtitle = resolvedOwnerSubtitle,
                             artworkKind = MadeForYouArtKind.Station(
@@ -229,20 +237,30 @@ object LocalMadeForYou {
         playlists: List<OfflinePlaylist>,
         likedKeys: Set<String>,
         ownerName: String? = null,
+        playedStatsOverride: List<LocalPlayedTrack>? = null,
+        genresByKeyOverride: Map<String, String>? = null,
+        bpmByKeyOverride: Map<String, Double>? = null,
     ): MadeForYouEntry? {
+        val genres = genresByKeyOverride ?: LocalIndexStore.allGenresByKey()
+        val bpm = bpmByKeyOverride ?: LocalIndexStore.allBpmByKey()
         val catalog = buildCatalog(
             librarySongs = librarySongs,
             playlists = playlists,
             likedKeys = likedKeys,
             ownerName = ownerName,
+            playedStatsOverride = playedStatsOverride,
+            genresByKeyOverride = genres,
+            bpmByKeyOverride = bpm,
         )
         return catalog.firstOrNull { it.browseId == browseId }
-            ?: resolveFallbackMoodOrReplay(browseId, librarySongs)
+            ?: resolveFallbackMoodOrReplay(browseId, librarySongs, genres, bpm)
     }
 
     private suspend fun resolveFallbackMoodOrReplay(
         browseId: String,
         librarySongs: List<Song>,
+        genresByKey: Map<String, String>,
+        bpmByKey: Map<String, Double>,
     ): MadeForYouEntry? {
         if (browseId.startsWith(MIX_REPLAY_YEAR_PREFIX)) {
             val year = browseId.removePrefix(MIX_REPLAY_YEAR_PREFIX).toIntOrNull() ?: return null
@@ -255,6 +273,32 @@ object LocalMadeForYou {
                 artworkKind = MadeForYouArtKind.ReplayYear(year),
                 songs = songs,
                 isReplay = true,
+            )
+        }
+        if (browseId.startsWith(MIX_MOOD_PREFIX)) {
+            val moodName = browseId.removePrefix(MIX_MOOD_PREFIX)
+            val mood = TopPickMood.entries.firstOrNull { it.name.equals(moodName, ignoreCase = true) }
+                ?: return null
+            val moodSongs = LocalHomeFeed.selectMoodTracks(
+                songs = librarySongs,
+                mood = mood,
+                genresByKey = genresByKey,
+                bpmByKey = bpmByKey,
+                seed = LocalDate.now().toEpochDay() + 2,
+            )
+            if (moodSongs.isEmpty()) return null
+            val title = defaultMoodTitle(mood)
+            return MadeForYouEntry(
+                browseId = browseId,
+                title = title,
+                subtitle = "Updated today",
+                artworkKind = MadeForYouArtKind.Station(
+                    badge = title,
+                    images = moodSongs.mapNotNull { it.thumbnailUrl }.distinct().take(3),
+                    paletteIndex = 1,
+                    mood = mood,
+                ),
+                songs = moodSongs,
             )
         }
         return null

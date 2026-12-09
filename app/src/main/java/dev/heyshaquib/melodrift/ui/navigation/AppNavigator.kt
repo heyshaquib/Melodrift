@@ -23,12 +23,14 @@ sealed interface AppRoute {
     data object Replay : AppRoute
     data object History : AppRoute
 
+    /** Made For You mixes hub pushed from Home's "Top Picks for You -> Show all". */
+    data object HomeMadeForYou : AppRoute
+
     /** First-class Apple Music + Mornye Library category routes pushed from the Library tab. */
     data object LibraryPlaylists : AppRoute
     data object LibraryArtists : AppRoute
     data object LibraryAlbums : AppRoute
     data object LibrarySongs : AppRoute
-    data object LibraryMadeForYou : AppRoute
     data object LibraryGenres : AppRoute
     data object LibraryFolders : AppRoute
 

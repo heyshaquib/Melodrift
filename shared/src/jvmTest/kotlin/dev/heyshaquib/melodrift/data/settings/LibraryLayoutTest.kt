@@ -16,7 +16,6 @@ class LibraryLayoutTest {
                 LibrarySection.ARTISTS,
                 LibrarySection.ALBUMS,
                 LibrarySection.SONGS,
-                LibrarySection.MADE_FOR_YOU,
             ),
             layout.shownSections,
         )
@@ -28,17 +27,16 @@ class LibraryLayoutTest {
     @Test
     fun withVisible_enforcesAtLeastOneVisibleSection() {
         var layout = LibraryLayout()
-        // Hide four of the five default visible sections -> allowed
+        // Hide three of the four default visible sections -> allowed
         layout = layout.withVisible(LibrarySection.PLAYLISTS, false)
         layout = layout.withVisible(LibrarySection.ARTISTS, false)
         layout = layout.withVisible(LibrarySection.ALBUMS, false)
-        layout = layout.withVisible(LibrarySection.SONGS, false)
-        assertEquals(listOf(LibrarySection.MADE_FOR_YOU), layout.shownSections)
+        assertEquals(listOf(LibrarySection.SONGS), layout.shownSections)
 
         // Trying to hide the last remaining visible section is ignored
-        val unchanged = layout.withVisible(LibrarySection.MADE_FOR_YOU, false)
-        assertEquals(listOf(LibrarySection.MADE_FOR_YOU), unchanged.shownSections)
-        assertTrue(unchanged.shows(LibrarySection.MADE_FOR_YOU))
+        val unchanged = layout.withVisible(LibrarySection.SONGS, false)
+        assertEquals(listOf(LibrarySection.SONGS), unchanged.shownSections)
+        assertTrue(unchanged.shows(LibrarySection.SONGS))
     }
 
     @Test
@@ -61,5 +59,17 @@ class LibraryLayoutTest {
         assertTrue(recovered.shownSections.isNotEmpty())
         assertEquals(LibrarySection.ALBUMS, recovered.sections.first())
         assertEquals(LibrarySection.entries.size, recovered.sections.size)
+
+        // Legacy persisted layout containing removed MADE_FOR_YOU decodes cleanly without failing
+        val legacyOrder = LibraryLayout.decode("v1|order=MADE_FOR_YOU,ALBUMS,PLAYLISTS|hidden=GENRES,FOLDERS")
+        assertEquals(LibrarySection.ALBUMS, legacyOrder.sections.first())
+        assertEquals(LibrarySection.PLAYLISTS, legacyOrder.sections[1])
+        assertEquals(LibrarySection.entries.size, legacyOrder.sections.size)
+
+        val legacyOnlyMadeForYouShown = LibraryLayout.decode(
+            "v1|order=MADE_FOR_YOU,PLAYLISTS|hidden=PLAYLISTS,ARTISTS,ALBUMS,SONGS,GENRES,FOLDERS",
+        )
+        assertTrue(legacyOnlyMadeForYouShown.shownSections.isNotEmpty())
+        assertEquals(LibraryLayout().shownSections, legacyOnlyMadeForYouShown.shownSections)
     }
 }

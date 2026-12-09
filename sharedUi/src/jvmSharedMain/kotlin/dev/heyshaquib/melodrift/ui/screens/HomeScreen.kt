@@ -143,7 +143,9 @@ fun HomeScreen(
     /** The signed-in account's name, for the personal station's "Name's Station". */
     listenerName: String? = null,
     onTopPickClick: ((TopPick, String) -> Unit)? = null,
-    onTopPickLongPress: ((TopPick) -> Unit)? = null,
+    onTopPickLongPress: ((TopPick, String) -> Unit)? = null,
+    /** Tapping "Show all" on the Top Picks header opens the Home Made For You mixes hub. */
+    onShowAllTopPicks: (() -> Unit)? = null,
     /** Whether the Top Picks artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
@@ -190,6 +192,7 @@ fun HomeScreen(
                             listenerName = listenerName,
                             onClick = onTopPickClick,
                             onLongPress = onTopPickLongPress,
+                            onShowAll = onShowAllTopPicks,
                         )
                     }
                     topPicks == null && topPicksLoading -> topPicksSkeleton()

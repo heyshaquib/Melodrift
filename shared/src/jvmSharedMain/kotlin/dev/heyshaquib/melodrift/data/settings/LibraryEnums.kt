@@ -24,7 +24,6 @@ enum class LibrarySection {
     ARTISTS,
     ALBUMS,
     SONGS,
-    MADE_FOR_YOU,
     GENRES,
     FOLDERS,
 }

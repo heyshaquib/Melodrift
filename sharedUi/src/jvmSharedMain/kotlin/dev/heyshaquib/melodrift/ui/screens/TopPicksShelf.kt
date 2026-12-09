@@ -143,7 +143,8 @@ internal fun TopPicksShelf(
     listenerName: String?,
     /** The card, and the title it was showing — the station's name for the queue. */
     onClick: (TopPick, String) -> Unit,
-    onLongPress: ((TopPick) -> Unit)?,
+    onLongPress: ((TopPick, String) -> Unit)?,
+    onShowAll: (() -> Unit)? = null,
 ) {
     val rowState = rememberLazyListState()
     // Which cards turned out to have a clip, by index, and which one plays.
@@ -156,7 +157,7 @@ internal fun TopPicksShelf(
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
     Column(Modifier.padding(bottom = 26.dp)) {
-        SectionHeader(stringResource(Res.string.top_picks_for_you))
+        SectionHeader(stringResource(Res.string.top_picks_for_you), onShowAll = onShowAll)
         BoxWithConstraints {
             val cardWidth = topPickWidth(maxWidth)
             PausedWhileScrolling(rowState) {
@@ -176,7 +177,7 @@ internal fun TopPicksShelf(
                                 pick = pick,
                                 listenerName = listenerName,
                                 onClick = onClick,
-                                onLongPress = onLongPress?.takeIf { pick.kind == TopPickKind.LATEST_RELEASE },
+                                onLongPress = onLongPress,
                                 modifier = Modifier.width(cardWidth),
                             )
                         }
@@ -267,11 +268,11 @@ private fun TopPickCard(
     pick: TopPick,
     listenerName: String?,
     onClick: (TopPick, String) -> Unit,
-    onLongPress: ((TopPick) -> Unit)?,
+    onLongPress: ((TopPick, String) -> Unit)?,
     modifier: Modifier,
 ) {
     val text = cardText(pick, listenerName)
-    val longPress = onLongPress?.let { { it(pick) } }
+    val longPress = onLongPress?.let { { it(pick, text.title) } }
     Box(
         modifier = modifier
             .aspectRatio(TOP_PICK_RATIO)

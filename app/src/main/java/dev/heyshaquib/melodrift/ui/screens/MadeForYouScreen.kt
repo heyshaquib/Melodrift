@@ -1,4 +1,4 @@
-package dev.heyshaquib.melodrift.ui.screens.library
+package dev.heyshaquib.melodrift.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
@@ -36,16 +36,22 @@ import dev.heyshaquib.melodrift.ui.components.MessageState
 import dev.heyshaquib.melodrift.ui.components.PAGE_GUTTER
 import dev.heyshaquib.melodrift.ui.components.contextClick
 import dev.heyshaquib.melodrift.ui.components.longPressMenuClickable
+import dev.heyshaquib.melodrift.ui.screens.library.FrostedLibraryMenu
+import dev.heyshaquib.melodrift.ui.screens.library.FrostedLibraryMenuRow
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryHairlineDivider
+import dev.heyshaquib.melodrift.ui.screens.library.LibraryPageTitle
+import dev.heyshaquib.melodrift.ui.screens.library.LibrarySearchField
+import dev.heyshaquib.melodrift.ui.screens.library.ReplayMixArtwork
 
 private val MIX_ART_SIZE = 60.dp
 private val MIX_ROW_GAP = 14.dp
 
 /**
- * Apple-Music-matched Made For You page combining offline Replay playlists and personalized
- * LocalHomeFeed mixes/stations.
+ * Made For You hub opened from Home's "Top Picks for You -> Show all", combining
+ * offline Replay playlists and personalized mixes/stations with search and sort.
  */
 @Composable
-fun LibraryMadeForYouScreen(
+fun MadeForYouScreen(
     items: List<MadeForYouEntry>,
     sort: MadeForYouSort,
     contentPadding: PaddingValues,

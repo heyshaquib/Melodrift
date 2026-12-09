@@ -1,7 +1,12 @@
 package dev.heyshaquib.melodrift.data.library
 
+import dev.heyshaquib.melodrift.data.LocalGroups
+import dev.heyshaquib.melodrift.data.LocalHomeFeed
 import dev.heyshaquib.melodrift.data.LocalPlayedTrack
+import dev.heyshaquib.melodrift.data.model.BrowseType
 import dev.heyshaquib.melodrift.data.model.Song
+import dev.heyshaquib.melodrift.data.model.TopPickKind
+import dev.heyshaquib.melodrift.data.model.TopPickMood
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -80,8 +85,72 @@ class LocalMadeForYouTest {
             playlists = emptyList(),
             likedKeys = liked,
             ownerName = "Shaquib",
+            playedStatsOverride = stats,
+            genresByKeyOverride = genres,
+            bpmByKeyOverride = emptyMap(),
         )
         assertNotNull(resolved)
         assertTrue(resolved!!.songs.isNotEmpty())
+
+        // Cross-hour mood mix fallback also resolves reliably
+        val crossHourMood = LocalMadeForYou.resolveMix(
+            browseId = LocalMadeForYou.moodMixId(TopPickMood.CHILL),
+            librarySongs = songs,
+            playlists = emptyList(),
+            likedKeys = liked,
+            ownerName = "Shaquib",
+            playedStatsOverride = stats,
+            genresByKeyOverride = genres,
+            bpmByKeyOverride = emptyMap(),
+        )
+        assertNotNull(crossHourMood)
+        assertTrue(crossHourMood!!.songs.isNotEmpty())
+    }
+
+    @Test
+    fun localHomeFeed_topPicksExposeResolvableBrowseIds() = runTest {
+        val songs = (1..12).map { i ->
+            makeSong(
+                idx = i,
+                artist = if (i <= 6) "Tame Impala" else "Daft Punk",
+                genre = if (i % 2 == 0) "Electronic" else "Psychedelic Rock",
+            )
+        }
+        val genres = songs.associate {
+            LocalLibraryCatalog.songKey(it) to if (it.artist == "Daft Punk") "Electronic" else "Psychedelic Rock"
+        }
+        val home = LocalHomeFeed.build(
+            songs = songs,
+            playedStats = emptyList(),
+            playlists = emptyList(),
+            likedKeys = setOf(songs[0].localUri!!),
+            genresByKey = genres,
+            bpmByKey = emptyMap(),
+            hourOfDay = 12,
+        )
+
+        assertTrue(home.topPicks.isNotEmpty())
+        for (pick in home.topPicks) {
+            val browseId = pick.browseId
+            assertNotNull("Expected non-null browseId on ${pick.kind}", browseId)
+            when (pick.kind) {
+                TopPickKind.FEATURED_ARTIST -> assertTrue(LocalGroups.isArtist(browseId))
+                TopPickKind.LATEST_RELEASE -> assertTrue(LocalGroups.typeOf(browseId!!) == BrowseType.ALBUM)
+                else -> {
+                    assertTrue(LocalMadeForYou.isMadeForYouMix(browseId))
+                    val mix = LocalMadeForYou.resolveMix(
+                        browseId = browseId!!,
+                        librarySongs = songs,
+                        playlists = emptyList(),
+                        likedKeys = setOf(songs[0].localUri!!),
+                        ownerName = "Shaquib",
+                        playedStatsOverride = emptyList(),
+                        genresByKeyOverride = genres,
+                        bpmByKeyOverride = emptyMap(),
+                    )
+                    assertNotNull("Expected mix resolution for $browseId", mix)
+                }
+            }
+        }
     }
 }

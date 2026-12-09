@@ -748,7 +748,7 @@
     <string name="auto_empty_artists_title">ไม่มีศิลปินในเครื่อง</string>
     <string name="auto_empty_artists_subtitle">เพิ่มไฟล์เพลงไปยังโฟลเดอร์เพลงในเครื่องของคุณ</string>
     <string name="about_and_licenses">เกี่ยวกับและใบอนุญาต</string>
-    <string name="about_and_licenses_subtitle">Melodrift %1$s · ออฟไลน์ GPL-3.0</string>
+    <string name="about_and_licenses_subtitle">Melodrift %1$s · GPL-3.0</string>
     <string name="about_version_license">Melodrift %1$s · GPL-3.0</string>
     <string name="about_offline_statement">เครื่องเล่นเพลงออฟไลน์เฉพาะในเครื่อง เล่นเฉพาะไฟล์เสียงที่เก็บไว้ในอุปกรณ์นี้โดยไม่เชื่อมต่อเครือข่าย สตรีมมิง หรือบัญชีผู้ใช้</string>
     <string name="about_credits_heading">เครดิตและส่วนประกอบโอเพนซอร์ส</string>

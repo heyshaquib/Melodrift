@@ -1083,12 +1083,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         subtitle: String = "",
         thumbnailUrl: String? = null,
         type: BrowseType = BrowseType.OTHER,
+        initialSongs: List<Song> = emptyList(),
     ) {
+        val resolved = browseTypeOf(browseId, type)
+        if (initialSongs.isNotEmpty()) {
+            if (_detailStack.value.lastOrNull()?.browseId == browseId) return
+            val resolvedArt = if (LocalGroups.isArtist(browseId)) {
+                LocalArtistPictureStore.resolveArtwork(title, initialSongs) ?: thumbnailUrl
+            } else {
+                thumbnailUrl ?: initialSongs.firstNotNullOfOrNull { it.thumbnailUrl }
+            }
+            _detailStack.value += DetailPage(
+                browseId = browseId,
+                title = title,
+                subtitle = subtitle,
+                thumbnailUrl = resolvedArt,
+                songs = UiState.Success(initialSongs),
+                type = resolved,
+            )
+            return
+        }
         if (_detailStack.value.lastOrNull()?.let {
                 it.browseId == browseId && it.songs is UiState.Loading
             } == true
         ) return
-        val resolved = browseTypeOf(browseId, type)
         _detailStack.value += DetailPage(
             browseId = browseId,
             title = title,
@@ -1173,6 +1191,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             thumbnailUrl = entry.firstArtworkUrl,
             songs = if (entry.songs.isEmpty()) UiState.Error(text(R.string.no_tracks_here)) else UiState.Success(entry.songs),
             type = BrowseType.PLAYLIST,
+        )
+    }
+
+    /**
+     * Opens the full [DetailPage] for a Home Top Pick card — Album for [TopPickKind.LATEST_RELEASE],
+     * Artist for [TopPickKind.FEATURED_ARTIST], and Playlist for personalized stations/mixes.
+     */
+    fun openTopPickDetail(
+        pick: TopPick,
+        cardTitle: String,
+        updatedTodaySubtitle: String,
+        fallbackPlay: ((List<Song>) -> Unit)? = null,
+    ) {
+        val browseId = pick.browseId
+        val queueSongs = songsForTopPick(pick)
+        if (browseId == null) {
+            fallbackPlay?.invoke(queueSongs)
+            return
+        }
+        if (pick.kind == dev.heyshaquib.melodrift.data.model.TopPickKind.LATEST_RELEASE) {
+            openDetail(
+                browseId = browseId,
+                title = pick.title.ifBlank { cardTitle },
+                subtitle = pick.subtitle,
+                thumbnailUrl = pick.images.firstOrNull(),
+                type = BrowseType.ALBUM,
+            )
+            return
+        }
+        if (pick.kind == dev.heyshaquib.melodrift.data.model.TopPickKind.FEATURED_ARTIST) {
+            openDetail(
+                browseId = browseId,
+                title = pick.title.ifBlank { cardTitle },
+                subtitle = pick.subtitle,
+                thumbnailUrl = pick.images.firstOrNull(),
+                type = BrowseType.ARTIST,
+                initialSongs = queueSongs,
+            )
+            return
+        }
+        val cachedMix = _madeForYou.value.firstOrNull { it.browseId == browseId }
+        val resolvedSongs = queueSongs.ifEmpty { cachedMix?.songs.orEmpty() }
+        openDetail(
+            browseId = browseId,
+            title = cardTitle,
+            subtitle = cachedMix?.subtitle?.ifBlank { null } ?: updatedTodaySubtitle,
+            thumbnailUrl = pick.images.firstOrNull()
+                ?: cachedMix?.firstArtworkUrl
+                ?: resolvedSongs.firstNotNullOfOrNull { it.thumbnailUrl },
+            type = BrowseType.PLAYLIST,
+            initialSongs = resolvedSongs,
         )
     }
 
