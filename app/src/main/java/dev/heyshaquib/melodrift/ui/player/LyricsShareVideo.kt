@@ -175,7 +175,10 @@ internal suspend fun exportLyricsVideo(
                 .setFrameRate(FRAME_RATE)
                 .setEffects(Effects(emptyList(), listOf(fit(width, height))))
                 .build()
-            return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out)
+            val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
+                .addItem(still)
+                .build()
+            return transform(context, sequence, audio, overlay, out)
         }
         for (url in urls.orEmpty()) {
             val item = EditedMediaItem.Builder(MediaItem.fromUri(url))
@@ -184,11 +187,16 @@ internal suspend fun exportLyricsVideo(
                 .build()
             val video = if (audio != null) {
                 // The song sets the length; the cover loops under it.
-                EditedMediaItemSequence.Builder(item).setIsLooping(true).build()
+                EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
+                    .addItem(item)
+                    .setIsLooping(true)
+                    .build()
             } else {
                 val length = probeLengthMs(context, url) ?: continue
                 val repeats = ceil(lengthMs / length.toDouble()).toInt().coerceIn(1, MAX_REPEATS)
-                EditedMediaItemSequence.Builder(List(repeats) { item }).build()
+                EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
+                    .addItems(List(repeats) { item })
+                    .build()
             }
             if (transform(context, video, audio, overlay, out)) return true
         }
@@ -346,7 +354,9 @@ private suspend fun transform(
                 .setRemoveVideo(true)
                 .build()
         }
-        sequences += EditedMediaItemSequence.Builder(pieces).build()
+        sequences += EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+            .addItems(pieces)
+            .build()
         songFactory = DefaultMediaSourceFactory(audio.factory)
     }
     // The card goes on over the whole composition, so its clock is the
@@ -366,7 +376,7 @@ private suspend fun transform(
                         DefaultDecoderFactory.Builder(context).build(),
                         Clock.DEFAULT,
                         RoutingSourceFactory(DefaultMediaSourceFactory(LocalOnlyDataSourceFactory(context)), songFactory),
-                        DataSourceBitmapLoader(context),
+                        DataSourceBitmapLoader.Builder(context).build(),
                     ),
                 )
                 .setEncoderFactory(

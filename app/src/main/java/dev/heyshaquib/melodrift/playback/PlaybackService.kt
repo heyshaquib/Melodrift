@@ -68,7 +68,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.MoreExecutors
+import dev.heyshaquib.melodrift.ui.artwork.AbsentLocalArtworkException
 import dev.heyshaquib.melodrift.ui.artwork.LocalArtworkResolver
 import kotlinx.coroutines.guava.future
 import dev.heyshaquib.melodrift.playback.audio.DspChain
@@ -978,6 +978,11 @@ class PlaybackService : MediaLibraryService() {
         onUserIntent = ::invalidateQueueUndo,
         onQueueUndoRouteChanged = { queueUndoRouteRevision++; invalidateQueueUndo() },
         onShuffleRequest = ::toggleShuffleFromSession,
+        onPrewarmArtwork = { urls ->
+            scope.launch(Dispatchers.IO) {
+                LocalArtworkResolver.warmPresence(this@PlaybackService, urls)
+            }
+        },
     ) { lastPublishedSubtitle }
 
     /**
@@ -4070,6 +4075,7 @@ class PlaybackService : MediaLibraryService() {
         private val onQueueUndoRouteChanged: () -> Unit,
         /** Flips the app's own shuffle — the queue edit in [QueueShuffle]. */
         private val onShuffleRequest: () -> Unit,
+        private val onPrewarmArtwork: (List<String>) -> Unit = {},
         private val getSubtitle: () -> String?,
     ) : ForwardingPlayer(player) {
 
@@ -4309,6 +4315,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
             onAutoMixInterruptingIntent()
+            prewarmLocalArtwork(mediaItems)
             super.setMediaItems(mediaItems, resetPosition)
         }
 
@@ -4318,16 +4325,19 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long,
         ) {
             onAutoMixInterruptingIntent()
+            prewarmLocalArtwork(mediaItems, startIndex)
             super.setMediaItems(mediaItems, startIndex, startPositionMs)
         }
 
         override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) {
             onAutoMixInterruptingIntent()
+            prewarmLocalArtwork(mediaItems)
             super.addMediaItems(index, mediaItems)
         }
 
         override fun addMediaItems(mediaItems: List<MediaItem>) {
             onAutoMixInterruptingIntent()
+            prewarmLocalArtwork(mediaItems)
             super.addMediaItems(mediaItems)
         }
 
@@ -4357,7 +4367,19 @@ class PlaybackService : MediaLibraryService() {
             mediaItems: List<MediaItem>,
         ) {
             onAutoMixInterruptingIntent()
+            prewarmLocalArtwork(mediaItems)
             super.replaceMediaItems(fromIndex, toIndex, mediaItems)
+        }
+
+        private fun prewarmLocalArtwork(mediaItems: List<MediaItem>, startIndex: Int = 0) {
+            if (mediaItems.isEmpty()) return
+            val idx = startIndex.coerceIn(0, mediaItems.lastIndex)
+            val window = buildList {
+                add(mediaItems[idx])
+                if (idx + 1 < mediaItems.size) add(mediaItems[idx + 1])
+                if (idx - 1 >= 0) add(mediaItems[idx - 1])
+            }.mapNotNull { it.resolvedArtworkUrl() }
+            if (window.isNotEmpty()) onPrewarmArtwork(window)
         }
 
         override fun clearMediaItems() {
@@ -5477,8 +5499,8 @@ internal fun isControllerAllowed(
 
 /**
  * Offline-strict Media3 [BitmapLoader] that resolves local `/albumart` track URIs using the same
- * tag/sidecar fallback chain as Coil and quietly returns `null` when a track has no artwork
- * instead of failing repeatedly with `ParserException`.
+ * tag/sidecar fallback chain as Coil and avoids returning `null` inside [ListenableFuture] results
+ * (which causes Media3's `SizeLimitedBitmapLoader` to throw `Bitmap.getWidth()` NPEs).
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class MelodriftBitmapLoader(context: Context) : BitmapLoader {
@@ -5492,30 +5514,26 @@ private class MelodriftBitmapLoader(context: Context) : BitmapLoader {
 
     override fun supportsMimeType(mimeType: String): Boolean = fallback.supportsMimeType(mimeType)
 
-    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> {
-        @Suppress("UNCHECKED_CAST")
-        return Futures.catching(
-            fallback.decodeBitmap(data),
-            Throwable::class.java,
-            com.google.common.base.Function { null },
-            MoreExecutors.directExecutor(),
-        ) as ListenableFuture<Bitmap>
+    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> = fallback.decodeBitmap(data)
+
+    override fun loadBitmapFromMetadata(metadata: MediaMetadata): ListenableFuture<Bitmap>? {
+        val data = metadata.artworkData
+        if (data != null) return decodeBitmap(data)
+        val uri = metadata.artworkUri
+            ?: metadata.extras?.getString(EXTRA_ARTWORK_URL)?.let(Uri::parse)
+            ?: return null
+        if (LocalArtworkResolver.isKnownMissing(uri)) return null
+        return loadBitmap(uri)
     }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
         if (LocalArtworkResolver.isLocalAudioArtUri(uri)) {
-            @Suppress("UNCHECKED_CAST")
-            return executor.submit<Bitmap?> {
+            return executor.submit<Bitmap> {
                 LocalArtworkResolver.resolveBitmap(appContext, uri, NOTIFICATION_ART_PX)
-            } as ListenableFuture<Bitmap>
+                    ?: throw AbsentLocalArtworkException
+            }
         }
-        @Suppress("UNCHECKED_CAST")
-        return Futures.catching(
-            fallback.loadBitmap(uri),
-            Throwable::class.java,
-            com.google.common.base.Function { null },
-            MoreExecutors.directExecutor(),
-        ) as ListenableFuture<Bitmap>
+        return fallback.loadBitmap(uri)
     }
 }
 

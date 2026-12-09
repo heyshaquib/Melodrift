@@ -54,14 +54,30 @@ class LocalAudioArtFetcher(
 
     class Factory(private val context: Context) : Fetcher.Factory<coil3.Uri> {
         override fun create(data: coil3.Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
-            if (!LocalArtworkResolver.isLocalAudioArtUri(data.scheme, data.path)) return null
+            if (!isLocalAudioArtPath(data.scheme, data.path)) return null
             return LocalAudioArtFetcher(context.applicationContext, data, options)
         }
     }
 }
 
-/** Suppresses stack traces so missing local art settles Coil's error state quietly without falling through to ContentUriFetcher. */
-private object AbsentLocalArtworkException : RuntimeException("No local album art found", null, true, false)
+/** Pure string check safe for unit tests without Android [Uri] or [LruCache] initialization. */
+internal fun isLocalAudioArtUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val qIdx = url.indexOf('?')
+    val clean = if (qIdx >= 0) url.substring(0, qIdx) else url
+    return clean.startsWith("content://") &&
+        clean.contains("/audio/media/") &&
+        clean.endsWith("/albumart")
+}
+
+private fun isLocalAudioArtPath(scheme: String?, path: String?): Boolean {
+    if (scheme != "content") return false
+    if (path == null) return false
+    return path.endsWith("/albumart") && path.contains("/audio/media/")
+}
+
+/** Suppresses stack traces so missing local art settles quietly without crashing Media3's bitmap transforms or falling through to ContentUriFetcher. */
+internal object AbsentLocalArtworkException : RuntimeException("No local album art found", null, true, false)
 
 /**
  * Shared offline resolver used by both Coil ([LocalAudioArtFetcher]) and Media3's session/notification
@@ -72,7 +88,12 @@ internal object LocalArtworkResolver {
     data class ResolvedBytes(val bytes: ByteArray, val mimeType: String)
 
     private const val NEGATIVE_TTL_MS = 60_000L
+    private const val POSITIVE_CACHE_KB = 8 * 1024
     private val negativeCache = LruCache<String, Long>(512)
+    private val positiveCache = object : LruCache<String, ResolvedBytes>(POSITIVE_CACHE_KB) {
+        override fun sizeOf(key: String, value: ResolvedBytes): Int =
+            (value.bytes.size / 1024).coerceAtLeast(1)
+    }
 
     private val FOLDER_COVER_NAMES = listOf(
         "cover.jpg",
@@ -87,12 +108,22 @@ internal object LocalArtworkResolver {
         "front.png",
     )
 
-    fun isLocalAudioArtUri(uri: Uri): Boolean = isLocalAudioArtUri(uri.scheme, uri.path)
+    fun isLocalAudioArtUri(uri: Uri): Boolean = isLocalAudioArtPath(uri.scheme, uri.path)
 
-    fun isLocalAudioArtUri(scheme: String?, path: String?): Boolean {
-        if (scheme != "content") return false
-        if (path == null) return false
-        return path.endsWith("/albumart") && path.contains("/audio/media/")
+    fun isKnownMissing(uri: Uri?): Boolean {
+        if (uri == null || !isLocalAudioArtUri(uri)) return false
+        val cachedMissAt = negativeCache.get(uri.toString()) ?: return false
+        return System.currentTimeMillis() - cachedMissAt < NEGATIVE_TTL_MS
+    }
+
+    fun warmPresence(context: Context, artUriStrings: Iterable<String>) {
+        for (raw in artUriStrings) {
+            if (!isLocalAudioArtUrl(raw)) continue
+            if (positiveCache.get(raw) != null) continue
+            val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: continue
+            if (isKnownMissing(uri)) continue
+            resolveBytes(context, uri)
+        }
     }
 
     fun resolveBitmap(context: Context, artUri: Uri, maxSizePx: Int): Bitmap? {
@@ -102,6 +133,7 @@ internal object LocalArtworkResolver {
 
     fun resolveBytes(context: Context, artUri: Uri): ResolvedBytes? {
         val rawString = artUri.toString()
+        positiveCache.get(rawString)?.let { return it }
         val cachedMissAt = negativeCache.get(rawString)
         if (cachedMissAt != null && System.currentTimeMillis() - cachedMissAt < NEGATIVE_TTL_MS) {
             return null
@@ -118,8 +150,10 @@ internal object LocalArtworkResolver {
             }
         }.getOrNull()
         if (extracted != null && extracted.bytes.isNotEmpty()) {
+            val result = ResolvedBytes(extracted.bytes, extracted.mime)
             negativeCache.remove(rawString)
-            return ResolvedBytes(extracted.bytes, extracted.mime)
+            positiveCache.put(rawString, result)
+            return result
         }
 
         // 2. Companion folder artwork next to backing file
@@ -128,8 +162,10 @@ internal object LocalArtworkResolver {
         if (coverFile != null && coverFile.isFile) {
             val bytes = runCatching { coverFile.readBytes() }.getOrNull()
             if (bytes != null && bytes.isNotEmpty()) {
+                val result = ResolvedBytes(bytes, "image/*")
                 negativeCache.remove(rawString)
-                return ResolvedBytes(bytes, "image/*")
+                positiveCache.put(rawString, result)
+                return result
             }
         }
 
@@ -139,8 +175,10 @@ internal object LocalArtworkResolver {
                 context.contentResolver.openAssetFileDescriptor(artUri, "r")?.use { afd ->
                     val bytes = afd.createInputStream().use { it.readBytes() }
                     if (bytes.isNotEmpty()) {
+                        val result = ResolvedBytes(bytes, "image/*")
                         negativeCache.remove(rawString)
-                        return ResolvedBytes(bytes, "image/*")
+                        positiveCache.put(rawString, result)
+                        return result
                     }
                 }
             }
@@ -153,8 +191,10 @@ internal object LocalArtworkResolver {
                         if (bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)) {
                             val bytes = out.toByteArray()
                             if (bytes.isNotEmpty()) {
+                                val result = ResolvedBytes(bytes, "image/jpeg")
                                 negativeCache.remove(rawString)
-                                return ResolvedBytes(bytes, "image/jpeg")
+                                positiveCache.put(rawString, result)
+                                return result
                             }
                         }
                     } finally {
@@ -174,8 +214,10 @@ internal object LocalArtworkResolver {
                 }
             }.getOrNull()
             if (retrieverBytes != null && retrieverBytes.isNotEmpty()) {
+                val result = ResolvedBytes(retrieverBytes, "image/*")
                 negativeCache.remove(rawString)
-                return ResolvedBytes(retrieverBytes, "image/*")
+                positiveCache.put(rawString, result)
+                return result
             }
         }
 

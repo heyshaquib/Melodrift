@@ -33,6 +33,7 @@ import dev.heyshaquib.melodrift.data.model.QueueEntryIdentity
 import dev.heyshaquib.melodrift.data.model.QueueTier
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.artworkAt
+import dev.heyshaquib.melodrift.ui.artwork.isLocalAudioArtUrl
 import dev.heyshaquib.melodrift.ui.rememberIsForeground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -516,7 +517,7 @@ fun MediaItem.toSong() = Song(
     videoId = mediaId,
     title = mediaMetadata.title?.toString().orEmpty(),
     artist = mediaMetadata.artist?.toString().orEmpty(),
-    thumbnailUrl = mediaMetadata.artworkUri?.toString(),
+    thumbnailUrl = resolvedArtworkUrl(),
     durationText = mediaMetadata.extras?.getString(EXTRA_DURATION),
     artistId = mediaMetadata.extras?.getString(EXTRA_ARTIST_ID),
     artists = mediaMetadata.extras?.artistsFromBundle() ?: emptyList(),
@@ -624,6 +625,12 @@ internal const val EXTRA_LOCAL_URI = "melodrift.localUri"
 /** @see Song.localPath */
 internal const val EXTRA_LOCAL_PATH = "melodrift.localPath"
 
+/** Full artwork URI carried out of [MediaMetadata.artworkUri] for local files so platform MediaSession doesn't probe ungrantable `/albumart` URIs. */
+internal const val EXTRA_ARTWORK_URL = "melodrift.artworkUrl"
+
+internal fun MediaItem.resolvedArtworkUrl(): String? =
+    mediaMetadata.artworkUri?.toString() ?: mediaMetadata.extras?.getString(EXTRA_ARTWORK_URL)
+
 /**
  * How long the track runs, as the row that queued it said.
  *
@@ -703,6 +710,13 @@ fun Song.toMediaItem(): MediaItem {
     val offlineUri = localUri
     val uriString = offlineUri
         ?: if (videoId.startsWith("content://") || videoId.startsWith("file://")) videoId else ""
+    val resolvedArtUrl = artworkAt(NOTIFICATION_ART_PX)
+    // Android 16's MediaProvider throws UnsupportedOperationException on checkUriPermission for
+    // content://.../audio/media/<id>/albumart, so keep local art URIs in extras for Coil and
+    // MelodriftBitmapLoader while Notification/MediaSessionCompat receive the decoded Bitmap directly.
+    val publishableArtUri = resolvedArtUrl
+        ?.takeUnless { isLocalAudioArtUrl(it) || it.startsWith("file://") }
+        ?.toUri()
     return MediaItem.Builder()
         .setMediaId(videoId)
         .setUri(resolvePlaybackUri(uriString, localPath))
@@ -711,7 +725,7 @@ fun Song.toMediaItem(): MediaItem {
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(albumName)
-            .setArtworkUri(artworkAt(NOTIFICATION_ART_PX)?.toUri())
+            .setArtworkUri(publishableArtUri)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
             .setIsPlayable(true)
             .setIsBrowsable(false)
@@ -720,7 +734,7 @@ fun Song.toMediaItem(): MediaItem {
                     offlineUri != null || durationText != null ||
                     artistId != null || albumId != null || setVideoId != null ||
                     isExplicit != null || isVideo || isVideoOrigin || radioName != null ||
-                    sourceQuality != null ||
+                    sourceQuality != null || resolvedArtUrl != null ||
                     playbackSource != null || playbackSourceType != null || playbackSourceId != null
                 ) {
                     setExtras(
@@ -734,6 +748,7 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_PLAYBACK_SOURCE_ID to playbackSourceId,
                             EXTRA_LOCAL_URI to offlineUri,
                             EXTRA_LOCAL_PATH to localPath,
+                            EXTRA_ARTWORK_URL to resolvedArtUrl,
                             EXTRA_DURATION to durationText,
                             EXTRA_ARTIST_ID to artistId,
                             EXTRA_ALBUM_ID to albumId,

@@ -174,6 +174,7 @@ internal class StableSessionPlayer(
         return done()
     }
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun handleSetVolume(volume: Float): ListenableFuture<*> {
         delegate.volume = volume
         return done()

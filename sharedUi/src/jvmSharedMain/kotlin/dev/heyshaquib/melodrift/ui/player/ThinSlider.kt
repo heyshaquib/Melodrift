@@ -380,9 +380,10 @@ fun rememberMixPulse(mixBlend: () -> MixBlend?, enabled: Boolean): MixPulse {
                 val dt = (now - last).coerceIn(0L, MAX_FRAME_NANOS)
                 last = now
                 val blend = pulse.blendNow()
-                val beatNanos = blend?.beatMs?.takeIf { it > 0f }?.let { it * 1_000_000.0 }
+                val beatMs = blend?.beatMs ?: 0f
                 var phase = pulse.phase
-                if (beatNanos != null && blend != null) {
+                if (blend != null && beatMs > 0f) {
+                    val beatNanos = beatMs * 1_000_000.0
                     phase += dt / beatNanos
                     val target = Math.floorMod(now - blend.beatAnchorNanos, beatNanos.toLong()) / beatNanos
                     // Shortest way round the circle to where the beat should be. The very first

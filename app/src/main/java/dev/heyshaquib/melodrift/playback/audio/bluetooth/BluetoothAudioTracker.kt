@@ -14,6 +14,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -175,7 +176,7 @@ class BluetoothAudioTracker(private val context: Context) {
         }
 
         try {
-            val adapter = BluetoothAdapter.getDefaultAdapter()
+            val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
             adapter?.getProfileProxy(context, profileListener, BluetoothProfile.A2DP)
         } catch (e: Throwable) {
             Log.w(TAG, "Failed to bind A2DP profile proxy", e)
@@ -200,7 +201,8 @@ class BluetoothAudioTracker(private val context: Context) {
         val proxy = a2dpProfile
         if (proxy != null) {
             try {
-                BluetoothAdapter.getDefaultAdapter()?.closeProfileProxy(BluetoothProfile.A2DP, proxy)
+                val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+                adapter?.closeProfileProxy(BluetoothProfile.A2DP, proxy)
             } catch (_: Throwable) {
             }
             a2dpProfile = null
@@ -310,8 +312,8 @@ class BluetoothAudioTracker(private val context: Context) {
             intent.getParcelableExtra(EXTRA_CODEC_STATUS, android.bluetooth.BluetoothCodecStatus::class.java)
         } else {
             @Suppress("DEPRECATION")
-            intent.getParcelableExtra(EXTRA_CODEC_STATUS)
-        } ?: intent.extras?.get(EXTRA_CODEC_STATUS)
+            (intent.getParcelableExtra(EXTRA_CODEC_STATUS) ?: intent.extras?.get(EXTRA_CODEC_STATUS))
+        }
 
         if (codecStatus != null) {
             val parsed = parseCodecStatusObject(codecStatus, deviceName)
@@ -343,6 +345,7 @@ class BluetoothAudioTracker(private val context: Context) {
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    @Suppress("DEPRECATION")
     internal fun parseCodecConfigTyped(
         codecConfig: android.bluetooth.BluetoothCodecConfig,
         deviceName: String,
@@ -381,6 +384,7 @@ class BluetoothAudioTracker(private val context: Context) {
      * the classic codecType has no constant for any of them.
      */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    @Suppress("DEPRECATION")
     private fun typedCodecName(codecConfig: android.bluetooth.BluetoothCodecConfig): String {
         val extendedName = if (Build.VERSION.SDK_INT >= 35) {
             runCatching { codecConfig.extendedCodecType?.codecName }.getOrNull()?.takeIf { it.isNotBlank() }

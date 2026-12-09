@@ -694,7 +694,7 @@ class CrossfadeController(
             return AutoMixVisualTrack(
                 QueueEntryIdentity(item.mediaId, entryId, ordinal),
                 index,
-                item.mediaMetadata.artworkUri?.toString(),
+                item.resolvedArtworkUrl(),
             )
         }
         val from = trackAt(out.currentMediaItemIndex) ?: return
@@ -2266,7 +2266,7 @@ class CrossfadeController(
         fun deck(item: MediaItem, analysis: TrackAnalysis, durationMs: Long, analysing: Boolean, from: Double, to: Double) = MixDeck(
             title = item.mediaMetadata.title?.toString().orEmpty(),
             artist = item.mediaMetadata.artist?.toString().orEmpty(),
-            artworkUrl = item.mediaMetadata.artworkUri?.toString(),
+            artworkUrl = item.resolvedArtworkUrl(),
             bpm = if (analysis.isUsable) analysis.bpm else 0.0,
             key = if (analysis.isUsable) analysis.key else "",
             durationMs = durationMs.takeIf { it > 0L } ?: (analysis.duration * 1000).roundToLong(),
@@ -2351,7 +2351,7 @@ class CrossfadeController(
         fun deck(item: MediaItem, player: ExoPlayer, analysis: TrackAnalysis, from: Double, to: Double) = MixDeck(
             title = item.mediaMetadata.title?.toString().orEmpty(),
             artist = item.mediaMetadata.artist?.toString().orEmpty(),
-            artworkUrl = item.mediaMetadata.artworkUri?.toString(),
+            artworkUrl = item.resolvedArtworkUrl(),
             bpm = analysis.bpm,
             key = analysis.key,
             durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
