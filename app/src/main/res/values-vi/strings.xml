@@ -128,6 +128,9 @@
     <string name="show_nerd_stats">Thống kê chi tiết</string>
     <string name="show_nerd_stats_subtitle">Codec, tốc độ bit và tần số lấy mẫu trên trình phát</string>
     <string name="theme">Giao diện</string>
+    <string name="accent_color">Màu nhấn</string>
+    <string name="accent_red">Đỏ</string>
+    <string name="accent_monochrome">Đơn sắc</string>
     <string name="reduce_animation">Giảm hiệu ứng chuyển động</string>
     <string name="reduce_animation_subtitle">Cố định dải màu của trình phát thay vì chuyển động</string>
     <string name="reduce_dynamic_blur">Giảm độ mờ động</string>

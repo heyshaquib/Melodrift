@@ -56,7 +56,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.model.Song
+import dev.heyshaquib.melodrift.data.settings.AccentColor
 import dev.heyshaquib.melodrift.data.settings.AppSettings
+import dev.heyshaquib.melodrift.ui.theme.LocalAccentColor
 import dev.heyshaquib.melodrift.ui.components.floatingtabbar.FloatingTabBar
 import dev.heyshaquib.melodrift.ui.components.floatingtabbar.FloatingTabBarDefaults
 import dev.heyshaquib.melodrift.ui.components.floatingtabbar.FloatingTabBarScrollConnection
@@ -115,8 +117,9 @@ fun GlassNavBar(
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val accent = LocalAccentColor.current
     val contentColor = glassContentColor()
-    val selectedColor = contentColor
+    val selectedColor = if (accent == AccentColor.MONOCHROME) contentColor else MaterialTheme.colorScheme.primary
     val unselectedColor = contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
 
@@ -224,8 +227,8 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, selectedColor) {
+            listOf(selectedIndex, tabs, contentColor, selectedColor)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.

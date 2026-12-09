@@ -109,6 +109,9 @@
     <string name="show_nerd_stats">Tampilkan statistik teknis</string>
     <string name="show_nerd_stats_subtitle">Codec, bitrate, dan sample rate pada pemutar</string>
     <string name="theme">Tema</string>
+    <string name="accent_color">Warna aksen</string>
+    <string name="accent_red">Merah</string>
+    <string name="accent_monochrome">Monokrom</string>
     <string name="reduce_animation">Kurangi animasi</string>
     <string name="reduce_animation_subtitle">Membekukan gradien pemutar utama alih-alih bergerak</string>
     <string name="reduce_dynamic_blur">Kurangi blur dinamis</string>

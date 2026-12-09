@@ -2,12 +2,15 @@ package dev.heyshaquib.melodrift.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -17,11 +20,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.data.settings.AccentColor
 import dev.heyshaquib.melodrift.data.settings.AppFont
 
-// Apple Music's signature red. No longer the primary accent, but kept for the
-// spots (Replay's rank badge) that want that specific red regardless of theme.
+// Apple Music's signature red, kept for Replay rank badges.
 val AccentRed = Color(0xFFFA2D48)
+
+// iOS System Red / Mornye accent colors.
+val SystemRedDark = Color(0xFFFF453A)
+val SystemRedLight = Color(0xFFFF3B30)
+
+val LocalAccentColor = staticCompositionLocalOf { AccentColor.RED }
 
 private val DarkColors = darkColorScheme(
     primary = Color.White,
@@ -46,6 +55,28 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = Color(0xFF6E6E73),
     outline = Color(0xFFE5E5EA),
 )
+
+private val RedDarkColors = DarkColors.copy(
+    primary = SystemRedDark,
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFF4C1116),
+    onPrimaryContainer = Color(0xFFFFDADA),
+)
+
+private val RedLightColors = LightColors.copy(
+    primary = SystemRedLight,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDAD6),
+    onPrimaryContainer = Color(0xFF410002),
+)
+
+internal fun melodriftColorScheme(
+    darkTheme: Boolean,
+    accent: AccentColor = AccentColor.RED,
+): ColorScheme = when (accent) {
+    AccentColor.RED -> if (darkTheme) RedDarkColors else RedLightColors
+    AccentColor.MONOCHROME -> if (darkTheme) DarkColors else LightColors
+}
 
 /**
  * SF Pro Display, the face Apple Music itself is set in, drawn one weight
@@ -142,16 +173,19 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 fun MelodriftTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
+    accent: AccentColor = AccentColor.RED,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = when (font) {
-            AppFont.DEFAULT -> MelodriftTypography
-            AppFont.LEGACY -> LegacyTypography
-        },
-        content = content,
-    )
+    CompositionLocalProvider(LocalAccentColor provides accent) {
+        MaterialTheme(
+            colorScheme = melodriftColorScheme(darkTheme = darkTheme, accent = accent),
+            typography = when (font) {
+                AppFont.DEFAULT -> MelodriftTypography
+                AppFont.LEGACY -> LegacyTypography
+            },
+            content = content,
+        )
+    }
 }
 
 /**

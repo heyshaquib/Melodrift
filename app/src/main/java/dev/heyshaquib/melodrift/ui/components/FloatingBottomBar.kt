@@ -53,7 +53,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.heyshaquib.melodrift.data.settings.AccentColor
 import dev.heyshaquib.melodrift.data.settings.AppSettings
+import dev.heyshaquib.melodrift.ui.theme.LocalAccentColor
 import dev.heyshaquib.melodrift.ui.haptics.Haptic
 import dev.heyshaquib.melodrift.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
@@ -344,14 +346,14 @@ fun FloatingBottomBar(
             // color instead and picks pure black or white, same as the tint
             // Echo's floating nav bar uses for its own liquid glass.
             val glassTint = glassContentColor()
-            val adaptiveTint = if (useGlass) glassTint else null
+            val monochromeGlass = useGlass && LocalAccentColor.current == AccentColor.MONOCHROME
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = adaptiveTint,
-                    unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
+                    selectedTint = if (monochromeGlass) glassTint else null,
+                    unselectedTint = if (useGlass) glassTint.copy(alpha = 0.65f) else null,
                     onClick = { onTabSelected(index) },
                     onActiveTabTap = onActiveTabTap,
                     modifier = Modifier.weight(1f),

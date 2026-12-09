@@ -286,7 +286,7 @@ private fun LibrarySectionsBlock(
                             Icon(
                                 imageVector = sectionIcon(section),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(SECTION_ICON_SIZE),
                             )
                             Spacer(Modifier.width(SECTION_ICON_GAP))

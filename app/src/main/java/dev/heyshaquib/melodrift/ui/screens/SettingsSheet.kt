@@ -162,6 +162,7 @@ import dev.heyshaquib.melodrift.data.settings.AutomixPerformanceMode
 import dev.heyshaquib.melodrift.playback.smart.AutomixModels
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.sources.DeviceCodecs
+import dev.heyshaquib.melodrift.data.settings.AccentColor
 import dev.heyshaquib.melodrift.data.settings.ThemeMode
 import dev.heyshaquib.melodrift.data.settings.AppFont
 import dev.heyshaquib.melodrift.data.settings.PlayerTheme
@@ -238,6 +239,7 @@ fun SettingsScreen(
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val accentColor by AppSettings.accentColor.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -833,6 +835,16 @@ fun SettingsScreen(
                     options = ThemeMode.entries.map { it.localizedLabel() },
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val accentTitle = stringResource(R.string.accent_color)
+            row(accentTitle, "accent", "color", "colour", "red", "monochrome") {
+                SettingsRow(icon = SfIcons.Appearance, title = accentTitle)
+                SegmentedControl(
+                    options = AccentColor.entries.map { it.localizedLabel() },
+                    selectedIndex = AccentColor.entries.indexOf(accentColor),
+                    onSelect = { AppSettings.setAccentColor(AccentColor.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
@@ -1622,6 +1634,14 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
         ThemeMode.SYSTEM -> R.string.system
         ThemeMode.LIGHT -> R.string.light
         ThemeMode.DARK -> R.string.dark
+    },
+)
+
+@Composable
+private fun AccentColor.localizedLabel(): String = stringResource(
+    when (this) {
+        AccentColor.RED -> R.string.accent_red
+        AccentColor.MONOCHROME -> R.string.accent_monochrome
     },
 )
 
