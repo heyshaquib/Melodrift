@@ -167,7 +167,6 @@ fun SongActionsMenu(
                     IosMenuQuickAction(
                         icon = if (liked) SfIcons.StarFill else SfIcons.Star,
                         label = stringResource(R.string.like),
-                        tint = if (liked) palette.accent else null,
                         onClick = onToggleLike,
                     )
                 }
@@ -329,8 +328,8 @@ internal val LocalActionRowStyle = staticCompositionLocalOf { ActionRowStyle.She
  */
 @Composable
 private fun neutralMenuPalette(): ArtworkPalette {
-    val accent = MaterialTheme.colorScheme.primary
     val colors = iosMenuColors()
+    val accent = colors.secondaryLabel
     return remember(accent, colors) {
         ArtworkPalette(
             background = colors.fill,
@@ -384,7 +383,6 @@ private fun SleepTimerPicker(palette: ArtworkPalette, onBack: () -> Unit) {
         SleepOption(
             label = stringResource(R.string.after_this_song),
             selected = afterTrack,
-            accent = palette.accent,
         ) {
             SleepTimer.startAfterTrack()
             onBack()
@@ -397,7 +395,6 @@ private fun SleepTimerPicker(palette: ArtworkPalette, onBack: () -> Unit) {
                     pluralStringResource(R.plurals.minute_count, minutes, minutes)
                 },
                 selected = minutes == chosen,
-                accent = palette.accent,
             ) {
                 SleepTimer.start(minutes)
                 onBack()
@@ -408,7 +405,6 @@ private fun SleepTimerPicker(palette: ArtworkPalette, onBack: () -> Unit) {
                 stringResource(R.string.sleep_timer_custom) + " · " + sleepDuration(it)
             } ?: stringResource(R.string.sleep_timer_custom),
             selected = custom != null,
-            accent = palette.accent,
         ) { pickingCustom = true }
 
         HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
@@ -417,7 +413,6 @@ private fun SleepTimerPicker(palette: ArtworkPalette, onBack: () -> Unit) {
             label = stringResource(R.string.sleep_timer_fade_out),
             icon = if (fadeOut) SfIcons.Check else null,
             onClick = { AppSettings.setSleepTimerFadeOut(!fadeOut) },
-            iconTint = palette.accent,
         )
 
         if (chosen != null || afterTrack) {
@@ -572,7 +567,6 @@ private fun sleepDuration(minutes: Int): String = if (minutes >= 60) {
 private fun SleepOption(
     label: String,
     selected: Boolean,
-    accent: Color,
     onClick: () -> Unit,
 ) {
     // The tick leads, in the glyph column, as a menu's picker marks its choice.
@@ -580,7 +574,6 @@ private fun SleepOption(
         label = label,
         icon = if (selected) SfIcons.Check else null,
         onClick = onClick,
-        iconTint = accent,
     )
 }
 

@@ -468,7 +468,11 @@ private fun SongRowContent(
         label = "song row title",
     )
     val activeBackground by animateColorAsState(
-        targetValue = if ((isCurrent && !searchPlayingStyle) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
+        targetValue = when {
+            selected -> activeTint.copy(alpha = 0.14f)
+            isCurrent && !searchPlayingStyle -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+            else -> Color.Transparent
+        },
         label = "song row background",
     )
     Row(

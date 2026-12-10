@@ -106,13 +106,13 @@ fun ProfileAvatar(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .background(MaterialTheme.colorScheme.outline)
                         .then(if (showBorder) Modifier.thumbnailBorder(CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = initial,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontSize = (size.value * 0.42f).sp,
                         fontWeight = FontWeight.W600,
                         maxLines = 1,
@@ -138,8 +138,8 @@ fun ProfileAvatar(
             else -> {
                 AvatarPlaceholderBox(
                     size = size,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.outline,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
                     contentDescription = contentDescription,
                 )
             }

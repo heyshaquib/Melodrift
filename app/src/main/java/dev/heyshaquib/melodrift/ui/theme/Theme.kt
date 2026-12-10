@@ -58,7 +58,7 @@ private val LightColors = lightColorScheme(
 
 private val RedDarkColors = DarkColors.copy(
     primary = SystemRedDark,
-    onPrimary = Color.Black,
+    onPrimary = Color.White,
     primaryContainer = Color(0xFF4C1116),
     onPrimaryContainer = Color(0xFFFFDADA),
 )
