@@ -35,8 +35,8 @@ buildscript {
 /*
  * Version properties for the Melodrift Android app.
  */
-extra["melodriftVersionCode"] = 2
-extra["melodriftVersionName"] = "0.2.0"
+extra["melodriftVersionCode"] = 3
+extra["melodriftVersionName"] = "0.3.0"
 extra["melodriftBetaSuffix"] = ""
 
 plugins {
