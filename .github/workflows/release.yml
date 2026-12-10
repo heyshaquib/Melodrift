@@ -161,11 +161,6 @@ jobs:
             exit 1
           fi
 
-          SHA_LIST=$(cd release && sha256sum *.apk)
-          echo "sha256<<EOF" >> "$GITHUB_OUTPUT"
-          echo "$SHA_LIST" >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
-
       - name: Commit version updates
         id: version_commit
         run: |
@@ -233,15 +228,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_NAME: ${{ inputs.version_name }}
           CHANGELOG: ${{ steps.changelog.outputs.changelog }}
-          SHA256: ${{ steps.apk.outputs.sha256 }}
           TARGET_SHA: ${{ steps.version_commit.outputs.commit_sha }}
         run: |
           TAG="v${VERSION_NAME}"
           NOTES_FILE="release_notes.md"
           {
             printf '## Melodrift %s\n\n' "$TAG"
-            printf '### Changelog\n%s\n\n' "$CHANGELOG"
-            printf '### Checksums (SHA-256)\n```text\n%s\n```\n' "$SHA256"
+            printf '### Changelog\n%s\n' "$CHANGELOG"
           } > "$NOTES_FILE"
 
           gh release create "$TAG" release/*.apk \
