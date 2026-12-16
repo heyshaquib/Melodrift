@@ -425,6 +425,11 @@ private fun NerdStatsLines(song: Song) {
     val smartFadeOn by PlayerSettings.smartFadeEnabled.collectAsStateWithLifecycle()
     val smartAnalysis by PlayerSettings.smartAnalysis.collectAsStateWithLifecycle()
     val automixDetail by PlayerSettings.automixDetail.collectAsStateWithLifecycle()
+    // Karaoke holds the mix and the analysis the same way.
+    val karaokeOn by PlayerSettings.karaokeEnabled.collectAsStateWithLifecycle()
+    // And a phone that's too hot starts no analysis until it cools: "waiting" alone
+    // would read as stuck.
+    val cooling by PlayerSettings.automixCooling.collectAsStateWithLifecycle()
     val nerdStyle = MaterialTheme.typography.labelSmall.copy(
         shadow = Shadow(
             color = Color.Black.copy(alpha = 0.55f),
@@ -452,8 +457,13 @@ private fun NerdStatsLines(song: Song) {
                 // reads the same way every time and the eye can find the half
                 // it wants without re-parsing the sentence.
                 text = when {
+                    karaokeOn -> stringResource(Res.string.automix_stopped_karaoke)
                     song.isVideoOrigin ->
                         stringResource(Res.string.automix_not_supported_video)
+                    cooling && (
+                        smartAnalysis.current == TrackAnalysisState.WAITING ||
+                            smartAnalysis.next == TrackAnalysisState.WAITING
+                        ) -> stringResource(Res.string.automix_waiting_cool)
                     // The detailed line once the controller has one: each song's
                     // grid, then the planned mix — the loops and what cleared them.
                     automixDetail != null -> automixDetail!!

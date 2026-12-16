@@ -1130,6 +1130,9 @@ fun NowPlayingScreen(
     var lyricsControlsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
+    val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
+    // Each tap or slide on Karaoke's controls, which restarts the wait before they hide.
+    var lyricsControlsTouches by remember { mutableIntStateOf(0) }
     var queueControlsOpen by remember { mutableStateOf(true) }
     var queuePaneMounted by remember { mutableStateOf(false) }
     LaunchedEffect(queueSelection.active) {
@@ -1391,8 +1394,16 @@ fun NowPlayingScreen(
     // Never while a finger is on the scrubber or the volume bar: those are the
     // two controls that are *being used* while nothing else on screen moves,
     // and timing out underneath them would take the thing away mid-gesture.
-    LaunchedEffect(lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging) {
-        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging) {
+    // Nor while Karaoke's mic is spinning: the wait starts once it is ready, so
+    // the stem sliders are there to be reached when it is. Touching those
+    // restarts it, as scrolling up does.
+    val karaokeOn by PlayerSettings.karaokeEnabled.collectAsStateWithLifecycle()
+    val karaokeStatus by PlayerSettings.karaokeStatus.collectAsStateWithLifecycle()
+    val karaokePreparing = karaokeOn && karaokeStatus == KaraokeStatus.Preparing
+    LaunchedEffect(
+        lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging, karaokePreparing, lyricsControlsTouches,
+    ) {
+        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging && !karaokePreparing) {
             delay(LYRICS_CONTROLS_IDLE_MS)
             lyricsControlsOpen = false
         }
@@ -2443,6 +2454,7 @@ fun NowPlayingScreen(
                                     hazeState = queueHaze,
                                 )
                             },
+                            karaokeToggle = { if (karaokeFeature) KaraokeControl() },
                             onImportLyricsFile = onImportLyricsFile,
                         ) { panelModifier ->
                             // [controlsOpen] is a constant `true`: that flag
@@ -4076,6 +4088,25 @@ fun NowPlayingScreen(
                                     // under it and not just the backdrop.
                                     .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = 1f) else Modifier),
                             )
+
+                            val karaokeShown = karaokeFeature && lyricsPanelVisible && lyricsControlsOpen
+                            val karaokeFade by animateFloatAsState(
+                                targetValue = if (karaokeShown) 1f else 0f,
+                                animationSpec = tween(if (karaokeShown) 220 else 160),
+                                label = "karaokeFade",
+                            )
+                            if (karaokeFade > 0.01f && !lyricPicker.picking) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .graphicsLayer { alpha = karaokeFade },
+                                ) {
+                                    KaraokeControl(
+                                        enabled = karaokeShown,
+                                        onTouch = { lyricsControlsTouches++ },
+                                    )
+                                }
+                            }
 
                             // The bar arrives and leaves without a transition of its own:
                             // it is an instruction over the words, and one that has to

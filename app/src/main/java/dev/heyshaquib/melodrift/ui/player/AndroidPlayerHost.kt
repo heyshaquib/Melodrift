@@ -102,6 +102,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showBestPart get() = AppSettings.showBestPart
         override val smartAnalysis get() = AppSettings.smartAnalysis
         override val automixDetail get() = AppSettings.automixDetail
+        override val automixCooling get() = AppSettings.automixCooling
         override val smartFadeEnabled get() = AppSettings.smartFadeEnabled
         override val autoMixArtwork get() = AppSettings.autoMixArtwork
         override val smartMixInProgress get() = AppSettings.smartMixInProgress
@@ -117,6 +118,17 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override val karaokeFeature get() = AppSettings.karaokeFeature
+        override val karaokeEnabled get() = AppSettings.karaokeEnabled
+        override val karaokeMix get() = AppSettings.karaokeMix
+        override val karaokeStatus get() = AppSettings.karaokeStatus
+        override val karaokeUnsupported get() = dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.unsupported
+        override fun setKaraokeEnabled(on: Boolean) {
+            // A phone that can't run it never switches it on; the button says why instead.
+            AppSettings.karaokeEnabled.value = on && AppSettings.karaokeFeature.value &&
+                !dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.unsupported.value
+        }
+        override fun setKaraokeLevel(stem: KaraokeStem, value: Float) = AppSettings.setKaraokeLevel(stem, value)
         override fun lyricsOffsetMsFor(trackKey: String?): Int =
             LocalIndexStore.effectiveLyricOffsetMs(trackKey, AppSettings.lyricsOffsetMs.value)
         override fun hasTrackLyricsOffset(trackKey: String?): Boolean =

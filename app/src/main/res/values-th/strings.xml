@@ -975,4 +975,11 @@
     <string name="home_section_top_picks">สุดยอดสำหรับคุณ</string>
     <string name="reset_to_default">รีเซ็ตเป็นค่าเริ่มต้น</string>
     <string name="enabled">เปิดใช้งาน</string>
+    <string name="beta">เบต้า</string>
+    <string name="karaoke_setting">คาราโอเกะ</string>
+    <string name="karaoke_setting_subtitle">ไมค์ในหน้าเนื้อเพลงใช้เพิ่มหรือลดเสียงร้อง กลอง เบส และเครื่องดนตรี</string>
+    <string name="karaoke_setting_unsupported">โทรศัพท์เครื่องนี้เร็วไม่พอสำหรับคาราโอเกะ</string>
+    <string name="karaoke_enable_title">เปิดคาราโอเกะไหม</string>
+    <string name="karaoke_enable_warning">Automix จะหยุดทำงานขณะเปิดคาราโอเกะ คาราโอเกะจะแยกเสียงแต่ละเพลงบนโทรศัพท์ของคุณขณะเล่น โทรศัพท์จึงอาจร้อน และอาจใช้งานไม่ได้บนโทรศัพท์ระดับกลางหรือระดับเริ่มต้น</string>
+    <string name="karaoke_enable">เปิด</string>
 </resources>

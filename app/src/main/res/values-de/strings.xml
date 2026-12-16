@@ -1018,4 +1018,11 @@
     <string name="home_section_top_picks">Top-Titel für dich</string>
     <string name="reset_to_default">Auf Standard zurücksetzen</string>
     <string name="enabled">Aktiviert</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">Ein Mikrofon im Songtext regelt Gesang, Schlagzeug, Bass und Instrumente lauter oder leiser</string>
+    <string name="karaoke_setting_unsupported">Dieses Handy ist nicht schnell genug für Karaoke</string>
+    <string name="karaoke_enable_title">Karaoke einschalten?</string>
+    <string name="karaoke_enable_warning">Automix pausiert, solange Karaoke an ist. Karaoke zerlegt jeden Song beim Abspielen auf deinem Handy, daher kann es heiß werden, und auf Mittelklasse- oder Einsteigerhandys funktioniert es eventuell nicht.</string>
+    <string name="karaoke_enable">Einschalten</string>
 </resources>

@@ -68,6 +68,7 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
         migrateScriptOnlyAppLocale()
         AppSettings.init(this)
         dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.init(this)
+        dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.install(this)
         AutomixModels.install(this)
         LosslessOutput.init(this)
         SearchHistory.init(this)

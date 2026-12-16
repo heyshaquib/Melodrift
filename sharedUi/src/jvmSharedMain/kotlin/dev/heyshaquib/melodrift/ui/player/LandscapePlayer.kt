@@ -555,6 +555,7 @@ internal fun LandscapeLyricsPane(
     picking: Boolean = false,
     /** The pick bar itself, drawn in place of the row below. */
     pickBar: @Composable () -> Unit = {},
+    karaokeToggle: @Composable () -> Unit = {},
     onImportLyricsFile: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     panel: @Composable (Modifier) -> Unit,
@@ -605,16 +606,27 @@ internal fun LandscapeLyricsPane(
         if (picking) {
             Box(Modifier.fillMaxWidth()) { pickBar() }
         } else {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp, start = 12.dp, end = 12.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                LyricsStatusWithChange(
-                    status = status,
-                    onStatusClick = onStatusClick,
-                )
+                Box(Modifier.size(34.dp))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LyricsStatusWithChange(
+                        status = status,
+                        onStatusClick = onStatusClick,
+                    )
+                }
+                Box(Modifier.size(34.dp), contentAlignment = Alignment.CenterEnd) {
+                    karaokeToggle()
+                }
             }
         }
     }

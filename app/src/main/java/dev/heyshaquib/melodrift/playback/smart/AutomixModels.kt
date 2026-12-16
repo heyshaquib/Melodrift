@@ -3,6 +3,7 @@ package dev.heyshaquib.melodrift.playback.smart
 import android.content.Context
 import android.util.Log
 import dev.heyshaquib.melodrift.data.settings.AppSettings
+import dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,20 +14,42 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileNotFoundException
+import java.security.MessageDigest
 
 /**
- * Automix's two ONNX models, unpacked from the APK's bundled `assets/` into
- * `filesDir` completely offline — zero network requests.
+ * Automix's two ONNX models and Karaoke's stem separator, unpacked from the
+ * APK's bundled `assets/` into `filesDir` completely offline — zero network requests.
  */
 object AutomixModels {
 
-    class Model(val fileName: String, val bytes: Long)
+    class Model(val fileName: String, val bytes: Long, val sha256: String)
 
-    val BEAT = Model(BeatTracker.MODEL_ASSET, 23_138_816)
-    val VOCALS = Model(VocalTracker.MODEL_ASSET, 9_054_206)
-    private val ALL = listOf(BEAT, VOCALS)
+    val BEAT = Model(
+        BeatTracker.MODEL_ASSET,
+        23_138_816,
+        "7801f9c1adfd5ff193f37ececa3320bf1fda1ddee2bf7de341cea4c25ffd0acd",
+    )
+    val VOCALS = Model(
+        VocalTracker.MODEL_ASSET,
+        9_054_206,
+        "a2be987b55a29bc149d3a6ae99b08175d81f85ee292a8ea21f96c3a473bc94cb",
+    )
+    val STEMS = Model(
+        "stems_scnet_q8.onnx",
+        26_844_182,
+        "2b7ea1b451dc18a4c51d25ffbd4e4b3d4570bd9a1798425ba421f05b29abede5",
+    )
+    private val AUTOMIX = listOf(BEAT, VOCALS)
+    private val KARAOKE = listOf(STEMS)
+    private val EVERY = AUTOMIX + KARAOKE
 
-    val totalBytes: Long = ALL.sumOf { it.bytes }
+    /** The models this phone has a use for: Karaoke's only once it is on in Settings, and only where it may run. */
+    private fun wanted(): List<Model> =
+        if (AppSettings.karaokeFeature.value && KaraokeDevice.mayRun) EVERY else AUTOMIX
+
+    val totalBytes: Long get() = wanted().sumOf { it.bytes }
+    val missingBytes: Long get() = wanted().filterNot(::isPresent).sumOf { it.bytes }
+    val presentBytes: Long get() = EVERY.filter(::isPresent).sumOf { it.bytes }
 
     sealed interface State {
         data object Ready : State
@@ -42,6 +65,7 @@ object AutomixModels {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
+    private val fileLock = Any()
     @Volatile private var appContext: Context? = null
     @Volatile private var filesDir: File? = null
     private var job: Job? = null
@@ -53,12 +77,15 @@ object AutomixModels {
             appContext = app
             filesDir = app.filesDir
         }
-        if (ALL.all(::isPresent)) {
-            _state.value = State.Ready
-        }
+        settle()
         scope.launch {
             AppSettings.smartFadeEnabled.collect { on ->
-                if (on) unpackMissing()
+                if (on) unpackModels(AUTOMIX)
+            }
+        }
+        scope.launch {
+            AppSettings.karaokeFeature.collect { on ->
+                if (on && KaraokeDevice.mayRun) unpackModels(KARAOKE) else settle()
             }
         }
     }
@@ -71,36 +98,56 @@ object AutomixModels {
         throw FileNotFoundException("${model.fileName} is not unpacked")
     }
 
-    fun unpack() = unpackMissing()
+    fun unpack() = unpackModels(wanted())
+
+    fun unpackKaraoke() = unpackModels(KARAOKE)
+
+    fun deleteKaraoke() {
+        synchronized(lock) {
+            if (job?.isActive == true) return
+            deleteFiles(KARAOKE)
+            settle()
+        }
+    }
 
     fun delete(): Boolean {
         synchronized(lock) {
             if (job?.isActive == true) return false
-            for (model in ALL) {
+            deleteFiles(EVERY)
+            _state.value = State.Missing
+        }
+        Log.i(TAG, "Automix and Karaoke models deleted")
+        return true
+    }
+
+    private fun deleteFiles(models: List<Model>) {
+        synchronized(fileLock) {
+            for (model in models) {
                 fileFor(model)?.let { file ->
                     file.delete()
                     File(file.parentFile, "${model.fileName}.part").delete()
                 }
             }
-            _state.value = State.Missing
         }
-        Log.i(TAG, "Automix models deleted")
-        return true
+    }
+
+    private fun settle() {
+        _state.value = if (wanted().all(::isPresent)) State.Ready else State.Missing
     }
 
     private fun fileFor(model: Model): File? = filesDir?.let { File(it, model.fileName) }
 
     private fun isPresent(model: Model): Boolean = fileFor(model)?.length() == model.bytes
 
-    private fun unpackMissing() {
+    private fun unpackModels(models: List<Model>) {
         synchronized(lock) {
             if (appContext == null || filesDir == null || job?.isActive == true) return
-            if (ALL.all(::isPresent)) {
-                _state.value = State.Ready
+            if (models.all(::isPresent)) {
+                settle()
                 return
             }
             job = scope.launch {
-                val missing = ALL.filterNot(::isPresent)
+                val missing = models.filterNot(::isPresent)
                 val total = missing.sumOf { it.bytes }.coerceAtLeast(1L).toFloat()
                 var done = 0L
                 _state.value = State.Unpacking(0f)
@@ -112,10 +159,10 @@ object AutomixModels {
                         }
                         done += model.bytes
                     }
-                    _state.value = State.Ready
-                    Log.i(TAG, "Automix models unpacked from APK assets")
+                    settle()
+                    Log.i(TAG, "Models unpacked from APK assets: ${missing.joinToString { it.fileName }}")
                 } catch (e: Exception) {
-                    Log.w(TAG, "Automix model unpack failed", e)
+                    Log.w(TAG, "Model unpack failed", e)
                     _state.value = State.Failed
                 }
             }
@@ -125,40 +172,49 @@ object AutomixModels {
     private fun unpackSynchronously(model: Model, target: File) {
         runCatching {
             unpackFromAssets(model, target) {}
-            if (ALL.all(::isPresent)) _state.value = State.Ready
+            settle()
         }.onFailure {
             Log.w(TAG, "On-demand unpack failed for ${model.fileName}", it)
         }
     }
 
     private fun unpackFromAssets(model: Model, target: File, progress: (Long) -> Unit) {
-        val ctx = appContext ?: error("Missing context")
-        val part = File(target.parentFile, "${model.fileName}.part")
-        var read = 0L
-        ctx.assets.open(model.fileName).use { input ->
-            part.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                var lastReport = 0L
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    output.write(buffer, 0, n)
-                    read += n
-                    if (read - lastReport >= 256 * 1024) {
-                        lastReport = read
-                        progress(read)
+        synchronized(fileLock) {
+            if (target.length() == model.bytes) {
+                progress(model.bytes)
+                return
+            }
+            val ctx = appContext ?: error("Missing context")
+            val part = File(target.parentFile, "${model.fileName}.part")
+            val digest = MessageDigest.getInstance("SHA-256")
+            var read = 0L
+            ctx.assets.open(model.fileName).use { input ->
+                part.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var lastReport = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        output.write(buffer, 0, n)
+                        digest.update(buffer, 0, n)
+                        read += n
+                        if (read - lastReport >= 256 * 1024) {
+                            lastReport = read
+                            progress(read)
+                        }
                     }
                 }
             }
+            val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            if (read != model.bytes || hash != model.sha256) {
+                part.delete()
+                error("${model.fileName} asset verification failed ($read != ${model.bytes}, sha256=$hash)")
+            }
+            if (!part.renameTo(target)) {
+                part.delete()
+                error("Could not move ${model.fileName} into place")
+            }
+            progress(model.bytes)
         }
-        if (read != model.bytes) {
-            part.delete()
-            error("${model.fileName} asset size mismatch ($read != ${model.bytes})")
-        }
-        if (!part.renameTo(target)) {
-            part.delete()
-            error("Could not move ${model.fileName} into place")
-        }
-        progress(model.bytes)
     }
 }

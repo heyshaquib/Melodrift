@@ -1004,4 +1004,11 @@
     <string name="home_section_top_picks">Sizin için öne çıkanlar</string>
     <string name="reset_to_default">Varsayılana sıfırla</string>
     <string name="enabled">Etkin</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">Şarkı sözlerindeki mikrofon vokali, davulu, bası ve enstrümanları açar veya kısar</string>
+    <string name="karaoke_setting_unsupported">Bu telefon Karaoke için yeterince hızlı değil</string>
+    <string name="karaoke_enable_title">Karaoke açılsın mı?</string>
+    <string name="karaoke_enable_warning">Karaoke açıkken Automix durur. Karaoke her şarkıyı çalarken telefonunuzda ayırır; bu yüzden telefon ısınabilir ve orta seviye ya da giriş seviyesi telefonlarda çalışmayabilir.</string>
+    <string name="karaoke_enable">Aç</string>
 </resources>

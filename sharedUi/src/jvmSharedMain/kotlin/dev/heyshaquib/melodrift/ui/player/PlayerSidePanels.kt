@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
 import dev.heyshaquib.melodrift.data.model.Song
@@ -67,6 +68,7 @@ fun LyricsSidePanel(
         loadingText = lyricsLoadingText,
     )
     // The provider drawer frosts this column, not the page beside it.
+    val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
     val haze = remember { HazeState() }
     var showLyricsProviders by remember { mutableStateOf(false) }
 
@@ -81,6 +83,7 @@ fun LyricsSidePanel(
                 },
                 status = lyricsStatus,
                 onStatusClick = { showLyricsProviders = true },
+                karaokeToggle = { if (karaokeFeature) KaraokeControl() },
                 onImportLyricsFile = onImportLyricsFile,
             ) { panelModifier ->
                 // Controls always open, as in the landscape player: there

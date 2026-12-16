@@ -4241,6 +4241,8 @@ private fun MelodriftApp(
             )
         }
 
+        dev.heyshaquib.melodrift.ui.screens.KaraokeAlertHost(hazeState)
+
         // ---- Pick which credited artist to open ----
         artistPickerTarget?.let { target ->
             ArtistPickerDialog(

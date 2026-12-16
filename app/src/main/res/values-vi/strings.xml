@@ -962,4 +962,11 @@
     <string name="home_section_top_picks">Lựa chọn hàng đầu cho bạn</string>
     <string name="reset_to_default">Đặt lại về mặc định</string>
     <string name="enabled">Đã bật</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">Micro trong lời bài hát giúp tăng hoặc giảm giọng hát, trống, bass và nhạc cụ</string>
+    <string name="karaoke_setting_unsupported">Điện thoại này không đủ nhanh để chạy Karaoke</string>
+    <string name="karaoke_enable_title">Bật Karaoke?</string>
+    <string name="karaoke_enable_warning">Automix sẽ dừng khi Karaoke đang bật. Karaoke tách từng bài hát ngay trên điện thoại khi phát, nên điện thoại có thể nóng lên và có thể không hoạt động trên điện thoại tầm trung hoặc giá rẻ.</string>
+    <string name="karaoke_enable">Bật</string>
 </resources>

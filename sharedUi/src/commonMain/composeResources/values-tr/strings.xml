@@ -269,4 +269,16 @@
     <string name="queue_from_autoplay_repeat_all">AutoPlay\'den (Sıra tekrarlanıyor, AutoPlay duraklatıldı)</string>
     <string name="queue_from_autoplay_repeat_one">AutoPlay\'den (Parça tekrarlanıyor, benzer müzik için atlayın)</string>
     <string name="queue_is_empty">Sıra boş</string>
+    <string name="automix_stopped_karaoke">Automix: Karaoke açıkken duraklatıldı</string>
+    <string name="automix_waiting_cool">Automix: telefonun soğuması bekleniyor</string>
+    <string name="karaoke_start">Birlikte söyle: vokali kıs</string>
+    <string name="karaoke_stop">Söylemeyi bırak</string>
+    <string name="karaoke_preparing">Vokal hazırlanıyor</string>
+    <string name="karaoke_not_on_output">Karaoke bu çıkıştaki sesi değiştiremiyor</string>
+    <string name="karaoke_failed">Karaoke bu şarkıyı okuyamadı</string>
+    <string name="karaoke_stem_vocals">Vokal</string>
+    <string name="karaoke_stem_drums">Davul</string>
+    <string name="karaoke_stem_bass">Bas</string>
+    <string name="karaoke_stem_other">Enstrümanlar</string>
+    <string name="karaoke_device_too_slow">Karaoke yüksek performanslı bir telefon gerektirir. Bu telefon onu akıcı çalıştıracak kadar hızlı değil.</string>
 </resources>

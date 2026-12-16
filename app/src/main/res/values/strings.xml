@@ -518,14 +518,14 @@
     <string name="delete_playlist_confirmation">Delete “%1$s”? Tap again to confirm.</string>
     <string name="automix_enabled_subtitle">Times and blends every transition from the tracks themselves. Turn it off if the phone gets hot or playback stutters.</string>
     <string name="automix_disabled_subtitle">Times and blends transitions automatically, without a slider. Performance may vary on slower devices.</string>
-    <string name="automix_models_downloading">Preparing Automix (%1$d MB)… %2$d%%. Songs crossfade normally until it finishes.</string>
-    <string name="automix_model">Automix model</string>
-    <string name="automix_model_missing">Not unpacked yet. Automix prepares it when you turn it on, or unpack it now.</string>
+    <string name="automix_models_downloading">Preparing models (%1$d MB)… %2$d%%. Songs crossfade normally until it finishes.</string>
+    <string name="automix_model">Automix and Karaoke models</string>
+    <string name="automix_model_missing">Not all unpacked yet. Automix and Karaoke prepare what they need when you turn them on, or unpack everything now.</string>
     <string name="automix_model_download">Unpack (%1$d MB)</string>
     <string name="automix_model_ready">Ready, using %1$d MB on this device.</string>
-    <string name="automix_models_failed">Couldn\'t unpack the model. Try again.</string>
-    <string name="automix_model_delete_title">Delete Automix model?</string>
-    <string name="automix_model_delete_warning">This frees %1$d MB and turns Automix off. Turning Automix on again unpacks the model again.</string>
+    <string name="automix_models_failed">Couldn\'t unpack the models. Try again.</string>
+    <string name="automix_model_delete_title">Delete Automix and Karaoke models?</string>
+    <string name="automix_model_delete_warning">This frees %1$d MB and turns Automix and Karaoke off. Turning either on again unpacks what it needs.</string>
     <string name="swipe_plays_next">Swiping a song plays it next</string>
     <string name="swipe_adds_to_queue">When disabled, swiping adds the song to the end of the queue</string>
     <string name="import_backup_warning">This replaces this device’s settings and listening history with the contents of the file. Export the current data first if you want to keep it.</string>
@@ -953,4 +953,11 @@
     <string name="home_section_top_picks">Top Picks</string>
     <string name="reset_to_default">Reset to default</string>
     <string name="enabled">Enabled</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">A mic in the lyrics turns the vocals, drums, bass and instruments up or down</string>
+    <string name="karaoke_setting_unsupported">This phone isn\'t fast enough to run Karaoke</string>
+    <string name="karaoke_enable_title">Turn on Karaoke?</string>
+    <string name="karaoke_enable_warning">Automix stops while Karaoke is on. Karaoke separates each song on your phone as it plays, so your phone may get hot, and it may not work on mid-range or budget phones.</string>
+    <string name="karaoke_enable">Turn on</string>
 </resources>

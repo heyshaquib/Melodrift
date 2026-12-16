@@ -1077,4 +1077,11 @@
     <string name="home_section_top_picks">Najlepsze dla Ciebie</string>
     <string name="reset_to_default">Przywróć domyślne</string>
     <string name="enabled">Włączone</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">Mikrofon w tekście podgłaśnia lub ścisza wokal, perkusję, bas i instrumenty</string>
+    <string name="karaoke_setting_unsupported">Ten telefon jest za wolny na karaoke</string>
+    <string name="karaoke_enable_title">Włączyć karaoke?</string>
+    <string name="karaoke_enable_warning">Automix zatrzymuje się, gdy karaoke jest włączone. Karaoke rozdziela każdy utwór na telefonie podczas odtwarzania, więc telefon może się nagrzewać, a na telefonach ze średniej lub niższej półki może nie działać.</string>
+    <string name="karaoke_enable">Włącz</string>
 </resources>

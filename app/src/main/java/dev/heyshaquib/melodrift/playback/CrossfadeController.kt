@@ -974,6 +974,12 @@ class CrossfadeController(
     }
 
     /**
+     * Nothing is blended under Karaoke: the stem cut runs on one deck only. Each
+     * side ends as a straight cut; the user's mix settings are left as they are.
+     */
+    private fun mixingHeld(): Boolean = AppSettings.karaokeEnabled.value
+
+    /**
      * Puts the Automix window on the seek bar for a track that is not playing.
      *
      * The marker comes out of the same plan that arms a transition, and that
@@ -992,7 +998,7 @@ class CrossfadeController(
         val step = if (AppSettings.mixViewOpen.value) IDLE_STEP_MS else PAUSED_MARKER_STEP_MS
         if (now - pausedMarkerAt < step) return
         pausedMarkerAt = now
-        if (versionSwapActive()) return
+        if (versionSwapActive() || mixingHeld()) return
         if (!player.hasNextMediaItem() || player.repeatMode == Player.REPEAT_MODE_ONE) return
         // A queue restored paused is not prepared yet, so the player has no
         // duration until play: the runtime the item was queued with stands in,
@@ -1024,7 +1030,7 @@ class CrossfadeController(
         // party case below: a version swap is a between-tracks affair on the
         // same item, so the transition window and mix flag it would have
         // armed still describe the next track correctly once the swap lets go.
-        if (versionSwapActive()) return
+        if (versionSwapActive() || mixingHeld()) return
         // Bit-perfect output carries one stream to the DAC, unchanged. A blend
         // needs two, with gain on both, so the queue plays gapless instead.
         if (BitPerfectOutput.status.value.active) {
@@ -2977,7 +2983,7 @@ class CrossfadeController(
         val player = active()
         val item = player.currentMediaItem
         val text = when {
-            !AppSettings.smartFadeEnabled.value || item == null -> null
+            !AppSettings.smartFadeEnabled.value || item == null || mixingHeld() -> null
             else -> describeAutomix(player, item)
         }
         if (AppSettings.automixDetail.value != text) AppSettings.automixDetail.value = text
@@ -3853,7 +3859,8 @@ class CrossfadeController(
         val position = player.currentPosition
         if (player !== active() ||
             player.currentMediaItemIndex != easeItemIndex ||
-            position < easeNextAtMs - 2 * easeStepMs
+            position < easeNextAtMs - 2 * easeStepMs ||
+            mixingHeld()
         ) {
             endEase()
             return

@@ -269,4 +269,16 @@
     <string name="queue_from_autoplay_repeat_all">來自 AutoPlay（佇列重複播放中，AutoPlay 已暫停）</string>
     <string name="queue_from_autoplay_repeat_one">來自 AutoPlay（單曲重複中，跳過以播放相似音樂）</string>
     <string name="queue_is_empty">播放佇列是空的</string>
+    <string name="automix_stopped_karaoke">Automix：卡拉 OK 開啟時暫停</string>
+    <string name="automix_waiting_cool">Automix：等待手機降溫</string>
+    <string name="karaoke_start">跟唱：調低人聲</string>
+    <string name="karaoke_stop">停止跟唱</string>
+    <string name="karaoke_preparing">正在準備人聲</string>
+    <string name="karaoke_not_on_output">卡拉 OK 無法變更此輸出的音訊</string>
+    <string name="karaoke_failed">卡拉 OK 無法讀取這首歌</string>
+    <string name="karaoke_stem_vocals">人聲</string>
+    <string name="karaoke_stem_drums">鼓</string>
+    <string name="karaoke_stem_bass">低音結他</string>
+    <string name="karaoke_stem_other">樂器</string>
+    <string name="karaoke_device_too_slow">卡拉 OK 需要高效能手機。這部手機速度不夠，未能流暢運行。</string>
 </resources>
