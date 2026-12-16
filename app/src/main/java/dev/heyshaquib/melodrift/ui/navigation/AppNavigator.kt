@@ -136,6 +136,16 @@ class AppNavigator(
         return true
     }
 
+    /** Pops [entryId] and every route stacked above it (e.g. closing an entire sheet slice). */
+    fun popFrom(entryId: Long): Boolean {
+        val index = stack.indexOfFirst { it.id == entryId }
+        if (index < 0) return false
+        while (stack.size > index) {
+            stack.removeAt(stack.lastIndex)
+        }
+        return true
+    }
+
     /** Back to the bare tab: every route and every release page closed. */
     fun clear() {
         stack.clear()

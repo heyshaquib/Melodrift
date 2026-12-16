@@ -33,7 +33,10 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -103,7 +106,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
@@ -174,7 +179,23 @@ import dev.heyshaquib.melodrift.data.settings.SongsSort
 import dev.heyshaquib.melodrift.data.settings.ThemeMode
 import dev.heyshaquib.melodrift.ui.components.DacVolumeHud
 import dev.heyshaquib.melodrift.ui.components.DacVolumeKeys
+import dev.heyshaquib.melodrift.ui.components.CupertinoSlideNavHost
+import dev.heyshaquib.melodrift.ui.components.CupertinoTransitionKind
+import dev.heyshaquib.melodrift.ui.components.LocalOverlayUnderlayController
 import dev.heyshaquib.melodrift.ui.components.LocalPlayingBarsMotion
+import dev.heyshaquib.melodrift.ui.components.OverlayUnderlayContainer
+import dev.heyshaquib.melodrift.ui.components.OverlayUnderlayController
+import dev.heyshaquib.melodrift.ui.components.SettingsFamilyRouteContent
+import dev.heyshaquib.melodrift.ui.components.SettingsSheetHost
+import dev.heyshaquib.melodrift.ui.components.buildMainNavDestinations
+import dev.heyshaquib.melodrift.ui.components.isSettingsSheetContentRoute
+import dev.heyshaquib.melodrift.ui.components.partitionSettingsStack
+import dev.heyshaquib.melodrift.ui.motion.CardZoomAnchor
+import dev.heyshaquib.melodrift.ui.motion.CardZoomOrigin
+import dev.heyshaquib.melodrift.ui.motion.MORNYE_MINI_LANDING_DIP_MAX_DP
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import dev.heyshaquib.melodrift.ui.components.handleDacVolumeKey
 import dev.heyshaquib.melodrift.ui.components.VolumeHud
 import dev.heyshaquib.melodrift.ui.navigation.AppDestination
@@ -221,6 +242,8 @@ import dev.heyshaquib.melodrift.ui.components.PlaylistPickerSheet
 import dev.heyshaquib.melodrift.ui.components.QueuePlaylistPicker
 import dev.heyshaquib.melodrift.ui.components.ReorderPlaylistPage
 import dev.heyshaquib.melodrift.ui.components.LongPressOrigin
+import dev.heyshaquib.melodrift.ui.components.MornyeDialogOverlay
+import dev.heyshaquib.melodrift.ui.components.MORNYE_MENU_PANEL_INITIAL_SCALE
 import dev.heyshaquib.melodrift.ui.components.MenuAnchor
 import dev.heyshaquib.melodrift.ui.components.menuAnchor
 import dev.heyshaquib.melodrift.ui.components.IosMenuPopover
@@ -592,6 +615,7 @@ private fun MelodriftApp(
         )
     }
     playerSheetMotion.windowInfo = LocalWindowInfo.current
+    playerSheetMotion.motionPace = rememberMotionPace()
     // Whether a portrait player fully up has the page covered. Derived, so the
     // page's draw below hears when that flips rather than on every frame of the
     // sheet's travel: read straight off the fraction, each of those frames
@@ -605,8 +629,13 @@ private fun MelodriftApp(
     // takes part in the docking asks for [activeDock] / this, never for the
     // dock or the motion directly.
     val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val systemMotionDisabled = rememberReduceMotion()
     val activeDock = playerDock.takeIf { !reducePlayerMotion }
-    playerSheetMotion.flingVelocity = with(LocalDensity.current) { PLAYER_PULL_FLING_VELOCITY.toPx() }
+    playerSheetMotion.reduceMotion = reducePlayerMotion || systemMotionDisabled
+    with(LocalDensity.current) {
+        playerSheetMotion.flingVelocity = PLAYER_PULL_FLING_VELOCITY.toPx()
+        playerSheetMotion.landingDipMaxPx = MORNYE_MINI_LANDING_DIP_MAX_DP.dp.toPx()
+    }
     // How the app takes the player down, whatever for: a back press, or a page
     // opened from inside it. Set straight to false, the sheet left in one frame
     // on its window's own exit animation — the old fast drop, with a copy of the
@@ -689,6 +718,7 @@ private fun MelodriftApp(
     var songMenuOrigin by remember { mutableStateOf<HeldItem?>(null) }
     /** The ⋮ or ⋯ the track menu was opened from, for [IosMenuPopover] to hang off. */
     var songMenuAnchor by remember { mutableStateOf<Rect?>(null) }
+    var songMenuAnchorId by remember { mutableLongStateOf(0L) }
     /**
      * A still of the player for its ⋯ menu to blur — see the player's sheet
      * below. Up here so the tap that opens the menu can ask for it: asked any
@@ -708,7 +738,19 @@ private fun MelodriftApp(
         menuFromPlayer = false
         menuFromQueue = false
         songMenuOrigin = LongPressOrigin.consume()
-        songMenuAnchor = MenuAnchor.consume()
+        val anchored = MenuAnchor.consumeAnchored()
+        songMenuAnchor = anchored?.bounds
+        songMenuAnchorId = anchored?.id ?: 0L
+        songActions = song
+    }
+    /** Holding the mini-player pill lifts it into [HeldContextMenu] with player actions. */
+    val openMiniPlayerMenu: (Song) -> Unit = { song ->
+        menuFromPlayer = true
+        menuFromQueue = false
+        menuFromHistory = false
+        songMenuOrigin = LongPressOrigin.consume()
+        songMenuAnchor = null
+        songMenuAnchorId = 0L
         songActions = song
     }
     // Whether the player's album/artist lookup (below, for the current track)
@@ -743,6 +785,7 @@ private fun MelodriftApp(
     var browseMenuOrigin by remember { mutableStateOf<HeldItem?>(null) }
     /** The ⋯ [browseActions] was opened from — see [songMenuAnchor]. */
     var browseMenuAnchor by remember { mutableStateOf<Rect?>(null) }
+    var browseMenuAnchorId by remember { mutableLongStateOf(0L) }
     /** Rename asked for from the menu, which hands it on to a sheet holding only the form. */
     var browseRenameInSheet by remember { mutableStateOf(false) }
     /** The playlist being rearranged, or null when the reorder page is shut. */
@@ -753,7 +796,9 @@ private fun MelodriftApp(
     /** An album or playlist: lifted when it was a hold, else hung off the ⋯ that was tapped. */
     val openBrowseMenu: (BrowseTarget) -> Unit = { target ->
         browseMenuOrigin = LongPressOrigin.consume()
-        browseMenuAnchor = MenuAnchor.consume()
+        val anchored = MenuAnchor.consumeAnchored()
+        browseMenuAnchor = anchored?.bounds
+        browseMenuAnchorId = anchored?.id ?: 0L
         browseRenameInSheet = false
         browseActions = target
     }
@@ -789,6 +834,16 @@ private fun MelodriftApp(
     val artistShelfRoute = topEntry?.route as? AppRoute.ArtistShelf
     val visibleEntry = topEntry?.takeIf { artistShelfRoute == null }
     val detailActiveShelf = artistShelfRoute?.shelf
+    val navEntriesSnapshot = navigator.entries.toList()
+    val settingsPartition = remember(navEntriesSnapshot, detailStack.size, visibleEntry) {
+        partitionSettingsStack(
+            entries = navEntriesSnapshot,
+            detailCount = detailStack.size,
+            visibleEntry = visibleEntry,
+        )
+    }
+    var settingsSheetDepth by remember { mutableFloatStateOf(0f) }
+
     /** The route on screen, or null when a release page or a tab is. */
     val route = visibleEntry?.route
     /**
@@ -798,6 +853,13 @@ private fun MelodriftApp(
     val topDetail = detailStack.lastOrNull()
     /** The release page on screen, or null when a route or a tab is. */
     val detail = topDetail?.takeIf { visibleEntry == null }
+    val underlayEntry = if (settingsPartition.isOpen) settingsPartition.underlayEntry else visibleEntry
+    val underlayRoute = underlayEntry?.route
+    val underlayDetail = if (settingsPartition.isOpen) {
+        settingsPartition.underlayDetailIndex?.let { detailStack.getOrNull(it) }
+    } else {
+        detail
+    }
     // The reorder list lives on its playlist's page; leaving that page by any
     // route — Back, a tab, another page over it — puts the list away with it.
     LaunchedEffect(detail?.browseId) {
@@ -805,7 +867,12 @@ private fun MelodriftApp(
     }
 
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = !darkTheme &&
+            !showNowPlaying &&
+            settingsSheetDepth <= 0.2f &&
+            route != AppRoute.Replay &&
+            replayStory == null &&
+            !onboardingVisible,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
@@ -1699,7 +1766,7 @@ private fun MelodriftApp(
     // under the status bar inset, and that inset varies by device and by window,
     // so a fixed number only ever lines up on the one device it was picked on.
     // See [topBarContentPadding].
-    val settingsOpen = route != null && AppRoute.Settings in navigator
+    val settingsOpen = !settingsPartition.isOpen && (route?.isSettingsSheetContentRoute() == true)
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
         bottom = if (player.song != null) 210.dp else 140.dp,
@@ -1935,7 +2002,9 @@ private fun MelodriftApp(
                 menuFromQueue = true
                 menuFromPlayer = true
                 songMenuOrigin = LongPressOrigin.consume()
-                songMenuAnchor = MenuAnchor.consume()
+                val anchored = MenuAnchor.consumeAnchored()
+                songMenuAnchor = anchored?.bounds
+                songMenuAnchorId = anchored?.id ?: 0L
                 songActions = queueSong
                 if (!AppSettings.reduceDynamicBlur.value) playerBackdrop.capture()
             },
@@ -1946,7 +2015,9 @@ private fun MelodriftApp(
                 menuFromQueue = false
                 menuFromPlayer = true
                 songMenuOrigin = null
-                songMenuAnchor = MenuAnchor.consume()
+                val anchored = MenuAnchor.consumeAnchored()
+                songMenuAnchor = anchored?.bounds
+                songMenuAnchorId = anchored?.id ?: 0L
                 songActions = song
                 // Taken on the frame the menu opens on, which is long anyway,
                 // rather than on one of its spring's.
@@ -2056,7 +2127,8 @@ private fun MelodriftApp(
 
     // One step back, from anywhere: the page on top of the stack, then any tab
     // other than Home back to Home. Only Home itself hands back to the system.
-    val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() || selectedTab != TAB_HOME
+    val canGoBack = !settingsPartition.isOpen &&
+        (navigator.entries.isNotEmpty() || detailStack.isNotEmpty() || selectedTab != TAB_HOME)
     val goBack: () -> Unit = {
         if (navigator.visibleRoute() == AppRoute.ProfileEdit && profileEditCloseHandler != null) {
             profileEditCloseHandler?.invoke()
@@ -2065,10 +2137,103 @@ private fun MelodriftApp(
         }
     }
 
+    val renderSettingsFamilyRoute: @Composable (AppRoute, PaddingValues, Boolean) -> Unit = { targetRoute, padding, darkThemeWrap ->
+        SettingsFamilyRouteContent(
+            route = targetRoute,
+            contentPadding = padding,
+            darkOverlayTheme = darkThemeWrap,
+            profile = profile,
+            profileSnapshot = profileSnapshot,
+            profileLoading = profileLoading,
+            profileListState = profileListState,
+            windowWidth = windowWidth,
+            playerSong = player.song,
+            isPlaying = player.isPlaying,
+            playbackPosition = player.position,
+            playbackDurationMs = player.durationMs,
+            onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+            onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
+            onOpenProfile = { navigator.push(AppRoute.Profile) },
+            onEditProfile = { navigator.push(AppRoute.ProfileEdit) },
+            onOpenEqualizer = { navigator.push(AppRoute.Equalizer) },
+            onOpenEqualizerPresets = { navigator.push(AppRoute.EqualizerPresets) },
+            onOpenReplay = {
+                replayLandingPage = ReplayStoryPage.INTRO
+                navigator.push(AppRoute.Replay)
+            },
+            onShareProfile = { showProfileShare = true },
+            onOpenAbout = { navigator.push(AppRoute.SettingsAbout) },
+            onAppLanguage = { showAppLanguage = true },
+            onCustomizeHome = { showHomeLayoutEditor = true },
+            onConfirmBitPerfect = { confirmBitPerfect = it },
+            onConfirmFixedVolume = { confirmFixedVolume = true },
+            onOpenArtist = { id, name, art ->
+                openByName(
+                    browseId = id ?: LocalGroups.artistPageId("local:all", name),
+                    name = name,
+                    subtitle = null,
+                    type = BrowseType.ARTIST,
+                    artwork = art,
+                )
+            },
+            onOpenAlbum = { id, title, artist, art ->
+                openByName(
+                    browseId = id ?: LocalGroups.albumPageId("local:all", title),
+                    name = title,
+                    subtitle = artist.takeIf { it.isNotBlank() },
+                    type = BrowseType.ALBUM,
+                    artwork = art,
+                )
+            },
+            onPlayTrack = { track: dev.heyshaquib.melodrift.data.profile.ProfileTrackStat ->
+                val song = dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.resolveSong(track.trackKey)
+                    ?: run {
+                        val localUri = track.trackKey.takeIf {
+                            it.startsWith("content://") || it.startsWith("file://")
+                        }
+                        val localArtists = if (localUri != null) {
+                            dev.heyshaquib.melodrift.data.LocalGroups.artistRefs(track.artist)
+                        } else {
+                            emptyList()
+                        }
+                        Song(
+                            videoId = track.trackKey,
+                            title = track.title,
+                            artist = track.artist,
+                            thumbnailUrl = track.artworkUrl,
+                            artistId = track.artistId ?: localArtists.firstOrNull()?.browseId,
+                            artists = localArtists,
+                            albumId = track.albumId,
+                            albumName = track.album,
+                            localUri = localUri,
+                        )
+                    }
+                playRadio(
+                    song,
+                    QueueSource(
+                        title = context.getString(R.string.profile_title),
+                        type = PlaybackSourceType.BROWSE,
+                    ),
+                )
+            },
+            onRescanLocalMusic = {
+                viewModel.loadLibrarySongs()
+                viewModel.loadHome(showRefresh = true)
+            },
+            onPopRoute = { navigator.pop() },
+            onRegisterProfileEditCloseHandler = { profileEditCloseHandler = it },
+        )
+    }
+
+    val underlayController = remember { OverlayUnderlayController() }
+    val reduceMotion = rememberReduceMotion()
+    CompositionLocalProvider(LocalOverlayUnderlayController provides underlayController) {
+    val themeBackground = MaterialTheme.colorScheme.background
+    val modalStageColor = if (underlayController.depthProgress > 0.001f) Color.Black else themeBackground
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(modalStageColor)
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the
@@ -2089,7 +2254,43 @@ private fun MelodriftApp(
         // drawn over a page, then the alerts drawn over everything. Each sheet
         // and dialog further down registers its own handler as it opens, and
         // so outranks all of these while it is up.
-        BackHandler(enabled = canGoBack, onBack = goBack)
+        val settingsStartIdx = if (settingsPartition.isOpen) {
+            navEntriesSnapshot.indexOfLast { it.route == AppRoute.Settings }
+        } else {
+            -1
+        }
+        val mainNavEntries = if (settingsStartIdx >= 0) {
+            navEntriesSnapshot.subList(0, settingsStartIdx).toList()
+        } else {
+            navEntriesSnapshot
+        }
+        val mainNavDetailCount = if (settingsStartIdx >= 0) {
+            navEntriesSnapshot[settingsStartIdx].detailDepth.coerceIn(0, detailStack.size)
+        } else {
+            detailStack.size
+        }
+        val mainNavStack = remember(
+            selectedTab,
+            mainNavEntries,
+            detailStack.take(mainNavDetailCount).map { it.browseId },
+        ) {
+            buildMainNavDestinations(
+                selectedTab = selectedTab,
+                entries = mainNavEntries,
+                detailIds = detailStack.take(mainNavDetailCount).map { it.browseId },
+            )
+        }
+
+        val zoomOriginCache = remember { HashMap<String, CardZoomAnchor?>() }
+        val liveDestKeys = mainNavStack.mapTo(HashSet(mainNavStack.size)) { it.key }
+        zoomOriginCache.keys.retainAll(liveDestKeys)
+        for (dest in mainNavStack) {
+            if (dest is AppDestination.Release && dest.key !in zoomOriginCache) {
+                zoomOriginCache[dest.key] = CardZoomOrigin.consumeTap(dest.browseId)
+            }
+        }
+
+        BackHandler(enabled = canGoBack && mainNavStack.size <= 1, onBack = goBack)
         // Replay's stories and its share sheet are drawn over everything, and
         // unwind in the order they were opened. Only while there is a summary
         // to draw them from — otherwise back would spend a step closing
@@ -2108,81 +2309,69 @@ private fun MelodriftApp(
         // Everything a page's menu floats over, and so what [pageBackdrop]
         // takes its still of; the menus themselves are drawn outside it. On the
         // window's background, which the pages don't paint: see `paintBackdrop`.
+        OverlayUnderlayContainer(
+            controller = underlayController,
+            reduceMotion = reduceMotion,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+        CompositionLocalProvider(
+            LocalPlayingBarsMotion provides (artworkMotion && !underlayController.pauseBars),
+        ) {
+        // When SettingsSheetHost is raised above the underlay, the underlay stack
+        // continues showing the page underneath Settings (preserving its chrome & bottom bars).
+        val visibleEntry = underlayEntry
+        val route = underlayRoute
+        val detail = underlayDetail
+        val isLocalDetail = detail?.browseId.isDeviceFolder()
+        val isReleaseDetail = detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST
+        val detailActiveShelf = (route as? AppRoute.ArtistShelf)?.shelf
         Row(
             Modifier
                 .fillMaxSize()
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                AnimatedContent(
-                    // Whatever is on top of the back stack — see [AppNavigator].
-                    targetState = when {
-                        visibleEntry != null -> AppDestination.Route(visibleEntry)
-                        detail != null -> AppDestination.Release(detail.browseId)
-                        else -> AppDestination.Tab(selectedTab)
-                    },
-                    // A route's entry is copied when the release pages under it
-                    // change, which is not a different page.
-                    contentKey = { it.key },
-                    // Tabs swap outright; everything else crossfades.
-                    //
-                    // A tab is not a place you travel to — the bar is the whole
-                    // navigation and it carries its own movement — so a fade
-                    // between two of them only ever reads as a stutter. And it
-                    // cannot read as anything else: neither page paints a
-                    // background, so a crossfade dissolves both through to the
-                    // window and the switch dips through a dimmer frame in the
-                    // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade.
-                    //
-                    // "Show all" swapping with the Library tab underneath it is
-                    // the same case as a tab swap, not a pushed page: it's still
-                    // that tab, just laid out as a grid instead of a row, sharing
-                    // its background rather than painting its own — so this one
-                    // pair gets the tab's no-fade swap too, in both directions, or
-                    // the dip through a dim frame shows up on every hold of a
-                    // card there. A card opened *from* the grid is a real page
-                    // and keeps the fade, same as one opened from the row.
-                    transitionSpec = {
-                        val initial = initialState
-                        val target = targetState
-                        val tabSwap = initial is AppDestination.Tab && target is AppDestination.Tab
+                CupertinoSlideNavHost(
+                    stack = mainNavStack,
+                    itemKey = { it.key },
+                    transitionKindBetween = { under, top ->
                         val libraryTab = AppDestination.Tab(TAB_LIBRARY)
                         fun AppDestination.isShowAll() =
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
-                        fun AppDestination.isSettingsEntry() =
-                            (this as? AppDestination.Route)?.entry?.route == AppRoute.Settings
-                        fun AppDestination.isSettingsFlow(): Boolean {
-                            val r = (this as? AppDestination.Route)?.entry?.route ?: return false
-                            return r == AppRoute.Settings ||
-                                r is AppRoute.SettingsSection ||
-                                r is AppRoute.SettingsChoice ||
-                                r == AppRoute.SettingsAbout ||
-                                r == AppRoute.Equalizer ||
-                                r == AppRoute.EqualizerPresets ||
-                                r == AppRoute.Profile ||
-                                r == AppRoute.ProfileEdit
-                        }
-                        val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
-                            (target.isShowAll() && initial == libraryTab)
+                        fun AppDestination.isArtistShelf() =
+                            (this as? AppDestination.Route)?.entry?.route is AppRoute.ArtistShelf
+                        val tabSwap = under is AppDestination.Tab && top is AppDestination.Tab
+                        val showAllSwap = (under.isShowAll() && top == libraryTab) ||
+                            (top.isShowAll() && under == libraryTab)
+                        val artistShelfSwap = top.isArtistShelf() || under.isArtistShelf()
                         when {
-                            tabSwap || libraryShowAllSwap -> EnterTransition.None togetherWith ExitTransition.None
-                            !reducePlayerMotion && !initial.isSettingsFlow() && target.isSettingsEntry() ->
-                                (slideInVertically(tween(220)) { it / 12 } + fadeIn(tween(180))) togetherWith fadeOut(tween(150))
-                            !reducePlayerMotion && initial.isSettingsEntry() && !target.isSettingsFlow() ->
-                                fadeIn(tween(180)) togetherWith (slideOutVertically(tween(200)) { it / 12 } + fadeOut(tween(160)))
-                            else -> fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                            tabSwap || showAllSwap || artistShelfSwap -> CupertinoTransitionKind.INSTANT
+                            top is AppDestination.Release && zoomOriginCache[top.key] != null ->
+                                CupertinoTransitionKind.CARD_ZOOM
+                            else -> CupertinoTransitionKind.HORIZONTAL
                         }
                     },
+                    resolveZoomAnchor = { dest, isPop ->
+                        val release = dest as? AppDestination.Release
+                        val cached = release?.let { zoomOriginCache[it.key] }
+                        if (release != null && isPop) {
+                            CardZoomOrigin.resolveReturnTarget(release.browseId, fallback = cached)
+                        } else {
+                            cached
+                        }
+                    },
+                    canInteractivePop = { dest ->
+                        !settingsPartition.isOpen &&
+                            (dest as? AppDestination.Route)?.entry?.route != AppRoute.ProfileEdit
+                    },
+                    canBackPop = !settingsPartition.isOpen,
+                    underlayPauseKey = "main_nav_slide",
+                    onBackAttempt = goBack,
                     modifier = Modifier
                         .hazeSource(hazeState)
                         .then(
                             if (glassActive) {
                                 Modifier
-                                    // Not under "reduce dynamic blur": nothing
-                                    // samples the layer then, and recording a
-                                    // whole page into one for no reader is the
-                                    // cost that setting exists to remove.
                                     .then(
                                         if (glassSamplesBackdrop) {
                                             Modifier.layerBackdrop(appBackdrop)
@@ -2190,15 +2379,11 @@ private fun MelodriftApp(
                                             Modifier
                                         },
                                     )
-                                    // Every page's scroll passes through here, so
-                                    // the glass bar collapses on all of them
-                                    // without each one having to know about it.
                                     .then(if (!settingsOpen) Modifier.nestedScroll(navBarScroll) else Modifier)
                             } else {
                                 Modifier
                             },
                         ),
-                    label = "content",
                 ) { destination ->
                     // Every branch below reads `destination` rather than the
                     // stack that produced it. The two are the same thing only
@@ -2211,7 +2396,7 @@ private fun MelodriftApp(
                     val pageEntryId = pageEntry?.id ?: -1L
                     val pageRoute = pageEntry?.route
                     val live = (destination as? AppDestination.Release)?.let { release ->
-                        detailStack.lastOrNull()?.takeIf { it.browseId == release.browseId }
+                        detailStack.lastOrNull { it.browseId == release.browseId }
                     }
                     // Held for the same reason, one step further on: a popped
                     // page is off the stack before it has finished animating
@@ -2523,148 +2708,13 @@ private fun MelodriftApp(
                                 listState = replayListState,
                                 landingPage = replayLandingPage,
                             )
-                        } else if (pageRoute == AppRoute.Equalizer) {
-                            EqualizerScreen(
-                                contentPadding = settingsPadding,
-                                onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
-                            )
-                        } else if (pageRoute == AppRoute.EqualizerPresets) {
-                            EqualizerPresetPage(
-                                onChosen = { navigator.pop() },
-                                contentPadding = settingsPadding,
-                            )
-                        } else if (pageRoute is AppRoute.SettingsChoice) {
-                            SettingsChoicePage(
-                                choice = pageRoute.choice,
-                                onChosen = { navigator.pop() },
-                                onConfirmBitPerfect = { confirmBitPerfect = it },
-                                contentPadding = settingsPadding,
-                            )
-                        } else if (pageRoute == AppRoute.SettingsAbout) {
-                            SettingsAboutPage(contentPadding = settingsPadding)
-                        } else if (pageRoute == AppRoute.Profile) {
-                            val profileContent: @Composable () -> Unit = {
-                                ProfileScreen(
-                                    profile = profile,
-                                    snapshot = profileSnapshot,
-                                    loading = profileLoading,
-                                    playerSong = player.song,
-                                    isPlaying = player.isPlaying,
-                                    playbackPosition = player.position,
-                                    playbackDurationMs = player.durationMs,
-                                    listState = profileListState,
-                                    contentPadding = routePadding,
-                                    onEditProfile = { navigator.push(AppRoute.ProfileEdit) },
-                                    onOpenArtist = { id, name, art ->
-                                        openByName(
-                                            browseId = id ?: LocalGroups.artistPageId("local:all", name),
-                                            name = name,
-                                            subtitle = null,
-                                            type = BrowseType.ARTIST,
-                                            artwork = art,
-                                        )
-                                    },
-                                    onOpenAlbum = { id, title, artist, art ->
-                                        openByName(
-                                            browseId = id ?: LocalGroups.albumPageId("local:all", title),
-                                            name = title,
-                                            subtitle = artist.takeIf { it.isNotBlank() },
-                                            type = BrowseType.ALBUM,
-                                            artwork = art,
-                                        )
-                                    },
-                                    onPlayTrack = { track ->
-                                        val song = dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.resolveSong(track.trackKey)
-                                            ?: run {
-                                                val localUri = track.trackKey.takeIf {
-                                                    it.startsWith("content://") || it.startsWith("file://")
-                                                }
-                                                val localArtists = if (localUri != null) {
-                                                    dev.heyshaquib.melodrift.data.LocalGroups.artistRefs(track.artist)
-                                                } else {
-                                                    emptyList()
-                                                }
-                                                Song(
-                                                    videoId = track.trackKey,
-                                                    title = track.title,
-                                                    artist = track.artist,
-                                                    thumbnailUrl = track.artworkUrl,
-                                                    artistId = track.artistId ?: localArtists.firstOrNull()?.browseId,
-                                                    artists = localArtists,
-                                                    albumId = track.albumId,
-                                                    albumName = track.album,
-                                                    localUri = localUri,
-                                                )
-                                            }
-                                        playRadio(
-                                            song,
-                                            QueueSource(
-                                                title = context.getString(R.string.profile_title),
-                                                type = PlaybackSourceType.BROWSE,
-                                            ),
-                                        )
-                                    },
-                                    onOpenReplay = {
-                                        replayLandingPage = ReplayStoryPage.INTRO
-                                        navigator.push(AppRoute.Replay)
-                                    },
-                                    onShareProfile = { showProfileShare = true },
-                                )
-                            }
-                            if (settingsOpen) {
-                                SettingsSurfaceTheme {
-                                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                                        profileContent()
-                                    }
-                                }
+                        } else if (pageRoute != null && pageRoute.isSettingsSheetContentRoute()) {
+                            val standalonePadding = if (pageRoute == AppRoute.Profile || pageRoute == AppRoute.ProfileEdit) {
+                                routePadding
                             } else {
-                                profileContent()
+                                settingsPadding
                             }
-                        } else if (pageRoute == AppRoute.ProfileEdit) {
-                            val editContent: @Composable () -> Unit = {
-                                ProfileEditScreen(
-                                    profile = profile,
-                                    contentPadding = routePadding,
-                                    onRegisterCloseHandler = { profileEditCloseHandler = it },
-                                    onClose = { navigator.pop() },
-                                )
-                            }
-                            if (settingsOpen) {
-                                SettingsSurfaceTheme {
-                                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                                        editContent()
-                                    }
-                                }
-                            } else {
-                                editContent()
-                            }
-                        } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
-                            // The main page and every category's page are the
-                            // one screen, each showing its own share of the rows.
-                            SettingsScreen(
-                                section = (pageRoute as? AppRoute.SettingsSection)?.category,
-                                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
-                                onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
-                                profile = profile,
-                                profileSnapshot = profileSnapshot,
-                                onOpenProfile = { navigator.push(AppRoute.Profile) },
-                                windowWidth = windowWidth,
-                                onEqualizer = { navigator.push(AppRoute.Equalizer) },
-                                onOpenReplay = {
-                                    replayLandingPage = ReplayStoryPage.INTRO
-                                    navigator.push(AppRoute.Replay)
-                                },
-                                onAppLanguage = { showAppLanguage = true },
-                                onOpenAbout = { navigator.push(AppRoute.SettingsAbout) },
-                                onCustomizeHome = { showHomeLayoutEditor = true },
-                                onConfirmBitPerfect = { confirmBitPerfect = it },
-                                onConfirmFixedVolume = { confirmFixedVolume = true },
-                                contentPadding = settingsPadding,
-                                onRescanLocalMusic = {
-                                    viewModel.loadLibrarySongs()
-                                    viewModel.loadHome(showRefresh = true)
-                                },
-                            )
+                            renderSettingsFamilyRoute(pageRoute, standalonePadding, settingsOpen)
                         } else if (page != null) {
                             val folder = if (page.browseId.isDeviceFolder()) {
                                 val isDevice = page.browseId == "local:all"
@@ -3104,7 +3154,9 @@ private fun MelodriftApp(
                     // The playing bars hold still with the player up, the app in
                     // the background, or this page on its way out: each frame of
                     // them redraws the page under the glass, for nobody.
-                    val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
+                    val barsMotion = artworkMotion &&
+                        key == mainNavStack.last().key &&
+                        !underlayController.pauseBars
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
                         if (destination is AppDestination.Tab) {
                             pageContent()
@@ -3347,12 +3399,27 @@ private fun MelodriftApp(
                             // [Edit Sections] and [History | Settings/Avatar], morphing
                             // to an accent circular Done button while editing sections.
                             if (libraryRootVisible) {
+                                val barPace = rememberMotionPace()
                                 AnimatedContent(
                                     targetState = editingLibrarySections,
                                     contentAlignment = Alignment.CenterEnd,
                                     transitionSpec = {
-                                        (fadeIn(tween(150)) togetherWith fadeOut(tween(150)))
-                                            .using(SizeTransform(clip = false))
+                                        if (reduceMotion) {
+                                            fadeIn(androidx.compose.animation.core.snap()) togetherWith
+                                                fadeOut(androidx.compose.animation.core.snap())
+                                        } else {
+                                            (fadeIn(MornyeMotion.effectsSpring(barPace)) +
+                                                androidx.compose.animation.scaleIn(
+                                                    MornyeMotion.glassMorphSpring(barPace),
+                                                    initialScale = 0.85f,
+                                                )) togetherWith (
+                                                fadeOut(MornyeMotion.effectsFastSpring(barPace)) +
+                                                    androidx.compose.animation.scaleOut(
+                                                        MornyeMotion.fastSpring(barPace),
+                                                        targetScale = 0.85f,
+                                                    )
+                                                )
+                                        }.using(SizeTransform(clip = false))
                                     },
                                     label = "library_topbar_actions",
                                 ) { editing ->
@@ -3708,6 +3775,7 @@ private fun MelodriftApp(
                             modifier = Modifier.fillMaxWidth(),
                             onActiveTabTap = onActiveTabTap,
                             autoMixArtwork = miniArtwork,
+                            onMiniPlayerLongPress = { player.song?.let(openMiniPlayerMenu) },
                         )
                     } else Column(
                         modifier = Modifier
@@ -3745,6 +3813,7 @@ private fun MelodriftApp(
                                 pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                                 modifier = Modifier.fillMaxWidth(),
                                 autoMixArtwork = miniArtwork,
+                                onLongPress = { openMiniPlayerMenu(song) },
                             )
                             Spacer(Modifier.height(8.dp))
                         }
@@ -3760,6 +3829,30 @@ private fun MelodriftApp(
             }
 
         }
+        }
+        }
+
+        // Option 1B iOS-style Settings Modal Sheet hovering above the scaled underlay.
+        SettingsSheetHost(
+            partition = settingsPartition,
+            pageStates = pageStates,
+            hasBlockingChildOverlay = showHomeLayoutEditor ||
+                showAppLanguage ||
+                confirmBitPerfect != null ||
+                confirmFixedVolume ||
+                (replayDrawable && replayStory != null) ||
+                showReplayShare ||
+                showProfileShare ||
+                (showNowPlaying && playerSong != null),
+            bottomPadding = settingsBottomPadding,
+            onDepthChanged = { settingsSheetDepth = it },
+            onDismissAll = { rootEntryId -> navigator.popFrom(rootEntryId) },
+            onPopWithinSheet = { navigator.pop() },
+            onBackPressedOverride = if (route == AppRoute.ProfileEdit) profileEditCloseHandler else null,
+            renderRoute = { targetRoute, sheetContentPadding ->
+                renderSettingsFamilyRoute(targetRoute, sheetContentPadding, false)
+            },
+        )
 
         val playerRaised = showNowPlaying && playerSong != null
 
@@ -4080,6 +4173,7 @@ private fun MelodriftApp(
                         anchor = songMenuAnchor,
                         onDismiss = { songActions = null },
                         backdrop = playerBackdrop,
+                        anchorId = songMenuAnchorId,
                     ) { song ->
                         songMenuBody(song)
                     }
@@ -4209,6 +4303,7 @@ private fun MelodriftApp(
                 onDismiss = { songActions = null },
                 backdrop = pageBackdrop,
                 hazeState = hazeState,
+                anchorId = songMenuAnchorId,
             ) { song ->
                 songMenuBody(song)
             }
@@ -4218,6 +4313,7 @@ private fun MelodriftApp(
                 if (songActions == null) {
                     songMenuOrigin = null
                     songMenuAnchor = null
+                    songMenuAnchorId = 0L
                     menuFromQueue = false
                     menuFromHistory = false
                 }
@@ -4583,6 +4679,7 @@ private fun MelodriftApp(
                 onDismiss = { browseActions = null },
                 backdrop = pageBackdrop,
                 hazeState = hazeState,
+                anchorId = browseMenuAnchorId,
             ) { target ->
                 browseMenuBody(target)
             }
@@ -4590,6 +4687,7 @@ private fun MelodriftApp(
                 if (browseActions == null) {
                     browseMenuOrigin = null
                     browseMenuAnchor = null
+                    browseMenuAnchorId = 0L
                     browseRenameInSheet = false
                 }
             }
@@ -4896,6 +4994,7 @@ private fun MelodriftApp(
         // Over the page and its frosted bars, under nothing but the alerts.
         DacVolumeHud(hazeState)
     }
+    }
 }
 
 /** UIKit's sheet curve: leaves at once, settles long — a sheet let go of, not pushed. */
@@ -4935,9 +5034,11 @@ private fun FrostedSortMenu(
         // point of the feature.
         val dateActive = selected == SongSort.DATE_ADDED_ASC ||
             selected == SongSort.DATE_ADDED_DESC
+        val reduceMotion = rememberReduceMotion()
+        val pace = rememberMotionPace()
         val arrowRotation by animateFloatAsState(
             targetValue = if (selected == SongSort.DATE_ADDED_ASC) 180f else 0f,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = if (reduceMotion) snap() else MornyeMotion.fastSpring(pace),
             label = "dateAddedArrow",
         )
         Row(
@@ -5020,20 +5121,23 @@ private fun FrostedMenuPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shape = MaterialTheme.shapes.extraLarge
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = .48f))
-            .clickable(onClick = onDismiss),
+    MornyeDialogOverlay(
+        onDismiss = onDismiss,
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = .48f),
         contentAlignment = Alignment.TopEnd,
-    ) {
+        overlayKey = "frosted_menu",
+        initialScale = MORNYE_MENU_PANEL_INITIAL_SCALE,
+        cardTransformOrigin = TransformOrigin(if (isRtl) 0f else 1f, 0f),
+    ) { cardModifier ->
         Surface(
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = shape,
             modifier = Modifier
                 .padding(top = 56.dp, end = 20.dp)
+                .then(cardModifier)
                 .width(IntrinsicSize.Max)
                 .clip(shape)
                 .then(
