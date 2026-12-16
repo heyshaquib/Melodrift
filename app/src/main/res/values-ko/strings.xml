@@ -916,4 +916,8 @@
     <string name="bt_codec_upgrade_title">%1$s(으)로 전환</string>
     <string name="bt_codec_upgrade_detail">헤드폰이 %1$s을(를) 지원하지만 휴대전화는 %2$s을(를) 사용 중입니다. 탭하여 개발자 옵션을 열고 블루투스 오디오 코덱을 %1$s(으)로 설정하세요.</string>
     <string name="bt_codec_upgrade_detail_enable">헤드폰이 %1$s을(를) 지원하지만 휴대전화는 %2$s을(를) 사용 중입니다. 탭하여 휴대전화 정보를 열고 빌드 번호를 7번 탭해 개발자 옵션을 켠 다음 블루투스 오디오 코덱을 %1$s(으)로 설정하세요.</string>
+    <string name="haptic_feedback">햅틱 피드백</string>
+    <string name="haptic_feedback_subtitle">컨트롤을 사용할 때와 재생이 일시중지, 재개 또는 트랙이 바뀔 때 진동합니다.</string>
+    <string name="auto_play_on_bluetooth_connection">블루투스 연결 시 자동 재생</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">블루투스 헤드폰이나 스피커가 연결되면 재생을 다시 시작합니다. 직접 일시정지한 경우는 제외됩니다</string>
 </resources>

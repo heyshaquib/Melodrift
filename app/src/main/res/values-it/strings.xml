@@ -986,4 +986,8 @@
     <string name="bt_codec_upgrade_title">Passa a %1$s</string>
     <string name="bt_codec_upgrade_detail">Le tue cuffie supportano %1$s, ma il telefono usa %2$s. Tocca per aprire Opzioni sviluppatore, poi imposta Codec audio Bluetooth su %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Le tue cuffie supportano %1$s, ma il telefono usa %2$s. Tocca per aprire Info telefono, tocca 7 volte Numero build per attivare Opzioni sviluppatore, poi imposta Codec audio Bluetooth su %1$s.</string>
+    <string name="haptic_feedback">Feedback aptico</string>
+    <string name="haptic_feedback_subtitle">Vibra sui controlli e quando la riproduzione viene messa in pausa, ripresa o cambia brano.</string>
+    <string name="auto_play_on_bluetooth_connection">Riproduzione automatica alla connessione Bluetooth</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Riprende la riproduzione quando si collegano cuffie o un altoparlante Bluetooth, a meno che tu non l\'abbia messa in pausa</string>
 </resources>

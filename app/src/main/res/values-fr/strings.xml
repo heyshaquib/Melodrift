@@ -1009,4 +1009,8 @@
     <string name="bt_codec_upgrade_title">Passer en %1$s</string>
     <string name="bt_codec_upgrade_detail">Vos écouteurs prennent en charge %1$s, mais le téléphone utilise %2$s. Touchez pour ouvrir les Options pour les développeurs, puis réglez Codec audio Bluetooth sur %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Vos écouteurs prennent en charge %1$s, mais le téléphone utilise %2$s. Touchez pour ouvrir À propos du téléphone, touchez 7 fois Numéro de build pour activer les Options pour les développeurs, puis réglez Codec audio Bluetooth sur %1$s.</string>
+    <string name="haptic_feedback">Retour haptique</string>
+    <string name="haptic_feedback_subtitle">Vibre avec les commandes et lorsque la lecture est mise en pause, reprend ou change de piste.</string>
+    <string name="auto_play_on_bluetooth_connection">Lecture auto à la connexion Bluetooth</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Reprend la lecture quand un casque ou une enceinte Bluetooth se connecte, sauf si vous l\'avez mise en pause vous-même</string>
 </resources>

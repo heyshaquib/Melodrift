@@ -939,4 +939,8 @@
     <string name="bt_codec_upgrade_title">Switch to %1$s</string>
     <string name="bt_codec_upgrade_detail">Your headphones support %1$s, but the phone is using %2$s. Tap to open Developer options, then set Bluetooth audio codec to %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Your headphones support %1$s, but the phone is using %2$s. Tap to open About phone, tap Build number 7 times to turn on Developer options, then set Bluetooth audio codec to %1$s there.</string>
+    <string name="haptic_feedback">Haptic feedback</string>
+    <string name="haptic_feedback_subtitle">Vibrates on controls and when playback pauses, resumes or changes track.</string>
+    <string name="auto_play_on_bluetooth_connection">Auto-play on Bluetooth connection</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Resumes playback when Bluetooth headphones or a speaker connect, unless you paused it yourself</string>
 </resources>

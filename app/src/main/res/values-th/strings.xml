@@ -961,4 +961,8 @@
     <string name="bt_codec_upgrade_title">เปลี่ยนเป็น %1$s</string>
     <string name="bt_codec_upgrade_detail">หูฟังของคุณรองรับ %1$s แต่โทรศัพท์ใช้ %2$s แตะเพื่อเปิดตัวเลือกสำหรับนักพัฒนา แล้วตั้งค่าตัวแปลงสัญญาณเสียง Bluetooth เป็น %1$s</string>
     <string name="bt_codec_upgrade_detail_enable">หูฟังของคุณรองรับ %1$s แต่โทรศัพท์ใช้ %2$s แตะเพื่อเปิดเกี่ยวกับโทรศัพท์ แตะหมายเลขบิลด์ 7 ครั้งเพื่อเปิดตัวเลือกสำหรับนักพัฒนา แล้วตั้งค่าตัวแปลงสัญญาณเสียง Bluetooth เป็น %1$s</string>
+    <string name="haptic_feedback">การตอบสนองแบบสั่น</string>
+    <string name="haptic_feedback_subtitle">สั่นเมื่อใช้ตัวควบคุมและเมื่อการเล่นหยุดชั่วคราว เล่นต่อ หรือเปลี่ยนเพลง</string>
+    <string name="auto_play_on_bluetooth_connection">เล่นอัตโนมัติเมื่อเชื่อมต่อบลูทูธ</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">เล่นต่อเมื่อหูฟังหรือลำโพงบลูทูธเชื่อมต่อ เว้นแต่คุณหยุดชั่วคราวเอง</string>
 </resources>

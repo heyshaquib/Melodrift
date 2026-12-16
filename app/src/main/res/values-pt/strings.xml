@@ -1010,4 +1010,8 @@
     <string name="bt_codec_upgrade_title">Mudar para %1$s</string>
     <string name="bt_codec_upgrade_detail">Seus fones são compatíveis com %1$s, mas o telefone está usando %2$s. Toque para abrir as Opções do desenvolvedor e defina o Codec de áudio Bluetooth como %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Seus fones são compatíveis com %1$s, mas o telefone está usando %2$s. Toque para abrir Sobre o telefone, toque 7 vezes em Número da versão para ativar as Opções do desenvolvedor e defina o Codec de áudio Bluetooth como %1$s.</string>
+    <string name="haptic_feedback">Feedback tátil</string>
+    <string name="haptic_feedback_subtitle">Vibra nos controles e quando a reprodução pausa, retoma ou muda de faixa.</string>
+    <string name="auto_play_on_bluetooth_connection">Reprodução automática ao conectar Bluetooth</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Retoma a reprodução quando fones ou uma caixa de som Bluetooth se conectam, a menos que você tenha pausado</string>
 </resources>

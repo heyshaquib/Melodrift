@@ -975,4 +975,8 @@
     <string name="bt_codec_upgrade_title">Beralih ke %1$s</string>
     <string name="bt_codec_upgrade_detail">Headphone Anda mendukung %1$s, tetapi ponsel memakai %2$s. Ketuk untuk membuka Opsi pengembang, lalu atur Codec Audio Bluetooth ke %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Headphone Anda mendukung %1$s, tetapi ponsel memakai %2$s. Ketuk untuk membuka Tentang ponsel, ketuk Nomor versi 7 kali untuk mengaktifkan Opsi pengembang, lalu atur Codec Audio Bluetooth ke %1$s.</string>
+    <string name="haptic_feedback">Umpan balik haptik</string>
+    <string name="haptic_feedback_subtitle">Bergetar pada kontrol dan saat pemutaran dijeda, dilanjutkan, atau berganti lagu.</string>
+    <string name="auto_play_on_bluetooth_connection">Putar otomatis saat Bluetooth tersambung</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Melanjutkan pemutaran saat headphone atau speaker Bluetooth tersambung, kecuali Anda menjedanya sendiri</string>
 </resources>
