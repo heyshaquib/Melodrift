@@ -100,7 +100,7 @@
     <string name="miscellaneous">Sonstiges</string>
     <string name="crossfade">Überblendung</string>
     <string name="crossfade_subtitle">Blendet einen Track in den nächsten über</string>
-    <string name="automix">Automix [BETA]</string>
+    <string name="automix">Automix</string>
     <string name="automix_overview">Automix-Übersicht</string>
     <string name="skip_silence">Stille überspringen</string>
     <string name="skip_silence_subtitle">Kürzt Pausen länger als eine Sekunde</string>
@@ -1004,4 +1004,27 @@
     <string name="bt_codec_upgrade_title">Zu %1$s wechseln</string>
     <string name="bt_codec_upgrade_detail">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um die Entwickleroptionen zu öffnen, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um „Telefoninfo“ zu öffnen, tippe 7-mal auf Build-Nummer, um die Entwickleroptionen einzuschalten, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>
+    <string name="haptic_feedback">Haptisches Feedback</string>
+    <string name="haptic_feedback_subtitle">Vibriert bei Bedienelementen und wenn die Wiedergabe pausiert, fortgesetzt wird oder der Titel wechselt.</string>
+    <string name="auto_play_on_bluetooth_connection">Automatisch abspielen bei Bluetooth-Verbindung</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Setzt die Wiedergabe fort, wenn sich Bluetooth-Kopfhörer oder ein Lautsprecher verbinden – außer du hast selbst pausiert</string>
+    <string name="keep_screen_on">Bildschirm anlassen</string>
+    <string name="keep_screen_on_subtitle">Hält den Bildschirm wach, solange „Wird gespielt“ geöffnet ist; die Bildschirm-Zeitüberschreitung deines Geräts bleibt unverändert</string>
+    <string name="hide_player_handle">Player-Griff ausblenden</string>
+    <string name="hide_player_handle_subtitle">Entfernt den Strich oben im Hauptplayer</string>
+    <string name="portrait_cover_art">4:3-Cover</string>
+    <string name="customize_home">Startseite anpassen</string>
+    <string name="customize_home_subtitle">Bereiche einblenden, ausblenden und sortieren</string>
+    <string name="home_section_top_picks">Top-Titel für dich</string>
+    <string name="reset_to_default">Auf Standard zurücksetzen</string>
+    <string name="enabled">Aktiviert</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">Ein Mikrofon im Songtext regelt Gesang, Schlagzeug, Bass und Instrumente lauter oder leiser</string>
+    <string name="karaoke_setting_unsupported">Dieses Handy ist nicht schnell genug für Karaoke</string>
+    <string name="karaoke_enable_title">Karaoke einschalten?</string>
+    <string name="karaoke_enable_warning">Automix pausiert, solange Karaoke an ist. Karaoke zerlegt jeden Song beim Abspielen auf deinem Handy, daher kann es heiß werden, und auf Mittelklasse- oder Einsteigerhandys funktioniert es eventuell nicht.</string>
+    <string name="karaoke_enable">Einschalten</string>
+    <string name="persian">Persisch</string>
+    <string name="swedish">Schwedisch</string>
 </resources>

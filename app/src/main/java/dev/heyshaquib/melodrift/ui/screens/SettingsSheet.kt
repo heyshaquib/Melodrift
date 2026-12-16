@@ -1,5 +1,7 @@
 package dev.heyshaquib.melodrift.ui.screens
 
+import dev.heyshaquib.melodrift.ui.haptics.HapticsSettings
+import dev.heyshaquib.melodrift.ui.icons.MelodriftIcons
 import dev.heyshaquib.melodrift.ui.icons.SfIcons
 import android.content.Context
 import androidx.annotation.StringRes
@@ -215,12 +217,16 @@ fun SettingsScreen(
     profile: LocalProfile = LocalProfile(),
     profileSnapshot: ProfileSnapshot = ProfileSnapshot(),
     onOpenProfile: () -> Unit = {},
+    /** Opens the Home order and visibility editor. */
+    onCustomizeHome: () -> Unit = {},
     onRescanLocalMusic: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectAsStateWithLifecycle()
+    val autoPlayOnBluetoothConnection by AppSettings.autoPlayOnBluetoothConnection.collectAsStateWithLifecycle()
     val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
@@ -239,6 +245,7 @@ fun SettingsScreen(
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
@@ -263,6 +270,8 @@ fun SettingsScreen(
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
+    val hidePlayerHandle by AppSettings.hidePlayerHandle.collectAsStateWithLifecycle()
+    val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
@@ -626,13 +635,14 @@ fun SettingsScreen(
             val artTransitionTitle = stringResource(R.string.automix_art_transition)
             val miniArtTransitionTitle = stringResource(R.string.automix_mini_art_transition)
             row(
-                automixTitle, "crossfade", "smart fade", "mix",
+                automixTitle, "crossfade", "smart fade", "mix", "beta",
                 artTransitionTitle.takeIf { smartFade }, miniArtTransitionTitle.takeIf { smartFade },
             ) {
                 BypassedByBitPerfect(bitPerfectReady) {
                     SettingsRow(
                         icon = SfIcons.AutoAwesome,
                         title = automixTitle,
+                        badge = stringResource(R.string.beta),
                         subtitle = stringResource(
                             if (smartFade) R.string.automix_enabled_subtitle else R.string.automix_disabled_subtitle,
                         ),
@@ -666,12 +676,34 @@ fun SettingsScreen(
                     }
                 }
             }
-            // The weights Automix analyses with are bundled inside the APK (see
-            // AutomixModels): switching Automix on unpacks them automatically,
+            // Karaoke is opt-in while in beta: it works every song out on the phone as it
+            // plays, which only a fast one keeps up with, and it runs hot doing it. Turning
+            // it on says so first; turning it off needs no warning.
+            val karaokeTitle = stringResource(R.string.karaoke_setting)
+            row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta") {
+                val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
+                val karaokeUnsupported by dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.unsupported
+                    .collectAsStateWithLifecycle()
+                val setKaraoke = { on: Boolean ->
+                    if (on) KaraokeAlert.asking = true else AppSettings.setKaraokeFeature(false)
+                }
+                SettingsRow(
+                    icon = SfIcons.MusicMicrophone,
+                    title = karaokeTitle,
+                    badge = stringResource(R.string.beta),
+                    subtitle = stringResource(
+                        if (karaokeUnsupported) R.string.karaoke_setting_unsupported else R.string.karaoke_setting_subtitle,
+                    ),
+                    trailing = { IosSwitch(checked = karaokeFeature, onCheckedChange = setKaraoke) },
+                    onClick = { setKaraoke(!karaokeFeature) },
+                )
+            }
+            // The weights Automix and Karaoke run are bundled inside the APK (see
+            // AutomixModels): switching either on unpacks what it needs automatically,
             // and this row lets them be unpacked ahead of time, retried after a
             // failure, or removed to free space.
             val automixModelTitle = stringResource(R.string.automix_model)
-            row(automixModelTitle, "automix", "model", "unpack", "storage", "free space") {
+            row(automixModelTitle, "automix", "karaoke", "model", "unpack", "storage", "free space") {
                 val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
                 when (val model = automixModels) {
                     is AutomixModels.State.Unpacking -> SettingsRow(
@@ -702,7 +734,10 @@ fun SettingsScreen(
                         title = automixModelTitle,
                         subtitleContent = {
                             SubtitleWithAction(
-                                stringResource(R.string.automix_model_ready, modelMb),
+                                stringResource(
+                                    R.string.automix_model_ready,
+                                    (AutomixModels.presentBytes / 1_000_000).toInt(),
+                                ),
                                 stringResource(R.string.delete),
                                 actionColor = MaterialTheme.colorScheme.error,
                             )
@@ -716,7 +751,10 @@ fun SettingsScreen(
                         subtitleContent = {
                             SubtitleWithAction(
                                 stringResource(R.string.automix_model_missing),
-                                stringResource(R.string.automix_model_download, modelMb),
+                                stringResource(
+                                    R.string.automix_model_download,
+                                    (AutomixModels.missingBytes / 1_000_000).toInt(),
+                                ),
                             )
                         },
                         onClick = AutomixModels::unpack,
@@ -764,6 +802,21 @@ fun SettingsScreen(
                     )
                 }
             }
+            val hapticFeedbackTitle = stringResource(R.string.haptic_feedback)
+            row(hapticFeedbackTitle, "haptic", "vibration", "feedback", "touch") {
+                SettingsRow(
+                    icon = SfIcons.SmartButton,
+                    title = hapticFeedbackTitle,
+                    subtitle = stringResource(R.string.haptic_feedback_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hapticFeedback,
+                            onCheckedChange = AppSettings::setHapticFeedbackEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setHapticFeedbackEnabled(!hapticFeedback) },
+                )
+            }
             val sleepTimerFadeOutTitle = stringResource(R.string.sleep_timer_fade_out)
             row(sleepTimerFadeOutTitle, "sleep", "timer", "fade") {
                 SettingsRow(
@@ -777,6 +830,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
+                )
+            }
+            val autoPlayOnBluetoothConnectionTitle = stringResource(R.string.auto_play_on_bluetooth_connection)
+            row(autoPlayOnBluetoothConnectionTitle, "bluetooth", "auto", "play") {
+                SettingsRow(
+                    icon = MelodriftIcons.BluetoothBroadcast,
+                    title = autoPlayOnBluetoothConnectionTitle,
+                    subtitle = stringResource(R.string.auto_play_on_bluetooth_connection_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = autoPlayOnBluetoothConnection,
+                            onCheckedChange = AppSettings::setAutoPlayOnBluetoothConnection,
+                        )
+                    },
+                    onClick = { AppSettings.setAutoPlayOnBluetoothConnection(!autoPlayOnBluetoothConnection) },
                 )
             }
             val spatialAudioTitle = stringResource(R.string.spatial_audio)
@@ -992,6 +1060,19 @@ fun SettingsScreen(
                         onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
                     )
                 }
+                // Qualifies the full-screen cover rather than standing on its
+                // own, so one line under it and only while it is on: a card
+                // sleeve has no banner to reshape.
+                if (fullBleedArtwork) {
+                    val portraitCoverArtTitle = stringResource(R.string.portrait_cover_art)
+                    row(portraitCoverArtTitle, "4:3", "3:4", "portrait", "artwork", "cover", divided = false) {
+                        SettingsSubRow(
+                            title = portraitCoverArtTitle,
+                            checked = portraitCoverArt,
+                            onCheckedChange = AppSettings::setPortraitCoverArt,
+                        )
+                    }
+                }
             }
             // Listed at every width: the page itself keeps the framed sleeve
             // wherever a square the window's width wouldn't fit — see
@@ -1084,6 +1165,15 @@ fun SettingsScreen(
                         onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
                     )
                 }
+            }
+            val customizeHomeTitle = stringResource(R.string.customize_home)
+            row(customizeHomeTitle, "home", "shelves", "sections", "layout", "reorder", "order", "hide") {
+                SettingsRow(
+                    icon = SfIcons.Apps,
+                    title = customizeHomeTitle,
+                    subtitle = stringResource(R.string.customize_home_subtitle),
+                    onClick = onCustomizeHome,
+                )
             }
         }
 
@@ -1370,6 +1460,36 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
                 )
             }
+            val hidePlayerHandleTitle = stringResource(R.string.hide_player_handle)
+            row(hidePlayerHandleTitle, "handle", "dash", "pill", "grabber", "player") {
+                SettingsRow(
+                    icon = SfIcons.DragHandle,
+                    title = hidePlayerHandleTitle,
+                    subtitle = stringResource(R.string.hide_player_handle_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hidePlayerHandle,
+                            onCheckedChange = AppSettings::setHidePlayerHandle,
+                        )
+                    },
+                    onClick = { AppSettings.setHidePlayerHandle(!hidePlayerHandle) },
+                )
+            }
+            val keepScreenOnTitle = stringResource(R.string.keep_screen_on)
+            row(keepScreenOnTitle, "screen", "awake", "display", "timeout", "player") {
+                SettingsRow(
+                    icon = SfIcons.Brightness,
+                    title = keepScreenOnTitle,
+                    subtitle = stringResource(R.string.keep_screen_on_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = keepScreenOn,
+                            onCheckedChange = AppSettings::setKeepScreenOn,
+                        )
+                    },
+                    onClick = { AppSettings.setKeepScreenOn(!keepScreenOn) },
+                )
+            }
             val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
             row(hideStatusBarTitle, "status bar", "immersive", "fullscreen", "player") {
                 SettingsRow(
@@ -1529,8 +1649,8 @@ fun SettingsScreen(
         }
     }
 
-    // Deleting also turns Automix off: left on, its next analysis pass would
-    // simply unpack the model again.
+    // Deleting also turns Automix and Karaoke off: left on, they would simply
+    // unpack their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAutomixModel = false },
@@ -1539,7 +1659,7 @@ fun SettingsScreen(
                 Text(
                     stringResource(
                         R.string.automix_model_delete_warning,
-                        (AutomixModels.totalBytes / 1_000_000).toInt(),
+                        (AutomixModels.presentBytes / 1_000_000).toInt(),
                     ),
                 )
             },
@@ -1547,6 +1667,7 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmDeleteAutomixModel = false
                     AppSettings.setSmartFadeEnabled(false)
+                    AppSettings.karaokeEnabled.value = false
                     AutomixModels.delete()
                 }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
@@ -2741,7 +2862,9 @@ internal fun <T> ChoiceGroup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = available) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (HapticsSettings.enabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         onSelect(option)
                     }
                     .alpha(if (available) 1f else 0.45f)

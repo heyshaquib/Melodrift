@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.data
 
+import dev.heyshaquib.melodrift.data.model.ArtistRef
 import dev.heyshaquib.melodrift.data.model.BrowseType
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.settings.LocalMusicSort
@@ -102,6 +103,12 @@ object LocalGroups {
             .filter { it.isNotEmpty() }
             .distinct()
     }
+
+    /** Individual openable local artist credits derived from [credit]. */
+    fun artistRefs(credit: String?, folderId: String = "local:all"): List<ArtistRef> =
+        splitArtistNames(credit).map { name ->
+            ArtistRef(name = name, browseId = artistPageId(folderId, name))
+        }
 
     private val CREDIT_SEPARATOR = Regex(
         """\s*(?:,|;|×|\uFF06)\s*|\s+(?:&|feat\.?|ft\.?|featuring|with|x)\s+""",

@@ -3,6 +3,7 @@ package dev.heyshaquib.melodrift.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -16,6 +17,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
 import dev.heyshaquib.melodrift.data.TelemetryProvenance
+import dev.heyshaquib.melodrift.ui.haptics.Haptic
+import dev.heyshaquib.melodrift.ui.haptics.hapticsFor
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import android.util.Log
@@ -30,6 +33,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.audio.AudioProcessor
@@ -116,6 +120,9 @@ import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.BitPerfectMode
 import dev.heyshaquib.melodrift.data.settings.EqualizerMode
 import dev.heyshaquib.melodrift.data.settings.OutputPcmMode
+import dev.heyshaquib.melodrift.playback.karaoke.KaraokeMasks
+import dev.heyshaquib.melodrift.playback.karaoke.TrackMasks
+import dev.heyshaquib.melodrift.ui.player.KaraokeStatus
 import dev.heyshaquib.melodrift.ui.player.discardBlockedAutoMixAmbient
 import dev.heyshaquib.melodrift.ui.player.prefetchAutoMixArtwork
 import dev.heyshaquib.melodrift.widget.MediaWidget
@@ -256,6 +263,7 @@ class PlaybackService : MediaLibraryService() {
             // picker for "go back to following the system", so a stuck choice
             // would be a picker that had quietly broken the obvious behaviour.
             AudioRouting.forget()
+            resumeAfterBluetoothAudioConnects(addedDevices)
             requestOutputReconfiguration()
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
@@ -268,6 +276,7 @@ class PlaybackService : MediaLibraryService() {
             if (removedDevices.any { it.id == AudioRouting.selectedId.value }) {
                 AudioRouting.forget()
             }
+            removedDevices.forEach { connectedBluetoothSinks.remove(it.id) }
             requestOutputReconfiguration()
         }
     }
@@ -278,6 +287,36 @@ class PlaybackService : MediaLibraryService() {
      * capturing it.
      */
     private var player: ExoPlayer? = null
+
+    /** Buzzes when playback pauses, resumes or moves to another track. */
+    private val playbackHaptics by lazy { hapticsFor(this) }
+
+    /**
+     * Whether the listener intentionally paused playback, so a Bluetooth
+     * connection must not unexpectedly resume it. Programmatic pauses (such as
+     * the becoming-noisy pause on a disconnect) do not set this.
+     */
+    private var manuallyPaused: Boolean = false
+
+    private fun isBluetoothAudioOutput(info: AudioDeviceInfo): Boolean =
+        info.isSink && AudioRouting.kindOf(info.type) == AudioRouting.Kind.BLUETOOTH
+
+    /**
+     * Bluetooth sinks already known to be connected. Registering
+     * [outputDeviceCallback] reports every device that is connected at that
+     * moment as "added", so without this, opening the app with headphones
+     * already paired would start the restored queue on its own.
+     */
+    private val connectedBluetoothSinks = HashSet<Int>()
+
+    private fun resumeAfterBluetoothAudioConnects(added: Array<out AudioDeviceInfo>) {
+        val fresh = added.filter { isBluetoothAudioOutput(it) && connectedBluetoothSinks.add(it.id) }
+        if (fresh.isEmpty()) return
+        if (!AppSettings.autoPlayOnBluetoothConnection.value || manuallyPaused) return
+        val p = mediaSession?.player ?: return
+        if (p.currentMediaItem == null) return
+        if (!p.isPlaying && p.playbackState != Player.STATE_ENDED) p.play()
+    }
 
     /**
      * The idle player. Between transitions it holds nothing; to arm one,
@@ -321,6 +360,11 @@ class PlaybackService : MediaLibraryService() {
      */
     private val loudnessA = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private val loudnessB = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
+    private val karaokeA = KaraokeProcessor()
+    private val karaokeB = KaraokeProcessor()
+    private val karaokeMasks by lazy { KaraokeMasks(this) }
+    private var karaokeTrack: TrackMasks? = null
+    private var karaokeSilentTicks = 0
     private var loudnessRetryJob: Job? = null
 
     /** The platform audio session currently advertised to system audio tools. */
@@ -347,6 +391,76 @@ class PlaybackService : MediaLibraryService() {
 
     private fun spareLoudness(): LoudnessProcessor =
         if (activeFilter === transitionFilterA) loudnessB else loudnessA
+
+    /** Karaoke's stage on the session player, by the same role as [activeLoudness]. */
+    private fun activeKaraoke(): KaraokeProcessor =
+        if (activeFilter === transitionFilterA) karaokeA else karaokeB
+
+    /**
+     * Points Karaoke at the session player's track. Only the session player's deck cuts:
+     * under Karaoke nothing is mixed, so the spare never plays.
+     */
+    private fun syncKaraoke() {
+        val exoPlayer = player ?: return
+        val on = AppSettings.karaokeEnabled.value
+        val active = activeKaraoke()
+        val spare = if (active === karaokeA) karaokeB else karaokeA
+        spare.enabled = false
+        spare.setSources(null, null)
+        active.enabled = on
+        if (!on) {
+            active.setSources(null, null)
+            karaokeTrack = null
+            karaokeSongId = null
+            karaokeMasks.stop()
+            return
+        }
+        val item = exoPlayer.currentMediaItem
+        if (karaokeSongId == null) karaokeSongId = item?.mediaId
+        active.levels = AppSettings.karaokeMix.value.stemLevels()
+        // Nothing for the next track: Karaoke goes off when it starts (see karaokeSongId),
+        // and its stems are the expensive part of the whole feature.
+        val (current, upcoming) = karaokeMasks.follow(item?.karaokeItem(exoPlayer.duration), null)
+        karaokeTrack = current
+        active.setSources(current, upcoming)
+    }
+
+    /**
+     * The song Karaoke was switched on for. Karaoke is a choice made for one song: when a
+     * different one starts, [onTrackBecameCurrent] switches it off rather than carry the
+     * cut on into whatever plays next. The same song again (repeat one) keeps it.
+     */
+    private var karaokeSongId: String? = null
+
+    /** The sliders in the stem separator's order. */
+    private fun dev.heyshaquib.melodrift.ui.player.KaraokeMix.stemLevels(): FloatArray =
+        FloatArray(dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.STEMS).also {
+            it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.DRUMS] = drums
+            it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.BASS] = bass
+            it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.OTHER] = other
+            it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.VOCALS] = vocals
+        }
+
+    private fun MediaItem.karaokeItem(durationMs: Long): KaraokeMasks.Item? {
+        val uri = localConfiguration?.uri ?: return null
+        val seconds = durationMs.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
+        return KaraokeMasks.Item(mediaId, uri, seconds)
+    }
+
+    /** Tells the masks where the player is and the button what Karaoke is doing. */
+    private fun publishKaraoke() {
+        val exoPlayer = player ?: return
+        val track = karaokeTrack
+        track?.playheadAt(exoPlayer.currentPosition / 1000.0)
+        // A tick or two of grace: the stage only reports once audio has been through it.
+        karaokeSilentTicks = if (exoPlayer.isPlaying && !activeKaraoke().running) karaokeSilentTicks + 1 else 0
+        AppSettings.karaokeStatus.value = when {
+            track?.failed == true -> KaraokeStatus.Failed
+            karaokeSilentTicks > 2 -> KaraokeStatus.NotOnThisOutput
+            track?.ready == true && !karaokeMasks.awaitingModel -> KaraokeStatus.Singing
+            else -> KaraokeStatus.Preparing
+        }
+    }
 
     /** Automix's DSP analyzer — see [dev.heyshaquib.melodrift.playback.smart.TrackAnalyzer]. */
     private val trackAnalyzer by lazy { dev.heyshaquib.melodrift.playback.smart.TrackAnalyzer(this) }
@@ -517,6 +631,8 @@ class PlaybackService : MediaLibraryService() {
 
     private var serviceLyricsJob: Job? = null
     private var serviceLyrics: List<LyricLine>? = null
+    /** The song [serviceLyrics] belong to: the previous track's lines never time against the next one. */
+    private var serviceLyricsFor: String? = null
     private var lastPublishedSubtitle: String? = null
     private var lyricsTickerJob: Job? = null
 
@@ -596,6 +712,12 @@ class PlaybackService : MediaLibraryService() {
          * on the audio, which is what the media notification shows too.
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // A pause or resume the listener asked for, or one that arrived
+            // from a headset, the notification or audio focus. The queue
+            // running out is not a pause: the next track is about to arrive.
+            if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                playbackHaptics.playPlayback(if (playWhenReady) Haptic.Resume else Haptic.Pause)
+            }
             // The audio controller may use an end-of-item hold to hand off late.
             if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                 crossfade?.cancelAutoMixVisual()
@@ -619,6 +741,19 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+
+            // A skip someone asked for: a headset button or the notification
+            // (an in-app press has already buzzed, and the gate in playPlayback
+            // drops this echo of it). Not the queue moving on by itself or a
+            // repeat-one loop: a buzz at the end of every song is the phone
+            // vibrating on the desk for no one. The first item of a freshly
+            // loaded playlist is not a change.
+            if (!isQueueUndoRestoring(exoPlayer) &&
+                mediaItem != null &&
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+            ) {
+                playbackHaptics.playPlayback(Haptic.TrackChange)
+            }
 
             // No crossfade case to allow for here any more. A blended advance
             // never reaches this callback — the incoming track starts as the
@@ -722,7 +857,11 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+            // The new track's subtitle now, not on the next lyric tick: that ticker only
+            // runs while playing, so a change while paused kept the previous track's line.
+            updateLyricSubtitle()
             checkQueueUndoValidity()
+            syncKaraoke()
             // A queue edit can change what follows gaplessly, and the loudness
             // stage switches to that track on its own at the boundary.
             activeLoudness().nextMediaId = nextMediaIdOf(exoPlayer)
@@ -846,7 +985,7 @@ class PlaybackService : MediaLibraryService() {
                 .collectLatest { enabled ->
                     refreshCustomLayouts()
                     publishWidgetState()
-                    (mediaSession?.player as? SessionPlayer)?.onShuffleChanged(enabled)
+                    activeSessionPlayer?.onShuffleChanged(enabled)
                 }
         }
         // A device file's heart, liked from the app, the notification or a widget.
@@ -886,6 +1025,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            karaokeA,
             ownsSession = true,
         )
         val sparePlayer = buildPlayer(
@@ -893,6 +1033,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            karaokeB,
             ownsSession = false,
         )
         player = exoPlayer
@@ -902,6 +1043,9 @@ class PlaybackService : MediaLibraryService() {
         // to be audible. Without it a crossfade would audibly change EQ halfway
         // through, and again at every handoff.
         sparePlayer.audioSessionId = exoPlayer.audioSessionId
+        audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            ?.filter(::isBluetoothAudioOutput)
+            ?.mapTo(connectedBluetoothSinks) { it.id }
         audioManager?.registerAudioDeviceCallback(outputDeviceCallback, null)
         applyOutputRoute()
 
@@ -939,6 +1083,7 @@ class PlaybackService : MediaLibraryService() {
         val initialSessionPlayer = newSessionPlayer(exoPlayer, controller)
         val facade = StableSessionPlayer(initialSessionPlayer)
         sessionFacade = facade
+        StableSessionPlayer.running = facade
         mediaSession = MediaLibrarySession.Builder(
             this,
             facade,
@@ -972,11 +1117,16 @@ class PlaybackService : MediaLibraryService() {
         putBoolean(MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true)
     }
 
+    /** The active deck's wrapper, behind the session's stable facade. */
+    private val activeSessionPlayer: SessionPlayer?
+        get() = sessionFacade?.current as? SessionPlayer
+
     private fun newSessionPlayer(player: Player, crossfade: CrossfadeController) = SessionPlayer(
         player,
         crossfade,
         onUserIntent = ::invalidateQueueUndo,
         onQueueUndoRouteChanged = { queueUndoRouteRevision++; invalidateQueueUndo() },
+        onManualPlaybackState = { playing -> manuallyPaused = !playing },
         onShuffleRequest = ::toggleShuffleFromSession,
         onPrewarmArtwork = { urls ->
             scope.launch(Dispatchers.IO) {
@@ -992,12 +1142,14 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun switchSessionPlayer(player: Player, crossfade: CrossfadeController) {
         val next = newSessionPlayer(player, crossfade)
+        updateLyricSubtitle()
         val facade = sessionFacade
         if (facade != null) {
             facade.switchTo(next)
         } else {
             val replacement = StableSessionPlayer(next)
             sessionFacade = replacement
+            StableSessionPlayer.running = replacement
             mediaSession?.player = replacement
         }
     }
@@ -1120,7 +1272,7 @@ class PlaybackService : MediaLibraryService() {
             },
             syncedLines = ::loopMixLyrics,
             loudnessGain = ::loudnessGainFor,
-            onMixPositionJump = { wrapped -> (mediaSession?.player as? SessionPlayer)?.announceMixPosition(wrapped) },
+            onMixPositionJump = { wrapped -> activeSessionPlayer?.announceMixPosition(wrapped) },
         )
 
     /**
@@ -1543,7 +1695,7 @@ class PlaybackService : MediaLibraryService() {
         // A standby owns a snapshot of the old running order. Settle it before
         // editing, then reacquire the player in case the handoff adopted it.
         if (!settleQueueUndoEdit() || boundedEditState.contextGeneration != contextGeneration) return false
-        val activePlayer = mediaSession?.player as? SessionPlayer ?: return false
+        val activePlayer = activeSessionPlayer ?: return false
         val from = (0 until activePlayer.mediaItemCount)
             .filter { activePlayer.getMediaItemAt(it) === original }.singleOrNull() ?: return false
         if (!activePlayer.replayFromHistory(from)) return false
@@ -2202,9 +2354,10 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        karaoke: KaraokeProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -2366,6 +2519,11 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         val exoPlayer = player ?: return
+        // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
+        if (AppSettings.karaokeEnabled.value && karaokeSongId != null && mediaItem?.mediaId != karaokeSongId) {
+            AppSettings.karaokeEnabled.value = false
+        }
+        syncKaraoke()
         syncBoundedContextCursor(exoPlayer, mediaItem)
         if (boundedContextWindow != null) {
             saveBoundedContextSnapshot(exoPlayer)
@@ -3206,6 +3364,7 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        karaoke: KaraokeProcessor,
     ) = object : FfmpegFallbackRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -3286,7 +3445,7 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness)
+            val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -3542,6 +3701,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            karaokeA,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
@@ -3549,6 +3709,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            karaokeB,
             ownsSession = false,
         )
         player = newActive
@@ -3656,6 +3817,23 @@ class PlaybackService : MediaLibraryService() {
                 if (!enabled) crossfade?.cancelAutoMixVisual()
             }
         }
+        // Karaoke on and off, its sliders, and the playhead tick while active.
+        scope.launch {
+            combine(AppSettings.karaokeEnabled, AppSettings.karaokeMix) { _, _ -> }.collectLatest {
+                syncKaraoke()
+                while (AppSettings.karaokeEnabled.value) {
+                    publishKaraoke()
+                    delay(KARAOKE_TICK_MS)
+                }
+                AppSettings.karaokeStatus.value = KaraokeStatus.Off
+            }
+        }
+        // A phone found too slow for Karaoke on its first song: off, and the button says why.
+        scope.launch {
+            dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.unsupported.collect { unsupported ->
+                if (unsupported) AppSettings.karaokeEnabled.value = false
+            }
+        }
         scope.launch {
             AppSettings.skipSilence.collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
         }
@@ -3677,7 +3855,7 @@ class PlaybackService : MediaLibraryService() {
             var available = false
             DacVolume.level.collect { level ->
                 val now = level != null
-                (mediaSession?.player as? SessionPlayer)?.onDacVolumeChanged(routeChanged = now != available)
+                activeSessionPlayer?.onDacVolumeChanged(routeChanged = now != available)
                 available = now
             }
         }
@@ -3927,7 +4105,9 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob?.cancel()
         serviceLyricsJob = null
         serviceLyrics = null
+        serviceLyricsFor = null
         trackAnalyzer.release()
+        karaokeMasks.stop()
         ListeningRecorder.resetSession()
         ListeningRecorder.onStopped()
         scope.cancel()
@@ -3936,6 +4116,7 @@ class PlaybackService : MediaLibraryService() {
         crossfade = null
         mediaSession?.release()
         mediaSession = null
+        if (StableSessionPlayer.running === sessionFacade) StableSessionPlayer.running = null
         player?.removeListener(playbackListener)
         player?.removeAnalyticsListener(formatListener)
         player?.release()
@@ -3954,12 +4135,14 @@ class PlaybackService : MediaLibraryService() {
     private fun loadLyricsForCurrentTrack() {
         val currentSong = player?.currentMediaItem?.toSong() ?: run {
             serviceLyrics = null
+            serviceLyricsFor = null
             stopLyricsTicker()
             return
         }
 
         if (!AppSettings.syncedLyrics.value) {
             serviceLyrics = null
+            serviceLyricsFor = null
             stopLyricsTicker()
             return
         }
@@ -3978,9 +4161,9 @@ class PlaybackService : MediaLibraryService() {
             )?.lines?.takeIf(EmbeddedLyrics::isSynced)
             withContext(Dispatchers.Main) {
                 serviceLyrics = lines
-                if (player?.isPlaying == true) {
-                    updateLyricSubtitle()
-                }
+                serviceLyricsFor = currentSong.videoId
+                // Paused too: a track chosen while paused shows its own first line now, not on Play.
+                updateLyricSubtitle()
             }
         }
     }
@@ -4004,7 +4187,7 @@ class PlaybackService : MediaLibraryService() {
     private fun updateLyricSubtitle() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
-        val lines = serviceLyrics
+        val lines = serviceLyrics?.takeIf { serviceLyricsFor == currentSong.videoId }
         val rawPos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
         val offsetMs = LocalIndexStore.effectiveLyricOffsetMs(
             currentSong.localUri ?: currentSong.videoId,
@@ -4073,6 +4256,8 @@ class PlaybackService : MediaLibraryService() {
         private val crossfade: CrossfadeController,
         private val onUserIntent: () -> Unit,
         private val onQueueUndoRouteChanged: () -> Unit,
+        /** Reports whether playback was just started (true) or paused (false) by the user. */
+        private val onManualPlaybackState: (Boolean) -> Unit = {},
         /** Flips the app's own shuffle — the queue edit in [QueueShuffle]. */
         private val onShuffleRequest: () -> Unit,
         private val onPrewarmArtwork: (List<String>) -> Unit = {},
@@ -4232,17 +4417,20 @@ class PlaybackService : MediaLibraryService() {
 
         override fun play() {
             onUserIntent()
+            onManualPlaybackState(true)
             super.play()
         }
 
         override fun pause() {
             onAutoMixInterruptingIntent()
+            onManualPlaybackState(false)
             super.pause()
         }
 
         override fun stop() {
             crossfade.cancelAutoMixVisual()
             onUserIntent()
+            onManualPlaybackState(false)
             super.stop()
         }
 
@@ -4275,6 +4463,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
             if (playWhenReady) onUserIntent() else onAutoMixInterruptingIntent()
+            onManualPlaybackState(playWhenReady)
             super.setPlayWhenReady(playWhenReady)
         }
 
@@ -4389,7 +4578,8 @@ class PlaybackService : MediaLibraryService() {
 
         override fun getMediaMetadata(): MediaMetadata {
             val base = wrappedPlayer.mediaMetadata
-            val subtitle = getSubtitle()
+            // Nothing queued, nothing to caption: the last track's line stays with it.
+            val subtitle = getSubtitle()?.takeIf { wrappedPlayer.currentMediaItem != null }
             return if (!subtitle.isNullOrBlank()) {
                 base.buildUpon().setSubtitle(subtitle).build()
             } else {
@@ -4468,6 +4658,7 @@ class PlaybackService : MediaLibraryService() {
                     trusted = controller.isTrusted,
                     automotive = session.isAutomotiveController(controller),
                     autoCompanion = session.isAutoCompanionController(controller),
+                    mediaControlGranted = holdsMediaControlGrant(controller),
                 )
             ) {
                 return MediaSession.ConnectionResult.reject()
@@ -4612,13 +4803,23 @@ class PlaybackService : MediaLibraryService() {
                 )
                 MEDIA_RECENTLY_PLAYED_ID -> {
                     val recents = ListeningStats.recentTrackStats(MAX_AUTO_PAGE_SIZE).mapNotNull { stat ->
-                        LocalIndexStore.resolveSong(stat.trackKey) ?: Song(
-                            videoId = stat.trackKey,
-                            title = stat.title,
-                            artist = stat.artist,
-                            thumbnailUrl = null,
-                            localUri = stat.trackKey.takeIf { it.startsWith("content://") || it.startsWith("file://") },
-                        )
+                        LocalIndexStore.resolveSong(stat.trackKey) ?: run {
+                            val localUri = stat.trackKey.takeIf { it.startsWith("content://") || it.startsWith("file://") }
+                            val localArtists = if (localUri != null) {
+                                dev.heyshaquib.melodrift.data.LocalGroups.artistRefs(stat.artist)
+                            } else {
+                                emptyList()
+                            }
+                            Song(
+                                videoId = stat.trackKey,
+                                title = stat.title,
+                                artist = stat.artist,
+                                thumbnailUrl = null,
+                                artistId = localArtists.firstOrNull()?.browseId,
+                                artists = localArtists,
+                                localUri = localUri,
+                            )
+                        }
                     }
                     recents.forEach { songCache[it.videoId] = it }
                     if (recents.isNotEmpty()) {
@@ -5262,6 +5463,8 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
     private companion object {
+        /** How often Karaoke's masks hear the playhead and its button its status. */
+        const val KARAOKE_TICK_MS = 250L
         const val MEDIA_ROOT_ID = "root"
         const val MEDIA_PLAYLISTS_ID = "playlists"
         const val MEDIA_LIKED_ID = "liked"
@@ -5358,16 +5561,17 @@ class PlaybackService : MediaLibraryService() {
 /**
  * The stock renderers, plus FFmpeg after the MediaCodec one.
  *
- * FFmpeg comes last so it only gets a track no platform decoder takes: Dolby
- * Digital (Plus, Atmos) on phones without Dolby's own decoder. Atmos
+ * FFmpeg comes last so it only gets a track no platform decoder takes: AC-4
+ * and Dolby Digital (Plus, Atmos) on phones without Dolby's own decoder. Atmos
  * then plays as its 5.1 bed, folded down to stereo — the object layer needs
  * Dolby's decoder, which is the only thing that can read it. Same sink as the
  * MediaCodec renderer, so the DSP chain and the precision path see no
  * difference between the two.
  *
- * ALAC and AC-4 go to FFmpeg on every device, because MediaCodec is never
- * offered them ([withoutUnreliablePlatformDecoders]); the platform AC-4 decoders proved
- * unreliable, much as the ALAC ones below did. Samsung ships no ALAC codec, which is where FFmpeg
+ * ALAC goes to FFmpeg on every device, because MediaCodec is never offered
+ * it ([withoutUnreliablePlatformDecoders]). AC-4 tries the platform decoder
+ * first, Dolby's where the phone has it, and falls to FFmpeg only where none
+ * claims it. Samsung ships no ALAC codec, which is where FFmpeg
  * was proved; Qualcomm vendor images ship `c2.qti.alac.sw.decoder`, which
  * released itself on its first input buffer (realme RMX3842, Android 16) and
  * misreports position on the tracks it does play. A codec that fails mid-
@@ -5406,25 +5610,22 @@ private open class FfmpegFallbackRenderersFactory(context: Context) : DefaultRen
 }
 
 /**
- * [selector] with no decoders for ALAC or AC-4, so `MediaCodecAudioRenderer`
- * reports them unsupported and the track selector hands them to FFmpeg —
- * unless this build's FFmpeg cannot decode one (an ABI it was not built for),
- * where a vendor codec is still better than none. Wraps rather than replaces,
- * so a subclass's own selector (the FLAC one) keeps working underneath.
+ * [selector] with no decoders for ALAC, so `MediaCodecAudioRenderer` reports
+ * it unsupported and the track selector hands it to FFmpeg — unless this
+ * build's FFmpeg cannot decode it (an ABI it was not built for), where a
+ * vendor codec is still better than none. Wraps rather than replaces, so a
+ * subclass's own selector (the FLAC one) keeps working underneath.
  *
- * AC-4 joins ALAC for the same reason: the platform decoders that claim it
- * misbehave mid-track, and a codec that fails mid-playback is never retried
- * on the next renderer.
+ * AC-4 is deliberately not excluded: it goes to Android's own AC-4 decoder
+ * for Dolby, which is what renders its Atmos. The platform decoders that
+ * claim ALAC misbehave mid-track, and a codec that fails mid-playback is
+ * never retried on the next renderer — that reasoning never covered AC-4's
+ * Dolby decoder.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
     MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-        val ffmpegFirst = when (mimeType) {
-            MimeTypes.AUDIO_ALAC -> ffmpegDecodesAlac
-            MimeTypes.AUDIO_AC4 -> ffmpegDecodesAc4
-            else -> false
-        }
-        if (ffmpegFirst) {
+        if (mimeType == MimeTypes.AUDIO_ALAC && ffmpegDecodesAlac) {
             emptyList()
         } else {
             selector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
@@ -5440,7 +5641,6 @@ private fun withoutUnreliablePlatformDecoders(selector: MediaCodecSelector) =
 private fun supportsFfmpegFormat(mimeType: String): Boolean = FfmpegLibrary.supportsFormat(mimeType)
 
 private val ffmpegDecodesAlac by lazy { supportsFfmpegFormat(MimeTypes.AUDIO_ALAC) }
-private val ffmpegDecodesAc4 by lazy { supportsFfmpegFormat(MimeTypes.AUDIO_AC4) }
 
 /**
  * Every lyric setting the service's lyrics depend on, emitting once per real
@@ -5470,6 +5670,28 @@ internal fun retireThenStart(oldActive: ExoPlayer, oldSpare: ExoPlayer, newActiv
     newActive.playWhenReady = playWhenReady
 }
 
+/**
+ * Whether the user or the platform has granted [controller] media control: an
+ * enabled notification listener (Dynamic Island, edge panel and game-booster
+ * apps reach the session through getActiveSessions, which requires it) or a
+ * holder of MEDIA_CONTENT_CONTROL / STATUS_BAR_SERVICE.
+ *
+ * Media3 computes the same thing for [MediaSession.ControllerInfo.isTrusted],
+ * but it first calls PackageManager.getApplicationInfo on the caller, which
+ * throws under Android 11+ package visibility (we declare no <queries>), so
+ * every third-party controller comes back untrusted. The listener list and a
+ * uid permission check need no package visibility.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Context.holdsMediaControlGrant(controller: MediaSession.ControllerInfo): Boolean {
+    if (controller.packageName in NotificationManagerCompat.getEnabledListenerPackages(this)) return true
+    // pid is not exposed on ControllerInfo; the check is uid based. Never pass our own pid.
+    return listOf(
+        "android.permission.MEDIA_CONTENT_CONTROL",
+        "android.permission.STATUS_BAR_SERVICE",
+    ).any { checkPermission(it, -1, controller.uid) == PackageManager.PERMISSION_GRANTED }
+}
+
 /** System/companion controllers that legitimately drive the media session. */
 private val TRUSTED_CONTROLLER_PACKAGES = setOf(
     "android",
@@ -5481,8 +5703,9 @@ private val TRUSTED_CONTROLLER_PACKAGES = setOf(
 )
 
 /**
- * Only this app, its system media surfaces, and the automotive/assistant
- * controllers may connect. A random installed app must not be able to browse
+ * Only this app, its system media surfaces, the automotive/assistant
+ * controllers, and apps the user granted media control (notification access)
+ * may connect. A random installed app must not be able to browse
  * the library or send transport/custom commands.
  */
 internal fun isControllerAllowed(
@@ -5491,8 +5714,10 @@ internal fun isControllerAllowed(
     trusted: Boolean,
     automotive: Boolean,
     autoCompanion: Boolean,
+    mediaControlGranted: Boolean = false,
 ): Boolean = packageName == ownPackage ||
     trusted ||
+    mediaControlGranted ||
     automotive ||
     autoCompanion ||
     packageName in TRUSTED_CONTROLLER_PACKAGES

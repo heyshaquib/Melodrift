@@ -93,7 +93,8 @@ class TrackAnalyzer(private val context: Context) {
      * flight, rather than latched when the party starts, so joining one stops
      * the work already running instead of only the work not yet queued.
      */
-    private val stopped: Boolean get() = false
+    private val stopped: Boolean
+        get() = AppSettings.karaokeEnabled.value
 
     /** The last thermal status the system reported; see [overheated]. */
     @Volatile private var thermalStatus = 0
@@ -105,8 +106,8 @@ class TrackAnalyzer(private val context: Context) {
     private val thermalWatch by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             context.getSystemService(PowerManager::class.java)?.let { power ->
-                thermalStatus = power.currentThermalStatus
-                power.addThermalStatusListener(Runnable::run) { thermalStatus = it }
+                noteThermal(power.currentThermalStatus)
+                power.addThermalStatusListener(Runnable::run) { noteThermal(it) }
             }
         }
     }
@@ -120,10 +121,15 @@ class TrackAnalyzer(private val context: Context) {
      * left unmeasured gets a plain crossfade, and is measured on a later tick
      * once the phone has cooled. A pass already running finishes.
      */
+    private fun noteThermal(status: Int) {
+        thermalStatus = status
+        AppSettings.automixCooling.value = status >= PowerManager.THERMAL_STATUS_SEVERE
+    }
+
     private val overheated: Boolean
         get() {
             thermalWatch
-            return thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+            return AppSettings.automixCooling.value
         }
 
     /**

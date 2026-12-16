@@ -1,8 +1,11 @@
 package dev.heyshaquib.melodrift
 
 import dev.heyshaquib.melodrift.data.LocalGroups
+import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
+import dev.heyshaquib.melodrift.data.localdb.TrackEntity
 import dev.heyshaquib.melodrift.data.model.BrowseType
 import dev.heyshaquib.melodrift.data.model.Song
+import dev.heyshaquib.melodrift.data.model.openableArtists
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -85,5 +88,48 @@ class LocalGroupsTest {
         assertEquals(listOf("a", "b"), rock.songs.map { it.videoId })
         // The page reads the same rows back off a fresh listing.
         assertEquals(listOf("a", "b"), LocalGroups.songsOf(rock.browseId, tracks).map { it.videoId })
+    }
+
+    @Test
+    fun artistRefs_and_indexedTrack_exposeAllLocalCreditsForPicker() {
+        val refs = LocalGroups.artistRefs("Nadia & Friends")
+        assertEquals(listOf("Nadia", "Friends"), refs.map { it.name })
+        assertEquals(
+            listOf(
+                LocalGroups.artistPageId("local:all", "Nadia"),
+                LocalGroups.artistPageId("local:all", "Friends"),
+            ),
+            refs.map { it.browseId },
+        )
+
+        val entity = TrackEntity(
+            trackKey = "content://media/external/audio/media/451",
+            mediaStoreId = 451L,
+            title = "Mirage 256",
+            artist = "Nadia & Friends",
+            albumName = "Solstice Anthology",
+            thumbnailUrl = null,
+            durationText = "0:33",
+            durationMs = 33_000L,
+            localUri = "content://media/external/audio/media/451",
+            localPath = null,
+            displayName = null,
+            fileSizeBytes = null,
+            mimeType = null,
+            year = null,
+            genre = null,
+            bitrateBps = null,
+            sampleRateHz = null,
+            channelCount = null,
+            dateAddedSeconds = null,
+            dateModifiedSeconds = null,
+            trackNumber = null,
+            metadataHash = "h",
+            lastSeenScanMs = 1L,
+            present = true,
+        )
+        val openable = with(LocalIndexStore) { entity.toSong() }.openableArtists()
+        assertEquals(listOf("Nadia", "Friends"), openable.map { it.name })
+        assertEquals(refs.map { it.browseId }, openable.map { it.browseId })
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -66,7 +67,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +96,7 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.stringArrayResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
@@ -313,6 +314,9 @@ private const val MESH_SEAM_MOVE_MS = 320
  * 3:4 cover, which stops above the controls and has the mesh to stand on there.
  */
 private const val PORTRAIT_SCRIM_MAX_ASPECT = 0.7f
+
+/** Height over width of a still cover under the 3:4 cover art setting: a 3:4 animated cover's frame. */
+private const val PORTRAIT_COVER_HEIGHT_RATIO = 4f / 3f
 
 private val PortraitClipScrim = Brush.verticalGradient(
     0f to Color.Transparent,
@@ -856,6 +860,8 @@ fun NowPlayingScreen(
     hasPrevious: Boolean,
     hasNext: Boolean,
     repeatMode: Int,
+    queueRepeatMode: Int = repeatMode,
+    queuePresentationPending: Boolean = false,
     shuffleEnabled: Boolean,
     autoplayEnabled: Boolean,
     likeStatus: LikeStatus,
@@ -892,6 +898,8 @@ fun NowPlayingScreen(
     onQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { _, _ -> false },
     onQueueRemoveEntries: suspend (List<QueueEntryIdentity>) -> Unit = {},
     onQueueAddAllToPlaylist: (List<Song>) -> Unit = {},
+    /** The platform's Settings-backed AutoMix control, sized by the queue row. */
+    queueAutoMixControl: (@Composable (Modifier) -> Unit)? = null,
     onOpenMenu: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     /**
@@ -1086,6 +1094,7 @@ fun NowPlayingScreen(
     var queueOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.QUEUE)
     }
+    var queueVisit by remember { mutableIntStateOf(0) }
     val queueSelection = remember { QueueSelectionState() }
     LaunchedEffect(queueOpen) {
         if (!queueOpen) queueSelection.clear()
@@ -1121,6 +1130,9 @@ fun NowPlayingScreen(
     var lyricsControlsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
+    val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
+    // Each tap or slide on Karaoke's controls, which restarts the wait before they hide.
+    var lyricsControlsTouches by remember { mutableIntStateOf(0) }
     var queueControlsOpen by remember { mutableStateOf(true) }
     var queuePaneMounted by remember { mutableStateOf(false) }
     LaunchedEffect(queueSelection.active) {
@@ -1169,7 +1181,10 @@ fun NowPlayingScreen(
         // With the queue rather than after it, for the reason [openLyrics]
         // gives: left to the effect above, it was a second recomposition of
         // the whole player on the sleeve's first frame of moving.
-        if (opening) queueControlsOpen = true
+        if (opening) {
+            queueVisit++
+            queueControlsOpen = true
+        }
         queueOpen = opening
         if (opening) closeLyrics()
     }
@@ -1379,8 +1394,16 @@ fun NowPlayingScreen(
     // Never while a finger is on the scrubber or the volume bar: those are the
     // two controls that are *being used* while nothing else on screen moves,
     // and timing out underneath them would take the thing away mid-gesture.
-    LaunchedEffect(lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging) {
-        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging) {
+    // Nor while Karaoke's mic is spinning: the wait starts once it is ready, so
+    // the stem sliders are there to be reached when it is. Touching those
+    // restarts it, as scrolling up does.
+    val karaokeOn by PlayerSettings.karaokeEnabled.collectAsStateWithLifecycle()
+    val karaokeStatus by PlayerSettings.karaokeStatus.collectAsStateWithLifecycle()
+    val karaokePreparing = karaokeOn && karaokeStatus == KaraokeStatus.Preparing
+    LaunchedEffect(
+        lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging, karaokePreparing, lyricsControlsTouches,
+    ) {
+        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging && !karaokePreparing) {
             delay(LYRICS_CONTROLS_IDLE_MS)
             lyricsControlsOpen = false
         }
@@ -1676,6 +1699,7 @@ fun NowPlayingScreen(
     // back to the album or playlist the session was started from.
     val openPlaybackOrigin: () -> Unit = {
         if (song.playbackSourceType == PlaybackSourceType.QUEUE) {
+            if (!queueOpen) queueVisit++
             queueOpen = true
             closeLyrics()
         } else {
@@ -1762,21 +1786,34 @@ fun NowPlayingScreen(
     val onVolumeChange: (Float) -> Unit = volume::drag
     val onVolumeChangeFinished: () -> Unit = volume::release
 
+    val queuePlaybackControls: @Composable () -> Unit = {
+        QueuePlaybackControls(
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = repeatMode,
+            autoplayEnabled = autoplayEnabled,
+            onToggleShuffle = onToggleShuffle,
+            onCycleRepeat = onCycleRepeat,
+            onToggleAutoplay = onToggleAutoplay,
+            autoMixControl = queueAutoMixControl,
+        )
+    }
+
     // Lyrics, output and queue, with the output name under them — the row both
     // layouts end on, and the only thing in the landscape player's left column
     // besides the sleeve.
+    val queueRepeatBadgePresence = rememberQueueRepeatBadgePresence(queueOpen, repeatMode, shuffleEnabled)
+    val queueAutoplayBadgePresence = rememberQueueAutoplayBadgePresence(queueOpen, autoplayEnabled)
     val playerActions: @Composable () -> Unit = {
         PlayerActionRow(
             lyricsOpen = lyricsOpen,
             queueOpen = queueOpen,
-            shuffleEnabled = shuffleEnabled,
             repeatMode = repeatMode,
+            shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
+            queueRepeatBadgePresence = queueRepeatBadgePresence,
+            queueAutoplayBadgePresence = queueAutoplayBadgePresence,
             onToggleLyrics = toggleLyrics,
             onToggleQueue = toggleQueue,
-            onToggleShuffle = onToggleShuffle,
-            onCycleRepeat = onCycleRepeat,
-            onToggleAutoplay = onToggleAutoplay,
             onOpenOutput = openAudioOutput,
         )
         // Keep the current output caption visible in every state, except on
@@ -2018,13 +2055,39 @@ fun NowPlayingScreen(
     // top-aligned across the player's width, as the clip is contained, and as
     // tall. Read off the still, which is there before a reopened clip knows
     // its own shape.
-    fun stillBottomPx(): Float {
+    fun clipStillBottomPx(): Float {
         val image = still()?.image ?: return 0f
         if (!heroMode || image.width >= image.height || playerBounds.width <= 0) return 0f
         return minOf(playerBounds.width * image.height / image.width.toFloat(), playerBounds.height.toFloat())
     }
+    // 3:4 cover art: the still cover takes the frame a 3:4 animated cover has —
+    // the player's width, top-aligned, a third again as tall, cropped from the
+    // square — rather than stopping above the credits. Not while a clip that
+    // isn't itself portrait holds the banner: the sleeve hands its opacity to
+    // that clip, and a taller still fading out under a shorter clip would leave
+    // its own bottom edge showing beneath it. Eased in and out, so a clip
+    // arriving after its cover, or the setting being flipped, reshapes the
+    // banner rather than cutting it.
+    val portraitCoverArt by PlayerSettings.portraitCoverArt.collectAsStateWithLifecycle()
+    val portraitCoverT = animateFloatAsState(
+        targetValue = if (portraitCoverArt && heroMode && (heroClipMounted == null || clipPortrait)) 1f else 0f,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "portraitCover",
+    )
+    fun portraitCoverBottomPx(): Float {
+        val t = portraitCoverT.value
+        if (t <= 0f || playerBounds.width <= 0 || heroHeight <= 0.dp) return 0f
+        val banner = with(density) { heroHeight.toPx() }
+        val tall = minOf(playerBounds.width * PORTRAIT_COVER_HEIGHT_RATIO, playerBounds.height.toFloat())
+        return banner + (maxOf(tall, banner) - banner) * t
+    }
+    fun stillBottomPx(): Float = clipStillBottomPx().takeIf { it > 0f } ?: portraitCoverBottomPx()
     // The clip's dissolve, held at the banner's height in pixels — see [clipFadeFraction].
-    fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) 0f else stillBottomPx()
+    // An AutoMix still over a live clip keeps the banner's own height, which the
+    // clip's reveal is cut to; over a still cover it keeps the 3:4 frame.
+    fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) {
+        if (heroClipMounted == null) portraitCoverBottomPx() else 0f
+    } else stillBottomPx()
     fun stillFadeFraction(): Float {
         val bottom = sleeveStillBottomPx()
         if (bottom <= 0f) return HERO_FADE_FRACTION
@@ -2305,8 +2368,7 @@ fun NowPlayingScreen(
                                     onOpenMenu = onOpenMenu,
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
-                                    hazeState = playerHaze,
-                                    overlayOpen = { overlayOpen.value },
+                                    iconSize = 25.dp,
                                 )
                             },
                             lyricStrip = if (syncedLyricsEnabled && !hideLyricsPreview) {
@@ -2392,6 +2454,7 @@ fun NowPlayingScreen(
                                     hazeState = queueHaze,
                                 )
                             },
+                            karaokeToggle = { if (karaokeFeature) KaraokeControl() },
                             onImportLyricsFile = onImportLyricsFile,
                         ) { panelModifier ->
                             // [controlsOpen] is a constant `true`: that flag
@@ -2439,6 +2502,10 @@ fun NowPlayingScreen(
                             onRemoveSelected = onQueueRemoveEntries,
                             modifier = Modifier.fillMaxSize(),
                             onAddAllToPlaylist = onQueueAddAllToPlaylist,
+                            playbackControls = queuePlaybackControls,
+                            repeatMode = queueRepeatMode,
+                            presentationPending = queuePresentationPending,
+                            queueVisit = queueVisit,
                         )
                     },
                 )
@@ -2906,27 +2973,30 @@ fun NowPlayingScreen(
                         // the top of the strip. As lyrics or the queue replace the
                         // album-cover player, it glides into the now-empty strip's
                         // vertical centre alongside the caption's fade.
-                        Box(
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .offset {
-                                    IntOffset(
-                                        x = 0,
-                                        y = lerp(
-                                            6.dp,
-                                            (topStrip - 5.dp).coerceAtLeast(0.dp) / 2,
-                                            p(),
-                                        ).roundToPx(),
-                                    )
-                                }
-                                .width(38.dp)
-                                .height(5.dp)
-                                .graphicsLayer { alpha = spotifyChromeAlpha }
-                                .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
-                                .clip(RoundedCornerShape(3.dp))
-                                .additiveChrome(LocalPlayerChrome.current)
-                                .background(chromeWhite(0.70f)),
-                        )
+                        val hideHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
+                        if (!hideHandle) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .offset {
+                                        IntOffset(
+                                            x = 0,
+                                            y = lerp(
+                                                6.dp,
+                                                (topStrip - 5.dp).coerceAtLeast(0.dp) / 2,
+                                                p(),
+                                            ).roundToPx(),
+                                        )
+                                    }
+                                    .width(38.dp)
+                                    .height(5.dp)
+                                    .graphicsLayer { alpha = spotifyChromeAlpha }
+                                    .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .additiveChrome(LocalPlayerChrome.current)
+                                    .background(chromeWhite(0.70f)),
+                            )
+                        }
                         // [p] is the shared album-to-panel transition. Keeping this in
                         // composition until its final frame gives the caption a real
                         // fade on both entry and exit, but removes its click target
@@ -3011,7 +3081,11 @@ fun NowPlayingScreen(
                                                 travel = bandBottom - bandTop -
                                                     HEADER_HEIGHT.toPx(),
                                                 slide = queueSlide,
-                                                onHold = { queueDragging = it },
+                                                onHold = { dragging ->
+                                                    // Start at the anchor before the drag reveals the queue.
+                                                    if (dragging && !queueOpen) queueVisit++
+                                                    queueDragging = dragging
+                                                },
                                                 onSettle = { open ->
                                                     if (open != queueOpen) {
                                                         haptics.play(
@@ -3910,11 +3984,7 @@ fun NowPlayingScreen(
                             // there's no account to record it against — except on a
                             // local file or a finished download, whose star is the
                             // device's own Liked playlist and needs no account.
-                            // One frost behind both discs — see [GlassDiscPair].
-                            GlassDiscPair(
-                                hazeState = playerHaze,
-                                overlayOpen = { overlayOpen.value },
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (song.localUri != null) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(
@@ -3923,8 +3993,10 @@ fun NowPlayingScreen(
                                             if (liked) Res.string.remove_from_liked else Res.string.like,
                                         ),
                                         onClick = onToggleLike,
-                                        // Keep the frosted disc matching ⋯ instead of washing it out with ColorDodge.
+                                        active = liked,
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
+                                        showDisc = false,
+                                        iconSize = 25.dp,
                                     )
                                     Spacer(Modifier.width(8.dp))
                                 }
@@ -3945,7 +4017,7 @@ fun NowPlayingScreen(
                                     icon = when {
                                         showRevertCue -> Icons.AutoMirrored.Rounded.Undo
                                         lyricsShareGlyphVisible && lyricPicker.picking -> Icons.Rounded.Close
-                                        lyricsShareGlyphVisible -> Icons.Rounded.IosShare
+                                        lyricsShareGlyphVisible -> MelodriftIcons.Share
                                         else -> Icons.Rounded.MoreHoriz
                                     },
                                     contentDescription = stringResource(
@@ -3968,6 +4040,8 @@ fun NowPlayingScreen(
                                         Haptic.Tap
                                     },
                                     modifier = Modifier.menuAnchor(),
+                                    showDisc = false,
+                                    iconSize = 25.dp,
                                 )
                             }
                         }
@@ -4014,6 +4088,25 @@ fun NowPlayingScreen(
                                     // under it and not just the backdrop.
                                     .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = 1f) else Modifier),
                             )
+
+                            val karaokeShown = karaokeFeature && lyricsPanelVisible && lyricsControlsOpen
+                            val karaokeFade by animateFloatAsState(
+                                targetValue = if (karaokeShown) 1f else 0f,
+                                animationSpec = tween(if (karaokeShown) 220 else 160),
+                                label = "karaokeFade",
+                            )
+                            if (karaokeFade > 0.01f && !lyricPicker.picking) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .graphicsLayer { alpha = karaokeFade },
+                                ) {
+                                    KaraokeControl(
+                                        enabled = karaokeShown,
+                                        onTouch = { lyricsControlsTouches++ },
+                                    )
+                                }
+                            }
 
                             // The bar arrives and leaves without a transition of its own:
                             // it is an instruction over the words, and one that has to
@@ -4107,6 +4200,10 @@ fun NowPlayingScreen(
                                     onRevealPlayer = { if (!queueSelection.active) queueControlsOpen = true },
                                     onHidePlayer = { queueControlsOpen = false },
                                     modifier = Modifier.weight(1f),
+                                    playbackControls = queuePlaybackControls,
+                                    repeatMode = queueRepeatMode,
+                                    presentationPending = queuePresentationPending,
+                                    queueVisit = queueVisit,
                                 )
                             }
                         }
@@ -4168,13 +4265,25 @@ fun NowPlayingScreen(
                     // loading, "not available", status and blank lines titleMedium's
                     // 24sp, taller again in Devanagari or Thai — so every track change
                     // (sung line → loading line) grew the deck and shrank the sleeve.
+                    val lyricsPreviewHidden = hideLyricsPreview || !syncedLyricsEnabled
+                    // Animated, so opening the lyrics panel eases the controls down
+                    // to make room for the source label rather than snapping them.
+                    val lyricSlot by animateDpAsState(
+                        targetValue = if (lyricsPreviewHidden && !lyricsOpen) 0.dp else lyricSlotHeight,
+                        label = "lyricSlot",
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(lyricSlotHeight),
+                            // When there is no preview to show, collapse the slot
+                            // rather than leave an empty gap where the line would be.
+                            .height(lyricSlot)
+                            // Clipped only mid-animation: at rest the lines sit 6dp
+                            // low and are meant to overhang the slot.
+                            .then(if (lyricSlot < lyricSlotHeight) Modifier.clipToBounds() else Modifier),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                    if (!lyricsOpen && syncedLyricsEnabled && !hideLyricsPreview) {
+                    if (!lyricsOpen && !lyricsPreviewHidden) {
                         CurrentLyricStrip(
                             lines = displayedLyrics,
                             trackKey = song.videoId,
@@ -4188,17 +4297,6 @@ fun NowPlayingScreen(
                             // the queue behind it the same way the "Up next" glyph
                             // closes lyrics behind the queue.
                             onClick = openLyrics,
-                        )
-                    }
-                    if (!lyricsOpen && !syncedLyricsEnabled) {
-                        Text(
-                            text = "\u00A0",
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset(y = 6.dp)
-                                .padding(vertical = 4.dp),
                         )
                     }
                     if (lyricsOpen) {

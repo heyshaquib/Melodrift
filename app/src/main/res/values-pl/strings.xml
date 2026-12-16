@@ -100,7 +100,7 @@
     <string name="miscellaneous">Różne</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_subtitle">Płynne przejścia między utworami</string>
-    <string name="automix">Automix [BETA]</string>
+    <string name="automix">Automix</string>
     <string name="automix_overview">Przegląd Automix</string>
     <string name="skip_silence">Pomiń ciszę</string>
     <string name="skip_silence_subtitle">Przycinanie przerw dłuższych niż sekunda</string>
@@ -1063,4 +1063,27 @@
     <string name="bt_codec_upgrade_title">Przełącz na %1$s</string>
     <string name="bt_codec_upgrade_detail">Twoje słuchawki obsługują %1$s, ale telefon używa %2$s. Dotknij, aby otworzyć Opcje programistyczne, i ustaw Kodek audio Bluetooth na %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Twoje słuchawki obsługują %1$s, ale telefon używa %2$s. Dotknij, aby otworzyć Informacje o telefonie, dotknij 7 razy Numer kompilacji, aby włączyć Opcje programistyczne, i ustaw Kodek audio Bluetooth na %1$s.</string>
+    <string name="haptic_feedback">Sprzężenie haptyczne</string>
+    <string name="haptic_feedback_subtitle">Wibruje podczas korzystania z elementów sterujących oraz gdy odtwarzanie zostaje wstrzymane, wznowione lub zmienia się utwór.</string>
+    <string name="auto_play_on_bluetooth_connection">Autoodtwarzanie po połączeniu Bluetooth</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Wznawia odtwarzanie po połączeniu słuchawek lub głośnika Bluetooth, chyba że sam je wstrzymałeś</string>
+    <string name="keep_screen_on">Nie wygaszaj ekranu</string>
+    <string name="keep_screen_on_subtitle">Utrzymuje włączony ekran, gdy otwarty jest ekran odtwarzania; czas wygaszania urządzenia się nie zmienia</string>
+    <string name="hide_player_handle">Ukryj uchwyt odtwarzacza</string>
+    <string name="hide_player_handle_subtitle">Usuwa kreskę u góry głównego odtwarzacza</string>
+    <string name="portrait_cover_art">Okładka 4:3</string>
+    <string name="customize_home">Dostosuj stronę główną</string>
+    <string name="customize_home_subtitle">Pokazuj, ukrywaj i zmieniaj kolejność sekcji</string>
+    <string name="home_section_top_picks">Najlepsze dla Ciebie</string>
+    <string name="reset_to_default">Przywróć domyślne</string>
+    <string name="enabled">Włączone</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">Mikrofon w tekście podgłaśnia lub ścisza wokal, perkusję, bas i instrumenty</string>
+    <string name="karaoke_setting_unsupported">Ten telefon jest za wolny na karaoke</string>
+    <string name="karaoke_enable_title">Włączyć karaoke?</string>
+    <string name="karaoke_enable_warning">Automix zatrzymuje się, gdy karaoke jest włączone. Karaoke rozdziela każdy utwór na telefonie podczas odtwarzania, więc telefon może się nagrzewać, a na telefonach ze średniej lub niższej półki może nie działać.</string>
+    <string name="karaoke_enable">Włącz</string>
+    <string name="persian">Perski</string>
+    <string name="swedish">Szwedzki</string>
 </resources>

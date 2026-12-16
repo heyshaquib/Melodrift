@@ -2,6 +2,7 @@ package dev.heyshaquib.melodrift.playback
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.heyshaquib.melodrift.data.LocalGroups
 import dev.heyshaquib.melodrift.data.model.Song
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -156,12 +157,19 @@ object LastPlayed {
                 "AUTOPLAY" -> dev.heyshaquib.melodrift.data.model.QueueTier.AUTOPLAY
                 else -> if (auto) dev.heyshaquib.melodrift.data.model.QueueTier.AUTOPLAY else dev.heyshaquib.melodrift.data.model.QueueTier.CONTEXT
             }
+            val isLocalTrack = local != null || path != null || id.startsWith("content://") || id.startsWith("file://")
+            val artistRefs = if (isLocalTrack) LocalGroups.artistRefs(artist) else emptyList()
             return Song(
                 videoId = id,
                 title = title,
                 artist = artist,
                 thumbnailUrl = artwork,
                 durationText = duration,
+                artistId = artistRefs.firstOrNull()?.browseId,
+                artists = artistRefs,
+                albumId = album?.takeIf { isLocalTrack && it.isNotBlank() }?.let {
+                    LocalGroups.albumPageId("local:all", it)
+                },
                 albumName = album,
                 isExplicit = explicit,
                 isVideo = video,

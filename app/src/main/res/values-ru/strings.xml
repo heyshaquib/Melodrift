@@ -102,7 +102,7 @@
     <string name="miscellaneous">Разное</string>
     <string name="crossfade">Кроссфейд</string>
     <string name="crossfade_subtitle">Плавно переходит от одного трека к другому</string>
-    <string name="automix">Автомикс [БЕТА]</string>
+    <string name="automix">Автомикс</string>
     <string name="automix_overview">Обзор автомикса</string>
     <string name="skip_silence">Пропускать тишину</string>
     <string name="skip_silence_subtitle">Обрезает паузы длиннее секунды</string>
@@ -1054,4 +1054,27 @@
     <string name="bt_codec_upgrade_title">Переключить на %1$s</string>
     <string name="bt_codec_upgrade_detail">Ваши наушники поддерживают %1$s, но телефон использует %2$s. Нажмите, чтобы открыть «Для разработчиков», и выберите %1$s в пункте «Аудиокодек для передачи через Bluetooth».</string>
     <string name="bt_codec_upgrade_detail_enable">Ваши наушники поддерживают %1$s, но телефон использует %2$s. Нажмите, чтобы открыть «О телефоне», 7 раз нажмите «Номер сборки», чтобы включить режим разработчика, затем выберите %1$s в пункте «Аудиокодек для передачи через Bluetooth».</string>
+    <string name="haptic_feedback">Тактильная отдача</string>
+    <string name="haptic_feedback_subtitle">Вибрация при использовании элементов управления и при паузе, возобновлении или смене трека.</string>
+    <string name="auto_play_on_bluetooth_connection">Автовоспроизведение при подключении Bluetooth</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Возобновляет воспроизведение при подключении Bluetooth-наушников или колонки, если вы не ставили паузу сами</string>
+    <string name="keep_screen_on">Не выключать экран</string>
+    <string name="keep_screen_on_subtitle">Экран не гаснет, пока открыт экран воспроизведения; тайм-аут экрана устройства не меняется</string>
+    <string name="hide_player_handle">Скрыть ручку плеера</string>
+    <string name="hide_player_handle_subtitle">Убирает полоску вверху главного плеера</string>
+    <string name="portrait_cover_art">Обложка 4:3</string>
+    <string name="customize_home">Настроить главную</string>
+    <string name="customize_home_subtitle">Показывать, скрывать и менять порядок разделов</string>
+    <string name="home_section_top_picks">Лучшее для вас</string>
+    <string name="reset_to_default">Сбросить по умолчанию</string>
+    <string name="enabled">Включено</string>
+    <string name="beta">Бета</string>
+    <string name="karaoke_setting">Караоке</string>
+    <string name="karaoke_setting_subtitle">Микрофон в тексте песни делает вокал, ударные, бас и инструменты громче или тише</string>
+    <string name="karaoke_setting_unsupported">Этот телефон недостаточно быстрый для караоке</string>
+    <string name="karaoke_enable_title">Включить караоке?</string>
+    <string name="karaoke_enable_warning">Пока караоке включено, Automix не работает. Караоке разделяет каждую песню прямо на телефоне во время воспроизведения, поэтому телефон может нагреваться, а на телефонах среднего и бюджетного класса караоке может не работать.</string>
+    <string name="karaoke_enable">Включить</string>
+    <string name="persian">Персидский</string>
+    <string name="swedish">Шведский</string>
 </resources>

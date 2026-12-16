@@ -105,7 +105,7 @@
     <string name="miscellaneous">Diğer</string>
     <string name="crossfade">Çapraz geçiş</string>
     <string name="crossfade_subtitle">Bir parçayı diğerine karıştırır</string>
-    <string name="automix">Automix [BETA]</string>
+    <string name="automix">Automix</string>
     <string name="automix_overview">Automix genel bakışı</string>
     <string name="automix_performance">Automix performansı</string>
     <string name="automix_performance_subtitle">Arka plan analizinin ne kadar CPU kullanabileceğini ayarlar</string>
@@ -990,4 +990,27 @@
     <string name="bt_codec_upgrade_title">%1$s kodeğine geç</string>
     <string name="bt_codec_upgrade_detail">Kulaklığınız %1$s destekliyor ama telefon %2$s kullanıyor. Geliştirici seçeneklerini açmak için dokunun, ardından Bluetooth ses kodeğini %1$s yapın.</string>
     <string name="bt_codec_upgrade_detail_enable">Kulaklığınız %1$s destekliyor ama telefon %2$s kullanıyor. Telefon hakkında sayfasını açmak için dokunun, Geliştirici seçeneklerini açmak için Yapım numarasına 7 kez dokunun, ardından Bluetooth ses kodeğini %1$s yapın.</string>
+    <string name="haptic_feedback">Dokunsal geri bildirim</string>
+    <string name="haptic_feedback_subtitle">Kontrollerde ve oynatma duraklatıldığında, devam ettiğinde veya parça değiştiğinde titretir.</string>
+    <string name="auto_play_on_bluetooth_connection">Bluetooth bağlanınca otomatik oynat</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Bluetooth kulaklık veya hoparlör bağlandığında çalmayı sürdürür; kendin duraklattıysan sürdürmez</string>
+    <string name="keep_screen_on">Ekranı açık tut</string>
+    <string name="keep_screen_on_subtitle">Şimdi Çalıyor açıkken ekranı açık tutar; cihazınızın ekran zaman aşımı değişmez</string>
+    <string name="hide_player_handle">Oynatıcı tutamacını gizle</string>
+    <string name="hide_player_handle_subtitle">Ana oynatıcının üstündeki çizgiyi kaldırır</string>
+    <string name="portrait_cover_art">4:3 kapak resmi</string>
+    <string name="customize_home">Ana sayfayı özelleştir</string>
+    <string name="customize_home_subtitle">Bölümleri göster, gizle ve yeniden sırala</string>
+    <string name="home_section_top_picks">Sizin için öne çıkanlar</string>
+    <string name="reset_to_default">Varsayılana sıfırla</string>
+    <string name="enabled">Etkin</string>
+    <string name="beta">Beta</string>
+    <string name="karaoke_setting">Karaoke</string>
+    <string name="karaoke_setting_subtitle">Şarkı sözlerindeki mikrofon vokali, davulu, bası ve enstrümanları açar veya kısar</string>
+    <string name="karaoke_setting_unsupported">Bu telefon Karaoke için yeterince hızlı değil</string>
+    <string name="karaoke_enable_title">Karaoke açılsın mı?</string>
+    <string name="karaoke_enable_warning">Karaoke açıkken Automix durur. Karaoke her şarkıyı çalarken telefonunuzda ayırır; bu yüzden telefon ısınabilir ve orta seviye ya da giriş seviyesi telefonlarda çalışmayabilir.</string>
+    <string name="karaoke_enable">Aç</string>
+    <string name="persian">Farsça</string>
+    <string name="swedish">İsveççe</string>
 </resources>

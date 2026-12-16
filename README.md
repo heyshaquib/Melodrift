@@ -42,18 +42,19 @@
 
 #### Local Library & Playback
 - **Room-backed local library** — scans device audio with incremental `MediaStore` diffing, optional SAF folder scoping, and short-clip filtering.
-- **Customizable Library** — browse Playlists, Favourite Songs, Artists, Albums, Songs, and Folders with Mornye-inspired **Edit Sections** ordering & toggles.
-- **Unified Star (`★`) favourites** — single consistent starring control across the player, sheets, track rows, and Favourite Songs.
+- **Customizable Home & Library** — show, hide, and reorder Home shelves (`Top Picks`, `Recents`, `Recently added`, `Listen again`, `From your library`) alongside Mornye-inspired **Edit Sections** in Library.
+- **Multi-artist local credits & Unified Star (`★`)** — open any credited artist from track collaborations via the **Artist Picker**, with a single consistent Star (`★`) control across player, sheets, and rows.
 - **Recently Added & Quick Play** — responsive local artwork grids alongside Home **`Top Picks for You`** mixes and smart shelves.
-- **On-device Replay & Listener Profile** — Weekly, Yearly, and Lifetime history, 22 computed listener traits, local photo/name profile, and offline **9:16 & 1:1 share posters**.
-- **Queue management & system integration** — swipe actions, undo support, multi-select, queue history, Android Auto local browsing, widgets, Quick Settings tile, and **Open with** playback.
+- **On-device Replay & Listener Profile** — Weekly, Yearly, and Lifetime history, 22 computed listener traits, local photo/name profile, and offline **9:16 & 1:1 share posters** (with RTL badge layout support).
+- **Redesigned Queue & system integration** — 4-pill queue bar (**Shuffle / Repeat / AutoPlay / AutoMix**), swipe & multi-select actions, queue history, Bluetooth auto-play, optional haptic feedback, Android Auto browsing, widgets, Quick Settings tile, and **Open with** playback.
 
 #### Audio Engine
+- **Real-time 4-stem Karaoke [BETA]** — isolate **Vocals, Drums, Bass, and Instruments** on-device using bundled **SCNet (`stems_scnet_q8.onnx`)** & **ONNX Runtime** with individual stem sliders and mute toggles.
 - **Hi-Res Float32 pipeline** with EBU R128 loudness normalization, ReplayGain analysis, and peak limiter.
 - **Bit-perfect output** — Android 14+ USB DAC mode, AAudio exclusive transport, and direct `libusb` USB audio path, adapted from [Mornye](https://github.com/mornyeapp/Mornye).
 - **Bluetooth LDAC guidance** — optional codec awareness and quality hints for wireless hi-res listening.
-- **FFmpeg & DSD decoding** — broad local format support (`librempeg` & `DSD-Nexus` DST) including FLAC, ALAC, WAV, AIFF, OPUS, AC-4, and DSD.
-- **Gapless playback, crossfade & Automix** — true **0–12s** crossfade plus bundled on-device **ONNX Automix** (`Beat This!` & `open-unmix`) for beat-matched transitions.
+- **FFmpeg, DSD & Dolby AC-4 decoding** — broad local format support (`librempeg`, `DSD-Nexus` DST, and Dolby Atmos AC-4 routing) including FLAC, ALAC, WAV, AIFF, OPUS, and DSD.
+- **Gapless playback, crossfade & Automix** — true **0–12s** crossfade plus bundled on-device **ONNX Automix** (`Beat This!` & `open-unmix`) unpacked offline straight from APK assets.
 - **Playback controls & DSP** — built-in equalizer with Tone XY pad & L/R balance, playback speed (`0.5×–2.0×`), skip silence, sleep timer with gradual fade, and **Stats for nerds**.
 
     </td>
@@ -62,16 +63,17 @@
 #### Design & Experience
 - **Frosted & Liquid Glass UI** — translucent bars and sheets powered by Haze & `Backdrop`, iOS-inspired overscroll physics, and scroll-aware top-bar actions.
 - **Grouped Settings UI & About page** — Mornye-inspired grouped Settings in pure-black Dark and Light themes with instant in-app search and a dedicated **About & Licenses** sub-page.
-- **Red & Monochrome accents** — selectable Mornye-style **Red** and **Monochrome** accent colors alongside dynamic artwork palettes and mesh backgrounds.
-- **Synced local lyrics** — word/syllable-level highlighting and karaoke sweep from embedded tags, local `.lrc` files, or imported lyric files with timing offset & lyric share cards.
+- **Red & Monochrome accents** — selectable Mornye-style **Red** and **Monochrome** accent colors alongside dynamic artwork palettes, mesh backgrounds, and optional **4:3 cover art**.
+- **Player chrome controls** — expandable controls with synced lyrics marquee strip, configurable `Hide player handle` / volume bar / status bar toggles, and **Keep screen on** while Now Playing is open.
+- **Synced local lyrics & 60fps share cards** — word/syllable-level highlighting, embedded tag / `.lrc` / `.ttml` / `v1:` duet & HTML entity parsing, timing offset, and exportable **60fps video or image Lyrics Share Cards**.
 - **Offline JSON backup & restore** — export and restore playlists, starred tracks, settings, and your local Listener Profile via Android's Storage Access Framework (SAF).
-- **Custom app icons & localization** — selectable monochrome, neon, and liquid-glass launcher icons alongside multi-language and RTL support.
+- **Custom app icons & 20 languages** — selectable monochrome, neon, and liquid-glass launcher icons alongside **20 app localizations** including **Swedish** and full **RTL** layouts (**Persian** with bundled **Vazirmatn** font, and **Hebrew**).
 
 #### Offline by Design
 - **No network permissions** — `INTERNET` and `ACCESS_NETWORK_STATE` permissions are completely stripped and cleartext traffic is disabled.
 - **Zero accounts or telemetry** — no analytics, crash reporters, remote endpoints, cloud sync, or external accounts.
 - **Automated offline verification** — Gradle's `:verifyOffline` task checks manifests, dependencies, runtime classpaths, and production sources.
-- **100% on-device processing** — artwork palette extraction, EBU R128 loudness scans, Replay analytics, listener traits, and Automix models run strictly on-device.
+- **100% on-device processing** — artwork palette extraction, EBU R128 loudness scans, Replay analytics, listener traits, Automix, and 4-stem Karaoke models unpack from bundled assets and run strictly on-device.
 
     </td>
   </tr>
@@ -153,7 +155,7 @@ Contributions that keep Melodrift strictly **offline and local-only** are welcom
 **Melodrift** is an offline, local-only fork of **[BitChord](https://github.com/kushagrasinghx/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
 
 Full credit goes to **kushagrasinghx** and the **BitChord** contributors for designing the UI, frosted/liquid glass system, and hi-res audio architecture that this fork builds upon.  
-Additional open-source inspirations and third-party components include **[Mornye](https://github.com/mornyeapp/Mornye)**, **[Orchard](https://github.com/SFG5453/Orchard)**, librempeg/FFmpeg, DST Decoder (DSD-Nexus), Google Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, and Jetpack SF Symbols — see [NOTICE](NOTICE) for full copyright and license notices.
+Additional open-source inspirations and third-party components include **[Mornye](https://github.com/mornyeapp/Mornye)**, **[Orchard](https://github.com/SFG5453/Orchard)**, librempeg/FFmpeg, DST Decoder (DSD-Nexus), Google Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, SCNet, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, Jetpack SF Symbols, and Vazirmatn — see [NOTICE](NOTICE) for full copyright and license notices.
 
 </div>
 

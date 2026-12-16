@@ -345,10 +345,7 @@ object LocalMediaRepository {
             val genreVal = if (genre >= 0 && !cursor.isNull(genre)) cursor.getString(genre).cleanTag() else null
             val bitrateVal = if (bitrate >= 0 && !cursor.isNull(bitrate)) cursor.getInt(bitrate).takeIf { it > 0 } else null
 
-            val artistNames = LocalGroups.splitArtistNames(artistRaw)
-            val artistRefs = artistNames.map { credit ->
-                ArtistRef(name = credit, browseId = LocalGroups.artistPageId("local:all", credit))
-            }
+            val artistRefs = LocalGroups.artistRefs(artistRaw)
             val primaryArtistId = artistRefs.firstOrNull()?.browseId
             val albumBrowseId = albumName?.let { LocalGroups.albumPageId("local:all", it) }
             val thumb = trackArtworkUrl(contentUri)
@@ -629,9 +626,7 @@ object LocalMediaRepository {
             }
         }
 
-        val artistRefs = LocalGroups.splitArtistNames(artist).map { credit ->
-            ArtistRef(name = credit, browseId = LocalGroups.artistPageId("local:all", credit))
-        }
+        val artistRefs = LocalGroups.artistRefs(artist)
         val effectiveAlbum = albumName ?: scanned?.albumName
         return Song(
             videoId = uriStr,
