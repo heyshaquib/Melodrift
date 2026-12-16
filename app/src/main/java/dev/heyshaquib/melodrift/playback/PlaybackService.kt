@@ -517,6 +517,8 @@ class PlaybackService : MediaLibraryService() {
 
     private var serviceLyricsJob: Job? = null
     private var serviceLyrics: List<LyricLine>? = null
+    /** The song [serviceLyrics] belong to: the previous track's lines never time against the next one. */
+    private var serviceLyricsFor: String? = null
     private var lastPublishedSubtitle: String? = null
     private var lyricsTickerJob: Job? = null
 
@@ -722,6 +724,9 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+            // The new track's subtitle now, not on the next lyric tick: that ticker only
+            // runs while playing, so a change while paused kept the previous track's line.
+            updateLyricSubtitle()
             checkQueueUndoValidity()
             // A queue edit can change what follows gaplessly, and the loudness
             // stage switches to that track on its own at the boundary.
@@ -992,6 +997,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun switchSessionPlayer(player: Player, crossfade: CrossfadeController) {
         val next = newSessionPlayer(player, crossfade)
+        updateLyricSubtitle()
         val facade = sessionFacade
         if (facade != null) {
             facade.switchTo(next)
@@ -3927,6 +3933,7 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob?.cancel()
         serviceLyricsJob = null
         serviceLyrics = null
+        serviceLyricsFor = null
         trackAnalyzer.release()
         ListeningRecorder.resetSession()
         ListeningRecorder.onStopped()
@@ -3954,12 +3961,14 @@ class PlaybackService : MediaLibraryService() {
     private fun loadLyricsForCurrentTrack() {
         val currentSong = player?.currentMediaItem?.toSong() ?: run {
             serviceLyrics = null
+            serviceLyricsFor = null
             stopLyricsTicker()
             return
         }
 
         if (!AppSettings.syncedLyrics.value) {
             serviceLyrics = null
+            serviceLyricsFor = null
             stopLyricsTicker()
             return
         }
@@ -3978,9 +3987,9 @@ class PlaybackService : MediaLibraryService() {
             )?.lines?.takeIf(EmbeddedLyrics::isSynced)
             withContext(Dispatchers.Main) {
                 serviceLyrics = lines
-                if (player?.isPlaying == true) {
-                    updateLyricSubtitle()
-                }
+                serviceLyricsFor = currentSong.videoId
+                // Paused too: a track chosen while paused shows its own first line now, not on Play.
+                updateLyricSubtitle()
             }
         }
     }
@@ -4004,7 +4013,7 @@ class PlaybackService : MediaLibraryService() {
     private fun updateLyricSubtitle() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
-        val lines = serviceLyrics
+        val lines = serviceLyrics?.takeIf { serviceLyricsFor == currentSong.videoId }
         val rawPos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
         val offsetMs = LocalIndexStore.effectiveLyricOffsetMs(
             currentSong.localUri ?: currentSong.videoId,
@@ -4389,7 +4398,8 @@ class PlaybackService : MediaLibraryService() {
 
         override fun getMediaMetadata(): MediaMetadata {
             val base = wrappedPlayer.mediaMetadata
-            val subtitle = getSubtitle()
+            // Nothing queued, nothing to caption: the last track's line stays with it.
+            val subtitle = getSubtitle()?.takeIf { wrappedPlayer.currentMediaItem != null }
             return if (!subtitle.isNullOrBlank()) {
                 base.buildUpon().setSubtitle(subtitle).build()
             } else {

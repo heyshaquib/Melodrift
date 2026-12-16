@@ -1,6 +1,7 @@
 package dev.heyshaquib.melodrift
 
 import dev.heyshaquib.melodrift.data.lyrics.LrcParser
+import dev.heyshaquib.melodrift.data.lyrics.LyricAlignment
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -112,5 +113,52 @@ class LrcParserTest {
         assertEquals(listOf("earlier", "later"), lines.words())
         val sung = lines.filterNot { it.isGap }
         assertTrue(sung[0].timeMs < sung[1].timeMs)
+    }
+
+    @Test
+    fun `line lyrics decode punctuation once`() {
+        val line = LrcParser.parseLrc("[00:01.00]don&apos;t &amp; &quot;can&#39;t&quot; &amp;apos;").single()
+        assertEquals("don't & \"can't\" &apos;", line.text)
+    }
+
+    @Test
+    fun `word lyrics decode the line and timed words after reading stamps`() {
+        val line = LrcParser.parseLrc("[00:01.00]<00:01.00>don&apos;t <00:02.00>&lt;00:03.00&gt;").single()
+        assertEquals("don't <00:03.00>", line.text)
+        assertEquals(listOf("don't", "<00:03.00>"), line.words.map { it.text })
+        assertEquals(listOf(1000L, 2000L), line.words.map { it.startMs })
+    }
+
+    @Test
+    fun `a duet singer tag is stripped from lyric text and timed words`() {
+        val lines = LrcParser.parseLrc(
+            """
+            [00:01.00]v1: <00:01.00>Hello <00:01.50>there
+            [00:03.00]V2: General Kenobi
+            """.trimIndent(),
+        ).filterNot { it.isGap }
+        assertEquals(listOf("Hello there", "General Kenobi"), lines.map { it.text })
+        assertEquals("Hello", lines[0].words.first().text.trim())
+    }
+
+    @Test
+    fun `duet singer tags alternate alignment across the panel`() {
+        val lines = LrcParser.parseLrc(
+            """
+            [00:01.00]v1:One
+            [00:02.00]v2:Two
+            [00:03.00]v1:Three
+            """.trimIndent(),
+        ).filterNot { it.isGap }
+        assertEquals(
+            listOf(LyricAlignment.Start, LyricAlignment.End, LyricAlignment.Start),
+            lines.map { it.alignment },
+        )
+    }
+
+    @Test
+    fun `a line without a duet colon tag is left alone`() {
+        val lines = LrcParser.parseLrc("[00:01.00]v1 is my favourite").filterNot { it.isGap }
+        assertEquals(listOf("v1 is my favourite"), lines.map { it.text })
     }
 }
