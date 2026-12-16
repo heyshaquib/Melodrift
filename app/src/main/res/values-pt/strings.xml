@@ -1031,4 +1031,6 @@
     <string name="karaoke_enable_title">Ativar o karaokê?</string>
     <string name="karaoke_enable_warning">O Automix para enquanto o karaokê está ativado. O karaokê separa cada música no seu celular enquanto toca, então ele pode esquentar, e pode não funcionar em celulares intermediários ou básicos.</string>
     <string name="karaoke_enable">Ativar</string>
+    <string name="persian">Persa</string>
+    <string name="swedish">Sueco</string>
 </resources>

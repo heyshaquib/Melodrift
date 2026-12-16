@@ -1025,4 +1025,6 @@
     <string name="karaoke_enable_title">Karaoke einschalten?</string>
     <string name="karaoke_enable_warning">Automix pausiert, solange Karaoke an ist. Karaoke zerlegt jeden Song beim Abspielen auf deinem Handy, daher kann es heiß werden, und auf Mittelklasse- oder Einsteigerhandys funktioniert es eventuell nicht.</string>
     <string name="karaoke_enable">Einschalten</string>
+    <string name="persian">Persisch</string>
+    <string name="swedish">Schwedisch</string>
 </resources>

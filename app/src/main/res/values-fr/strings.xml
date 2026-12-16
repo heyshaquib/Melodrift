@@ -1030,4 +1030,6 @@
     <string name="karaoke_enable_title">Activer le karaoké ?</string>
     <string name="karaoke_enable_warning">Automix s\'arrête tant que le karaoké est activé. Le karaoké sépare chaque morceau sur votre téléphone pendant la lecture : il peut chauffer, et le karaoké peut ne pas fonctionner sur les téléphones milieu ou entrée de gamme.</string>
     <string name="karaoke_enable">Activer</string>
+    <string name="persian">Persan</string>
+    <string name="swedish">Suédois</string>
 </resources>

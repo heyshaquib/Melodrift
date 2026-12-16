@@ -982,4 +982,6 @@
     <string name="karaoke_enable_title">เปิดคาราโอเกะไหม</string>
     <string name="karaoke_enable_warning">Automix จะหยุดทำงานขณะเปิดคาราโอเกะ คาราโอเกะจะแยกเสียงแต่ละเพลงบนโทรศัพท์ของคุณขณะเล่น โทรศัพท์จึงอาจร้อน และอาจใช้งานไม่ได้บนโทรศัพท์ระดับกลางหรือระดับเริ่มต้น</string>
     <string name="karaoke_enable">เปิด</string>
+    <string name="persian">เปอร์เซีย</string>
+    <string name="swedish">สวีเดน</string>
 </resources>

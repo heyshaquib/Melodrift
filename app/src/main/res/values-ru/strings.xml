@@ -1075,4 +1075,6 @@
     <string name="karaoke_enable_title">Включить караоке?</string>
     <string name="karaoke_enable_warning">Пока караоке включено, Automix не работает. Караоке разделяет каждую песню прямо на телефоне во время воспроизведения, поэтому телефон может нагреваться, а на телефонах среднего и бюджетного класса караоке может не работать.</string>
     <string name="karaoke_enable">Включить</string>
+    <string name="persian">Персидский</string>
+    <string name="swedish">Шведский</string>
 </resources>

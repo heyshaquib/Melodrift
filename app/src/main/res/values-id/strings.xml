@@ -996,4 +996,6 @@
     <string name="karaoke_enable_title">Aktifkan Karaoke?</string>
     <string name="karaoke_enable_warning">Automix berhenti selama Karaoke aktif. Karaoke memisahkan setiap lagu di ponsel Anda saat diputar, jadi ponsel bisa panas, dan mungkin tidak berfungsi di ponsel kelas menengah atau murah.</string>
     <string name="karaoke_enable">Aktifkan</string>
+    <string name="persian">Persia</string>
+    <string name="swedish">Swedia</string>
 </resources>

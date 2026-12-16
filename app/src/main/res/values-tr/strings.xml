@@ -1011,4 +1011,6 @@
     <string name="karaoke_enable_title">Karaoke açılsın mı?</string>
     <string name="karaoke_enable_warning">Karaoke açıkken Automix durur. Karaoke her şarkıyı çalarken telefonunuzda ayırır; bu yüzden telefon ısınabilir ve orta seviye ya da giriş seviyesi telefonlarda çalışmayabilir.</string>
     <string name="karaoke_enable">Aç</string>
+    <string name="persian">Farsça</string>
+    <string name="swedish">İsveççe</string>
 </resources>

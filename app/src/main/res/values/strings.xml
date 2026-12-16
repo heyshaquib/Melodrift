@@ -960,4 +960,6 @@
     <string name="karaoke_enable_title">Turn on Karaoke?</string>
     <string name="karaoke_enable_warning">Automix stops while Karaoke is on. Karaoke separates each song on your phone as it plays, so your phone may get hot, and it may not work on mid-range or budget phones.</string>
     <string name="karaoke_enable">Turn on</string>
+    <string name="persian">Persian</string>
+    <string name="swedish">Swedish</string>
 </resources>

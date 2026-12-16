@@ -1055,4 +1055,6 @@
     <string name="karaoke_enable_title">להפעיל קריוקי?</string>
     <string name="karaoke_enable_warning">Automix מושהה כל עוד הקריוקי פועל. הקריוקי מפריד כל שיר בטלפון בזמן הניגון, ולכן הטלפון עלול להתחמם, וייתכן שהוא לא יעבוד בטלפונים מהביניים או בסיסיים.</string>
     <string name="karaoke_enable">הפעלה</string>
+    <string name="persian">פרסית</string>
+    <string name="swedish">שוודית</string>
 </resources>

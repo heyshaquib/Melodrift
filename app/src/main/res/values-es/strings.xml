@@ -1018,4 +1018,6 @@
     <string name="karaoke_enable_title">¿Activar el karaoke?</string>
     <string name="karaoke_enable_warning">Automix se detiene mientras el karaoke está activado. El karaoke separa cada canción en tu teléfono mientras suena, así que puede calentarse, y es posible que no funcione en teléfonos de gama media o básica.</string>
     <string name="karaoke_enable">Activar</string>
+    <string name="persian">Persa</string>
+    <string name="swedish">Sueco</string>
 </resources>
