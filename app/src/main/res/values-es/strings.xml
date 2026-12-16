@@ -1001,4 +1001,14 @@
     <string name="haptic_feedback_subtitle">Vibra al usar los controles y cuando la reproducción se pausa, se reanuda o cambia de pista.</string>
     <string name="auto_play_on_bluetooth_connection">Reproducir al conectar Bluetooth</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Reanuda la reproducción cuando se conectan auriculares o un altavoz Bluetooth, salvo que la hayas pausado tú</string>
+    <string name="keep_screen_on">Mantener la pantalla encendida</string>
+    <string name="keep_screen_on_subtitle">Mantiene la pantalla encendida mientras Reproduciendo está abierto; el tiempo de espera de tu dispositivo no cambia</string>
+    <string name="hide_player_handle">Ocultar asa del reproductor</string>
+    <string name="hide_player_handle_subtitle">Quita la barra superior del reproductor principal</string>
+    <string name="portrait_cover_art">Portada 4:3</string>
+    <string name="customize_home">Personalizar Inicio</string>
+    <string name="customize_home_subtitle">Muestra, oculta y reordena secciones</string>
+    <string name="home_section_top_picks">Lo mejor para ti</string>
+    <string name="reset_to_default">Restablecer valores predeterminados</string>
+    <string name="enabled">Activado</string>
 </resources>

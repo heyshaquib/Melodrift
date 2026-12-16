@@ -1008,4 +1008,14 @@
     <string name="haptic_feedback_subtitle">Vibriert bei Bedienelementen und wenn die Wiedergabe pausiert, fortgesetzt wird oder der Titel wechselt.</string>
     <string name="auto_play_on_bluetooth_connection">Automatisch abspielen bei Bluetooth-Verbindung</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Setzt die Wiedergabe fort, wenn sich Bluetooth-Kopfhörer oder ein Lautsprecher verbinden – außer du hast selbst pausiert</string>
+    <string name="keep_screen_on">Bildschirm anlassen</string>
+    <string name="keep_screen_on_subtitle">Hält den Bildschirm wach, solange „Wird gespielt“ geöffnet ist; die Bildschirm-Zeitüberschreitung deines Geräts bleibt unverändert</string>
+    <string name="hide_player_handle">Player-Griff ausblenden</string>
+    <string name="hide_player_handle_subtitle">Entfernt den Strich oben im Hauptplayer</string>
+    <string name="portrait_cover_art">4:3-Cover</string>
+    <string name="customize_home">Startseite anpassen</string>
+    <string name="customize_home_subtitle">Bereiche einblenden, ausblenden und sortieren</string>
+    <string name="home_section_top_picks">Top-Titel für dich</string>
+    <string name="reset_to_default">Auf Standard zurücksetzen</string>
+    <string name="enabled">Aktiviert</string>
 </resources>

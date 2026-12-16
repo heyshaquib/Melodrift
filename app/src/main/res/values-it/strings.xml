@@ -990,4 +990,14 @@
     <string name="haptic_feedback_subtitle">Vibra sui controlli e quando la riproduzione viene messa in pausa, ripresa o cambia brano.</string>
     <string name="auto_play_on_bluetooth_connection">Riproduzione automatica alla connessione Bluetooth</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Riprende la riproduzione quando si collegano cuffie o un altoparlante Bluetooth, a meno che tu non l\'abbia messa in pausa</string>
+    <string name="keep_screen_on">Mantieni lo schermo acceso</string>
+    <string name="keep_screen_on_subtitle">Mantiene lo schermo acceso mentre In riproduzione è aperto; il timeout del dispositivo resta invariato</string>
+    <string name="hide_player_handle">Nascondi maniglia del player</string>
+    <string name="hide_player_handle_subtitle">Rimuove il trattino in alto nel player principale</string>
+    <string name="portrait_cover_art">Copertina 4:3</string>
+    <string name="customize_home">Personalizza Home</string>
+    <string name="customize_home_subtitle">Mostra, nascondi e riordina le sezioni</string>
+    <string name="home_section_top_picks">I migliori per te</string>
+    <string name="reset_to_default">Ripristina predefiniti</string>
+    <string name="enabled">Attivato</string>
 </resources>

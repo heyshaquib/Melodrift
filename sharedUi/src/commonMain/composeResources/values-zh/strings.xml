@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">深夜听歌时光</string>
     <string name="home_greeting_night_3">静谧时分</string>
     <string name="home_greeting_named">%1$s，%2$s</string>
+    <string name="queue_shuffle">随机播放</string>
+    <string name="queue_repeat">循环播放</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">AutoMix 已开启</string>
+    <string name="queue_automix_off">AutoMix 已关闭</string>
+    <string name="queue_continue_playing">继续播放</string>
+    <string name="queue_from_source">来自 %1$s</string>
+    <string name="queue_from_queue">来自播放队列</string>
+    <string name="queue_from_autoplay">来自 AutoPlay</string>
+    <string name="queue_from_autoplay_repeat_all">来自 AutoPlay（队列循环中，AutoPlay 已暂停）</string>
+    <string name="queue_from_autoplay_repeat_one">来自 AutoPlay（单曲循环中，跳过以播放相似音乐）</string>
+    <string name="queue_is_empty">播放队列为空</string>
 </resources>

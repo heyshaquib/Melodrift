@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">Gece oturumu</string>
     <string name="home_greeting_night_3">Sessiz saatler</string>
     <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="queue_shuffle">Karıştır</string>
+    <string name="queue_repeat">Tekrarla</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">AutoMix açık</string>
+    <string name="queue_automix_off">AutoMix kapalı</string>
+    <string name="queue_continue_playing">Çalmaya devam et</string>
+    <string name="queue_from_source">%1$s kaynağından</string>
+    <string name="queue_from_queue">Sıradan</string>
+    <string name="queue_from_autoplay">AutoPlay\'den</string>
+    <string name="queue_from_autoplay_repeat_all">AutoPlay\'den (Sıra tekrarlanıyor, AutoPlay duraklatıldı)</string>
+    <string name="queue_from_autoplay_repeat_one">AutoPlay\'den (Parça tekrarlanıyor, benzer müzik için atlayın)</string>
+    <string name="queue_is_empty">Sıra boş</string>
 </resources>

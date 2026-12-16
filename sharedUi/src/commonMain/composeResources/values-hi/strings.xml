@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">देर रात का संगीत</string>
     <string name="home_greeting_night_3">शांत घंटे</string>
     <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="queue_shuffle">शफ़ल</string>
+    <string name="queue_repeat">दोहराएं</string>
+    <string name="queue_automix">ऑटोमिक्स</string>
+    <string name="queue_automix_on">ऑटोमिक्स चालू</string>
+    <string name="queue_automix_off">ऑटोमिक्स बंद</string>
+    <string name="queue_continue_playing">जारी रखें</string>
+    <string name="queue_from_source">%1$s से</string>
+    <string name="queue_from_queue">कतार से</string>
+    <string name="queue_from_autoplay">ऑटोप्ले से</string>
+    <string name="queue_from_autoplay_repeat_all">ऑटोप्ले से (कतार दोहराई जा रही है, ऑटोप्ले रुका हुआ है)</string>
+    <string name="queue_from_autoplay_repeat_one">ऑटोप्ले से (ट्रैक दोहराया जा रहा है, मिलते-जुलते संगीत के लिए आगे बढ़ें)</string>
+    <string name="queue_is_empty">कतार खाली है</string>
 </resources>

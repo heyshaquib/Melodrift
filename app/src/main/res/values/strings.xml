@@ -943,4 +943,14 @@
     <string name="haptic_feedback_subtitle">Vibrates on controls and when playback pauses, resumes or changes track.</string>
     <string name="auto_play_on_bluetooth_connection">Auto-play on Bluetooth connection</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Resumes playback when Bluetooth headphones or a speaker connect, unless you paused it yourself</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="keep_screen_on_subtitle">Keeps the screen awake while Now Playing is open; your device timeout stays unchanged</string>
+    <string name="hide_player_handle">Hide player handle</string>
+    <string name="hide_player_handle_subtitle">Removes the dash at the top of the main player</string>
+    <string name="portrait_cover_art">4:3 cover art</string>
+    <string name="customize_home">Customize Home</string>
+    <string name="customize_home_subtitle">Show, hide and reorder sections</string>
+    <string name="home_section_top_picks">Top Picks</string>
+    <string name="reset_to_default">Reset to default</string>
+    <string name="enabled">Enabled</string>
 </resources>

@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">Späte Session</string>
     <string name="home_greeting_night_3">Ruhige Stunden</string>
     <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="queue_shuffle">Zufallswiedergabe</string>
+    <string name="queue_repeat">Wiederholen</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">AutoMix ein</string>
+    <string name="queue_automix_off">AutoMix aus</string>
+    <string name="queue_continue_playing">Weiter abspielen</string>
+    <string name="queue_from_source">Aus %1$s</string>
+    <string name="queue_from_queue">Aus Warteschlange</string>
+    <string name="queue_from_autoplay">Aus AutoPlay</string>
+    <string name="queue_from_autoplay_repeat_all">Aus AutoPlay (Warteschlange wird wiederholt, AutoPlay pausiert)</string>
+    <string name="queue_from_autoplay_repeat_one">Aus AutoPlay (Titel wird wiederholt, für ähnliche Musik überspringen)</string>
+    <string name="queue_is_empty">Warteschlange ist leer</string>
 </resources>

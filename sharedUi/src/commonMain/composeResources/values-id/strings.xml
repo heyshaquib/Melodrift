@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">Sesi larut malam</string>
     <string name="home_greeting_night_3">Jam tenang</string>
     <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="queue_shuffle">Acak</string>
+    <string name="queue_repeat">Ulangi</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">AutoMix aktif</string>
+    <string name="queue_automix_off">AutoMix nonaktif</string>
+    <string name="queue_continue_playing">Lanjut Memutar</string>
+    <string name="queue_from_source">Dari %1$s</string>
+    <string name="queue_from_queue">Dari Antrean</string>
+    <string name="queue_from_autoplay">Dari AutoPlay</string>
+    <string name="queue_from_autoplay_repeat_all">Dari AutoPlay (Antrean diulang, AutoPlay dijeda)</string>
+    <string name="queue_from_autoplay_repeat_one">Dari AutoPlay (Lagu diulang, lewati untuk musik serupa)</string>
+    <string name="queue_is_empty">Antrean Kosong</string>
 </resources>

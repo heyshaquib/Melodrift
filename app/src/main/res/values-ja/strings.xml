@@ -979,4 +979,14 @@
     <string name="haptic_feedback_subtitle">コントロールの操作時や、再生の一時停止・再開・トラック変更時に振動します。</string>
     <string name="auto_play_on_bluetooth_connection">Bluetooth接続時に自動再生</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Bluetoothのヘッドホンやスピーカーが接続されたら再生を再開します（自分で一時停止した場合を除く）</string>
+    <string name="keep_screen_on">画面をオンのままにする</string>
+    <string name="keep_screen_on_subtitle">再生画面を開いている間は画面をオンのままにします。端末のスリープ設定は変わりません</string>
+    <string name="hide_player_handle">プレイヤーのハンドルを隠す</string>
+    <string name="hide_player_handle_subtitle">メインプレイヤー上部のバーを削除します</string>
+    <string name="portrait_cover_art">4:3 カバーアート</string>
+    <string name="customize_home">ホームをカスタマイズ</string>
+    <string name="customize_home_subtitle">セクションの表示・非表示・並べ替え</string>
+    <string name="home_section_top_picks">あなたへのトップピック</string>
+    <string name="reset_to_default">デフォルトに戻す</string>
+    <string name="enabled">有効</string>
 </resources>

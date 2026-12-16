@@ -952,4 +952,14 @@
     <string name="haptic_feedback_subtitle">Rung khi dùng các nút điều khiển và khi phát lại tạm dừng, tiếp tục hoặc chuyển bài.</string>
     <string name="auto_play_on_bluetooth_connection">Tự động phát khi kết nối Bluetooth</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Tiếp tục phát khi tai nghe hoặc loa Bluetooth kết nối, trừ khi bạn tự tạm dừng</string>
+    <string name="keep_screen_on">Giữ màn hình luôn bật</string>
+    <string name="keep_screen_on_subtitle">Giữ màn hình bật khi màn hình Đang phát mở; thời gian chờ của thiết bị không thay đổi</string>
+    <string name="hide_player_handle">Ẩn tay kéo trình phát</string>
+    <string name="hide_player_handle_subtitle">Bỏ gạch ở đầu trình phát chính</string>
+    <string name="portrait_cover_art">Ảnh bìa 4:3</string>
+    <string name="customize_home">Tùy chỉnh Trang chủ</string>
+    <string name="customize_home_subtitle">Hiện, ẩn và sắp xếp lại các mục</string>
+    <string name="home_section_top_picks">Lựa chọn hàng đầu cho bạn</string>
+    <string name="reset_to_default">Đặt lại về mặc định</string>
+    <string name="enabled">Đã bật</string>
 </resources>

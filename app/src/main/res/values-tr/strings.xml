@@ -994,4 +994,14 @@
     <string name="haptic_feedback_subtitle">Kontrollerde ve oynatma duraklatıldığında, devam ettiğinde veya parça değiştiğinde titretir.</string>
     <string name="auto_play_on_bluetooth_connection">Bluetooth bağlanınca otomatik oynat</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Bluetooth kulaklık veya hoparlör bağlandığında çalmayı sürdürür; kendin duraklattıysan sürdürmez</string>
+    <string name="keep_screen_on">Ekranı açık tut</string>
+    <string name="keep_screen_on_subtitle">Şimdi Çalıyor açıkken ekranı açık tutar; cihazınızın ekran zaman aşımı değişmez</string>
+    <string name="hide_player_handle">Oynatıcı tutamacını gizle</string>
+    <string name="hide_player_handle_subtitle">Ana oynatıcının üstündeki çizgiyi kaldırır</string>
+    <string name="portrait_cover_art">4:3 kapak resmi</string>
+    <string name="customize_home">Ana sayfayı özelleştir</string>
+    <string name="customize_home_subtitle">Bölümleri göster, gizle ve yeniden sırala</string>
+    <string name="home_section_top_picks">Sizin için öne çıkanlar</string>
+    <string name="reset_to_default">Varsayılana sıfırla</string>
+    <string name="enabled">Etkin</string>
 </resources>

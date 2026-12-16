@@ -45,6 +45,11 @@ internal class StableSessionPlayer(
 
     /** The player this facade currently forwards to (the active deck's session wrapper). */
     val current: Player get() = delegate
+
+    companion object {
+        /** The service's facade while it runs, for the phone's own UI in the same process. */
+        @Volatile var running: StableSessionPlayer? = null
+    }
     @Volatile private var released = false
 
     /**

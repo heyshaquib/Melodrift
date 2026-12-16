@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">Sessione notturna</string>
     <string name="home_greeting_night_3">Ore tranquille</string>
     <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="queue_shuffle">Casuale</string>
+    <string name="queue_repeat">Ripeti</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">AutoMix attivo</string>
+    <string name="queue_automix_off">AutoMix disattivo</string>
+    <string name="queue_continue_playing">Continua a riprodurre</string>
+    <string name="queue_from_source">Da %1$s</string>
+    <string name="queue_from_queue">Dalla coda</string>
+    <string name="queue_from_autoplay">Da AutoPlay</string>
+    <string name="queue_from_autoplay_repeat_all">Da AutoPlay (Coda in ripetizione, AutoPlay in pausa)</string>
+    <string name="queue_from_autoplay_repeat_one">Da AutoPlay (Brano in ripetizione, salta per musica simile)</string>
+    <string name="queue_is_empty">La coda è vuota</string>
 </resources>

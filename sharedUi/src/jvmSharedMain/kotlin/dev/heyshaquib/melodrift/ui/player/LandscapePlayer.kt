@@ -1,6 +1,5 @@
 package dev.heyshaquib.melodrift.ui.player
 
-import dev.chrisbanes.haze.HazeState
 import dev.heyshaquib.melodrift.sharedui.resources.*
 
 import androidx.compose.animation.Crossfade
@@ -46,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
@@ -249,17 +249,20 @@ internal fun LandscapePlayerLayout(
 
             // The sheet closes from a downward drag anywhere nothing else
             // claims, as it does in portrait; this is only the promise.
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = 8.dp)
-                    .width(38.dp)
-                    .height(5.dp)
-                    .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
-                    .clip(RoundedCornerShape(3.dp))
-                    .additiveChrome(LocalPlayerChrome.current)
-                    .background(chromeWhite(0.70f)),
-            )
+            val hideHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
+            if (!hideHandle) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = 8.dp)
+                        .width(38.dp)
+                        .height(5.dp)
+                        .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
+                        .clip(RoundedCornerShape(3.dp))
+                        .additiveChrome(LocalPlayerChrome.current)
+                        .background(chromeWhite(0.70f)),
+                )
+            }
         }
     }
 }
@@ -465,9 +468,7 @@ internal fun LandscapeCredits(
     /** Null browse id for anyone but the lead credit — see [NowPlayingScreen]. */
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     modifier: Modifier = Modifier,
-    /** Blurred behind the star and ⋯ — see [GlassDiscPair]. */
-    hazeState: HazeState? = null,
-    overlayOpen: () -> Boolean = { false },
+    iconSize: androidx.compose.ui.unit.Dp = 19.dp,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         SlidingSongInfo(
@@ -511,7 +512,7 @@ internal fun LandscapeCredits(
         // Same gate as the portrait player's: no account to like against for a
         // guest — but a local file or a finished download is liked on the
         // device, which needs none.
-        GlassDiscPair(hazeState = hazeState, overlayOpen = overlayOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (song.localUri != null) {
                 val liked = likeStatus == LikeStatus.LIKE
                 CircleGlyph(
@@ -520,8 +521,10 @@ internal fun LandscapeCredits(
                         if (liked) Res.string.remove_from_liked else Res.string.like,
                     ),
                     onClick = onToggleLike,
-                    // Keep the frosted disc matching ⋯ instead of washing it out with ColorDodge.
+                    active = liked,
                     haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
+                    showDisc = false,
+                    iconSize = iconSize,
                 )
                 Spacer(Modifier.width(8.dp))
             }
@@ -530,6 +533,8 @@ internal fun LandscapeCredits(
                 contentDescription = stringResource(Res.string.more),
                 onClick = onOpenMenu,
                 modifier = Modifier.menuAnchor(),
+                showDisc = false,
+                iconSize = iconSize,
             )
         }
     }

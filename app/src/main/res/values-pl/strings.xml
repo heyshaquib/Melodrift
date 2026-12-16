@@ -1067,4 +1067,14 @@
     <string name="haptic_feedback_subtitle">Wibruje podczas korzystania z elementów sterujących oraz gdy odtwarzanie zostaje wstrzymane, wznowione lub zmienia się utwór.</string>
     <string name="auto_play_on_bluetooth_connection">Autoodtwarzanie po połączeniu Bluetooth</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Wznawia odtwarzanie po połączeniu słuchawek lub głośnika Bluetooth, chyba że sam je wstrzymałeś</string>
+    <string name="keep_screen_on">Nie wygaszaj ekranu</string>
+    <string name="keep_screen_on_subtitle">Utrzymuje włączony ekran, gdy otwarty jest ekran odtwarzania; czas wygaszania urządzenia się nie zmienia</string>
+    <string name="hide_player_handle">Ukryj uchwyt odtwarzacza</string>
+    <string name="hide_player_handle_subtitle">Usuwa kreskę u góry głównego odtwarzacza</string>
+    <string name="portrait_cover_art">Okładka 4:3</string>
+    <string name="customize_home">Dostosuj stronę główną</string>
+    <string name="customize_home_subtitle">Pokazuj, ukrywaj i zmieniaj kolejność sekcji</string>
+    <string name="home_section_top_picks">Najlepsze dla Ciebie</string>
+    <string name="reset_to_default">Przywróć domyślne</string>
+    <string name="enabled">Włączone</string>
 </resources>

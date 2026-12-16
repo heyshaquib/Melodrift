@@ -1014,4 +1014,14 @@
     <string name="haptic_feedback_subtitle">Vibra nos controles e quando a reprodução pausa, retoma ou muda de faixa.</string>
     <string name="auto_play_on_bluetooth_connection">Reprodução automática ao conectar Bluetooth</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Retoma a reprodução quando fones ou uma caixa de som Bluetooth se conectam, a menos que você tenha pausado</string>
+    <string name="keep_screen_on">Manter a tela ligada</string>
+    <string name="keep_screen_on_subtitle">Mantém a tela ligada enquanto Tocando agora está aberto; o tempo limite do dispositivo não muda</string>
+    <string name="hide_player_handle">Ocultar alça do player</string>
+    <string name="hide_player_handle_subtitle">Remove o traço no topo do player principal</string>
+    <string name="portrait_cover_art">Capa 4:3</string>
+    <string name="customize_home">Personalizar Início</string>
+    <string name="customize_home_subtitle">Mostrar, ocultar e reordenar secções</string>
+    <string name="home_section_top_picks">As melhores para ti</string>
+    <string name="reset_to_default">Redefinir para o padrão</string>
+    <string name="enabled">Ativado</string>
 </resources>

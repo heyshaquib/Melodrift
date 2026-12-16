@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">심야 세션</string>
     <string name="home_greeting_night_3">조용한 시간</string>
     <string name="home_greeting_named">%2$s 님, %1$s</string>
+    <string name="queue_shuffle">셔플</string>
+    <string name="queue_repeat">반복</string>
+    <string name="queue_automix">자동 믹스</string>
+    <string name="queue_automix_on">자동 믹스 켬</string>
+    <string name="queue_automix_off">자동 믹스 끔</string>
+    <string name="queue_continue_playing">계속 재생</string>
+    <string name="queue_from_source">%1$s에서</string>
+    <string name="queue_from_queue">대기열에서</string>
+    <string name="queue_from_autoplay">자동 재생에서</string>
+    <string name="queue_from_autoplay_repeat_all">자동 재생에서 (대기열 반복 중, 자동 재생 일시정지됨)</string>
+    <string name="queue_from_autoplay_repeat_one">자동 재생에서 (트랙 반복 중, 비슷한 음악을 들으려면 건너뛰기)</string>
+    <string name="queue_is_empty">대기열이 비어 있음</string>
 </resources>

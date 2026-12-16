@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">Phiên nghe đêm khuya</string>
     <string name="home_greeting_night_3">Giờ yên tĩnh</string>
     <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="queue_shuffle">Trộn bài</string>
+    <string name="queue_repeat">Lặp lại</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">Bật AutoMix</string>
+    <string name="queue_automix_off">Tắt AutoMix</string>
+    <string name="queue_continue_playing">Tiếp tục phát</string>
+    <string name="queue_from_source">Từ %1$s</string>
+    <string name="queue_from_queue">Từ Hàng đợi</string>
+    <string name="queue_from_autoplay">Từ Tự động phát</string>
+    <string name="queue_from_autoplay_repeat_all">Từ Tự động phát (Hàng đợi đang lặp lại, Tự động phát tạm dừng)</string>
+    <string name="queue_from_autoplay_repeat_one">Từ Tự động phát (Bài hát đang lặp lại, bỏ qua để nghe nhạc tương tự)</string>
+    <string name="queue_is_empty">Hàng đợi trống</string>
 </resources>

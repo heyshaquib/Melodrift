@@ -59,10 +59,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import dev.heyshaquib.melodrift.data.model.ArtistRef
 import dev.heyshaquib.melodrift.data.model.LikeStatus
 import dev.heyshaquib.melodrift.data.model.ROW_ART_PX
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.artworkAt
+import dev.heyshaquib.melodrift.data.model.openableArtists
 import dev.heyshaquib.melodrift.playback.SleepTimer
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.ui.components.thumbnailBorder
@@ -102,7 +104,12 @@ fun SongActionsMenu(
     onToggleDislike: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onOpenAlbum: (String) -> Unit,
-    onOpenArtist: (String) -> Unit,
+    /**
+     * Every credited artist whose own page can be opened, in byline order —
+     * see [openableArtists]. The host decides whether one artist opens
+     * straight away or a collaboration gets a picker.
+     */
+    onOpenArtist: (List<ArtistRef>) -> Unit,
     modifier: Modifier = Modifier,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     /**
@@ -245,16 +252,18 @@ fun SongActionsMenu(
                 description = song.albumName,
             ) { onOpenAlbum(id) }
         }
-        when (val id = song.artistId) {
-            null -> if (resolvingLinks) {
+        val creditedArtists = song.openableArtists()
+        if (creditedArtists.isEmpty()) {
+            if (resolvingLinks) {
                 LoadingActionRow(SfIcons.Artist, stringResource(R.string.open_artist), palette)
             }
-            else -> ActionRow(
+        } else {
+            ActionRow(
                 SfIcons.Artist,
                 stringResource(R.string.open_artist),
                 accent = palette.accent,
                 description = song.artist.takeIf { it.isNotBlank() },
-            ) { onOpenArtist(id) }
+            ) { onOpenArtist(creditedArtists) }
         }
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
             showingSongInfo = true

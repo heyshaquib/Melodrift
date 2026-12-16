@@ -142,6 +142,8 @@ import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.NerdStats
 import dev.heyshaquib.melodrift.data.TrackLog
 import dev.heyshaquib.melodrift.data.model.BrowseType
+import dev.heyshaquib.melodrift.data.model.HomeLayout
+import dev.heyshaquib.melodrift.data.model.HomeSectionPref
 import dev.heyshaquib.melodrift.data.model.HomeShelf
 import dev.heyshaquib.melodrift.data.model.LikeStatus
 import dev.heyshaquib.melodrift.data.model.PlaybackSourceType
@@ -150,6 +152,7 @@ import dev.heyshaquib.melodrift.data.model.SearchResult
 import dev.heyshaquib.melodrift.data.model.ShelfItem
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.UiState
+import dev.heyshaquib.melodrift.data.model.openableArtists
 import dev.heyshaquib.melodrift.data.model.withoutVideos
 import dev.heyshaquib.melodrift.data.model.UserPlaylist
 import dev.heyshaquib.melodrift.data.model.toSong
@@ -209,6 +212,8 @@ import dev.heyshaquib.melodrift.playback.toMediaItem
 import dev.heyshaquib.melodrift.playback.toSong
 import dev.heyshaquib.melodrift.playback.toggleAutoplay
 import dev.heyshaquib.melodrift.playback.toggleShuffle
+import dev.heyshaquib.melodrift.playback.audio.bitperfect.BitPerfectOutput
+import dev.heyshaquib.melodrift.ui.components.ArtistPickerDialog
 import dev.heyshaquib.melodrift.ui.components.BrowseActionsMenu
 import dev.heyshaquib.melodrift.ui.components.BrowseTarget
 import dev.heyshaquib.melodrift.ui.components.ConfirmationAlert
@@ -255,6 +260,7 @@ import dev.heyshaquib.melodrift.ui.components.optimizedHazeEffect
 import dev.heyshaquib.melodrift.ui.components.topBarContentPadding
 import dev.heyshaquib.melodrift.ui.components.topBarHeight
 import dev.heyshaquib.melodrift.ui.components.AppLanguageDialog
+import dev.heyshaquib.melodrift.ui.components.HomeLayoutDialog
 import dev.heyshaquib.melodrift.ui.icons.MelodriftIcons
 import androidx.media3.common.Player
 import dev.heyshaquib.melodrift.data.OfflinePlaylists
@@ -270,6 +276,7 @@ import dev.heyshaquib.melodrift.ui.profile.ProfileEditScreen
 import dev.heyshaquib.melodrift.ui.profile.ProfileScreen
 import dev.heyshaquib.melodrift.ui.profile.ProfileShareScreen
 import dev.heyshaquib.melodrift.ui.player.NowPlayingScreen
+import dev.heyshaquib.melodrift.ui.player.QueueAutoMixPill
 import dev.heyshaquib.melodrift.ui.player.rememberMiniAutoMixArtwork
 import dev.heyshaquib.melodrift.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
@@ -317,6 +324,7 @@ import dev.heyshaquib.melodrift.data.settings.LocalMusicSort
 import dev.heyshaquib.melodrift.ui.screens.HomeScreen
 import dev.heyshaquib.melodrift.ui.screens.LibraryGridPage
 import dev.heyshaquib.melodrift.ui.screens.SearchScreen
+import dev.heyshaquib.melodrift.ui.screens.localizeShelfTitle
 import dev.heyshaquib.melodrift.ui.screens.library.AlbumsMoreMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.library.AlbumsSortMenuOverlay
 import dev.heyshaquib.melodrift.ui.screens.MadeForYouMoreMenuOverlay
@@ -643,6 +651,7 @@ private fun MelodriftApp(
     var confirmBitPerfect by remember { mutableStateOf<BitPerfectMode?>(null) }
     var confirmFixedVolume by remember { mutableStateOf(false) }
     var librarySortMenuOpen by remember { mutableStateOf(false) }
+    var showHomeLayoutEditor by remember { mutableStateOf(false) }
     var showAppLanguage by remember { mutableStateOf(false) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -710,6 +719,10 @@ private fun MelodriftApp(
     // Separate from [songActions] so the menu can close behind it — the picker
     // is the next step, not a second sheet stacked on the first.
     var playlistTarget by remember { mutableStateOf<Song?>(null) }
+    // Which credited artist of a collaboration to open, or null when the picker
+    // is closed. Separate from [songActions] for the same reason as
+    // [playlistTarget]: the menu closes behind the picker it hands over to.
+    var artistPickerTarget by remember { mutableStateOf<Song?>(null) }
     // The album whose complete track list is being added to selected playlists.
     var albumPlaylistTarget by remember { mutableStateOf<BrowseTarget?>(null) }
     var queuePlaylistSongs by remember { mutableStateOf<List<Song>?>(null) }
@@ -799,6 +812,7 @@ private fun MelodriftApp(
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
+    val homeLayout by AppSettings.homeLayout.collectAsStateWithLifecycle()
     // Only what Home draws: Top Picks reads the unfiltered feed from the view model.
     val visibleHomeState = remember(homeState, hideHomeVideos) {
         val loaded = homeState as? UiState.Success
@@ -1821,6 +1835,8 @@ private fun MelodriftApp(
             hasPrevious = player.hasPrevious,
             hasNext = player.hasNext,
             repeatMode = player.repeatMode,
+            queueRepeatMode = player.queueRepeatMode,
+            queuePresentationPending = player.queuePresentationPending,
             shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
             likeStatus = likeStatusOf(song),
@@ -1850,6 +1866,20 @@ private fun MelodriftApp(
                 // PlaybackService owns the setting and queue extension so
                 // this path and the notification use exactly one loader.
                 controller?.toggleAutoplay()
+            },
+            queueAutoMixControl = { pillModifier ->
+                val autoMix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+                val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
+                QueueAutoMixPill(
+                    checked = autoMix,
+                    enabled = !bitPerfectReady,
+                    onToggle = {
+                        if (!BitPerfectOutput.ready.value) {
+                            AppSettings.setSmartFadeEnabled(!AppSettings.smartFadeEnabled.value)
+                        }
+                    },
+                    modifier = pillModifier,
+                )
             },
             onJumpTo = { index ->
                 controller?.let { c ->
@@ -2617,6 +2647,7 @@ private fun MelodriftApp(
                                 },
                                 onAppLanguage = { showAppLanguage = true },
                                 onOpenAbout = { navigator.push(AppRoute.SettingsAbout) },
+                                onCustomizeHome = { showHomeLayoutEditor = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
                                 contentPadding = settingsPadding,
@@ -2864,6 +2895,7 @@ private fun MelodriftApp(
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
+                                homeLayout = homeLayout,
                                 onTopPickLongPress = { pick, cardTitle ->
                                     val songs = viewModel.songsForTopPick(pick)
                                     val browseId = pick.browseId
@@ -3814,8 +3846,21 @@ private fun MelodriftApp(
                         BrowseType.ALBUM,
                     )
                 },
-                onOpenArtist = { id ->
-                    openPage(id, song.artist, context.getString(R.string.artist), BrowseType.ARTIST)
+                onOpenArtist = { credited ->
+                    // One credit has one page; a collaboration has one per
+                    // name, and the menu row alone cannot say which was meant.
+                    // Hand the whole list to a picker rather than opening the
+                    // lead and leaving the rest unreachable.
+                    if (credited.size > 1) {
+                        songActions = null
+                        artistPickerTarget = song
+                    } else {
+                        credited.firstOrNull()?.let { only ->
+                            only.browseId?.let { id ->
+                                openPage(id, only.name, context.getString(R.string.artist), BrowseType.ARTIST)
+                            }
+                        }
+                    }
                 },
                 resolvingLinks = false,
                 showSleepTimer = fromPlayer && !fromQueue,
@@ -3947,6 +3992,14 @@ private fun MelodriftApp(
                 // scroll from taking the next touch meant for that list.
                 // See [PlayerSheetMotion.attachWindow].
                 val sheetWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+                val playerView = LocalView.current
+                val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
+                if (keepScreenOn) {
+                    DisposableEffect(playerView) {
+                        playerView.keepScreenOn = true
+                        onDispose { playerView.keepScreenOn = false }
+                    }
+                }
                 // The player's window holds focus while it is up, so the volume
                 // keys reach it rather than the activity.
                 DacVolumeKeys()
@@ -4177,6 +4230,37 @@ private fun MelodriftApp(
                     onDismiss = { finish(false) },
                 )
             }
+        }
+
+        if (showHomeLayoutEditor) {
+            HomeLayoutEditorHost(
+                state = visibleHomeState,
+                includeTopPicks = !hideTopPicks,
+                hazeState = hazeState,
+                onDismiss = { showHomeLayoutEditor = false },
+            )
+        }
+
+        // ---- Pick which credited artist to open ----
+        artistPickerTarget?.let { target ->
+            ArtistPickerDialog(
+                song = target,
+                artists = target.openableArtists(),
+                onDismiss = { artistPickerTarget = null },
+                onPick = { artist ->
+                    artistPickerTarget = null
+                    artist.browseId?.let { id ->
+                        dismissPlayer()
+                        viewModel.openDetail(
+                            browseId = id,
+                            title = artist.name,
+                            subtitle = context.getString(R.string.artist),
+                            thumbnailUrl = null,
+                            type = BrowseType.ARTIST,
+                        )
+                    }
+                },
+            )
         }
 
         // ---- Add to playlist / new playlist ----
@@ -5140,3 +5224,49 @@ private suspend fun LazyListState.scrollToTopEased() {
 
 /** Safely converts a nullable Float to non-null, defaulting to 0f for null. */
 private fun Float?.orZero(): Float = this ?: 0f
+
+/**
+ * [HomeLayoutDialog] with the rows it edits, worked out only while it is open.
+ *
+ * Its own composable rather than inline in [MelodriftApp], which sits near the
+ * JVM's 64 KB method-size limit.
+ */
+@Composable
+private fun HomeLayoutEditorHost(
+    state: UiState<List<HomeShelf>>,
+    includeTopPicks: Boolean,
+    hazeState: HazeState,
+    onDismiss: () -> Unit,
+) {
+    val topPicksTitle = stringResource(R.string.home_section_top_picks)
+    val localizedTitles = (state as? UiState.Success)?.data.orEmpty().associate { shelf ->
+        shelf.title to localizeShelfTitle(shelf.title)
+    }
+    val sections = remember(state, includeTopPicks, topPicksTitle, localizedTitles) {
+        homeSectionsFor(
+            state = state,
+            topPicksTitle = topPicksTitle,
+            localizedTitles = localizedTitles,
+            includeTopPicks = includeTopPicks,
+        )
+    }
+    BackHandler(onBack = onDismiss)
+    HomeLayoutDialog(sections = sections, hazeState = hazeState, onDismiss = onDismiss)
+}
+
+/**
+ * The Home rows as the feed would draw them, for [HomeLayoutDialog].
+ */
+private fun homeSectionsFor(
+    state: UiState<List<HomeShelf>>,
+    topPicksTitle: String,
+    localizedTitles: Map<String, String>,
+    includeTopPicks: Boolean,
+): List<HomeSectionPref> = buildList {
+    if (includeTopPicks) add(HomeSectionPref(HomeLayout.TOP_PICKS, topPicksTitle))
+    val shelves = (state as? UiState.Success)?.data.orEmpty()
+    shelves.forEach { shelf ->
+        val key = HomeLayout.keyForShelf(shelf.title, "Recents")
+        add(HomeSectionPref(key, localizedTitles[shelf.title] ?: shelf.title))
+    }
+}.distinctBy { it.key }

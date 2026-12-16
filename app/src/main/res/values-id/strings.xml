@@ -979,4 +979,14 @@
     <string name="haptic_feedback_subtitle">Bergetar pada kontrol dan saat pemutaran dijeda, dilanjutkan, atau berganti lagu.</string>
     <string name="auto_play_on_bluetooth_connection">Putar otomatis saat Bluetooth tersambung</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Melanjutkan pemutaran saat headphone atau speaker Bluetooth tersambung, kecuali Anda menjedanya sendiri</string>
+    <string name="keep_screen_on">Biarkan layar menyala</string>
+    <string name="keep_screen_on_subtitle">Menjaga layar tetap menyala selama Sedang Diputar terbuka; batas waktu layar perangkat tidak berubah</string>
+    <string name="hide_player_handle">Sembunyikan pegangan pemutar</string>
+    <string name="hide_player_handle_subtitle">Menghapus garis di bagian atas pemutar utama</string>
+    <string name="portrait_cover_art">Sampul 4:3</string>
+    <string name="customize_home">Sesuaikan Beranda</string>
+    <string name="customize_home_subtitle">Tampilkan, sembunyikan, dan atur ulang bagian</string>
+    <string name="home_section_top_picks">Pilihan Teratas untuk Anda</string>
+    <string name="reset_to_default">Setel ulang ke default</string>
+    <string name="enabled">Aktif</string>
 </resources>

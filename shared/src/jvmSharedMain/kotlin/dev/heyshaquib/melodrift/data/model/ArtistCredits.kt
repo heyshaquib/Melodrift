@@ -371,3 +371,30 @@ val CreditJoiner = JOINER
  * seeing it twice says which.
  */
 private const val JOINER_WORD_SIGHTINGS = 2
+
+/**
+ * Distinct credited artists on this song that have a navigable page, in the
+ * order the byline lists them.
+ *
+ * A row often carries no [artists] list at all and only sets [artistId]; in that
+ * case the lead artist alone is returned under the song's [Song.artist] credit.
+ * When both are present, aliases and diacritic variants are collapsed via
+ * [normalizedArtistName] so the same artist is not offered twice.
+ */
+fun Song.openableArtists(): List<ArtistRef> {
+    val out = LinkedHashMap<String, ArtistRef>()
+    val names = HashSet<String>()
+
+    fun add(name: String, browseId: String?) {
+        val id = browseId?.takeIf { it.isNotBlank() } ?: return
+        val key = normalizedArtistName(name).ifEmpty { id }
+        if (out.containsKey(id) || !names.add(key)) return
+        out[id] = ArtistRef(name = name, browseId = id)
+    }
+
+    artists.forEach { add(it.name, it.browseId) }
+    // The lead is often the only credit a row states, and the only one with a
+    // channel. It comes last so a complete credit list keeps its own order.
+    artistId?.let { add(artist, it) }
+    return out.values.toList()
+}

@@ -257,4 +257,16 @@
     <string name="home_greeting_night_2">Ночная сессия</string>
     <string name="home_greeting_night_3">Тихие часы</string>
     <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="queue_shuffle">Перемешать</string>
+    <string name="queue_repeat">Повтор</string>
+    <string name="queue_automix">Автомикс</string>
+    <string name="queue_automix_on">Автомикс включён</string>
+    <string name="queue_automix_off">Автомикс выключен</string>
+    <string name="queue_continue_playing">Продолжить воспроизведение</string>
+    <string name="queue_from_source">Из «%1$s»</string>
+    <string name="queue_from_queue">Из очереди</string>
+    <string name="queue_from_autoplay">Из автовоспроизведения</string>
+    <string name="queue_from_autoplay_repeat_all">Из автовоспроизведения (Очередь повторяется, автовоспроизведение на паузе)</string>
+    <string name="queue_from_autoplay_repeat_one">Из автовоспроизведения (Трек повторяется, пропустите для похожей музыки)</string>
+    <string name="queue_is_empty">Очередь пуста</string>
 </resources>

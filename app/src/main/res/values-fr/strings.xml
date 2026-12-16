@@ -1013,4 +1013,14 @@
     <string name="haptic_feedback_subtitle">Vibre avec les commandes et lorsque la lecture est mise en pause, reprend ou change de piste.</string>
     <string name="auto_play_on_bluetooth_connection">Lecture auto à la connexion Bluetooth</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Reprend la lecture quand un casque ou une enceinte Bluetooth se connecte, sauf si vous l\'avez mise en pause vous-même</string>
+    <string name="keep_screen_on">Garder l\'écran allumé</string>
+    <string name="keep_screen_on_subtitle">Garde l\'écran allumé tant que la lecture en cours est ouverte ; la mise en veille de l\'appareil reste inchangée</string>
+    <string name="hide_player_handle">Masquer la poignée du lecteur</string>
+    <string name="hide_player_handle_subtitle">Retire le trait en haut du lecteur principal</string>
+    <string name="portrait_cover_art">Pochette 4:3</string>
+    <string name="customize_home">Personnaliser l\'accueil</string>
+    <string name="customize_home_subtitle">Afficher, masquer et réorganiser les sections</string>
+    <string name="home_section_top_picks">Sélections du moment</string>
+    <string name="reset_to_default">Réinitialiser par défaut</string>
+    <string name="enabled">Activé</string>
 </resources>
