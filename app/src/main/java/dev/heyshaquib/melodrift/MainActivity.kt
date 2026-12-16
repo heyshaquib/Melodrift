@@ -30,6 +30,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -3307,7 +3308,11 @@ private fun MelodriftApp(
                             if (libraryRootVisible) {
                                 AnimatedContent(
                                     targetState = editingLibrarySections,
-                                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+                                    contentAlignment = Alignment.CenterEnd,
+                                    transitionSpec = {
+                                        (fadeIn(tween(150)) togetherWith fadeOut(tween(150)))
+                                            .using(SizeTransform(clip = false))
+                                    },
                                     label = "library_topbar_actions",
                                 ) { editing ->
                                     if (editing) {

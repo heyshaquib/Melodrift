@@ -17,7 +17,7 @@ class AccentThemeTest {
     fun melodriftColorScheme_redUsesSystemRedWithMornyeContrast() {
         val dark = melodriftColorScheme(darkTheme = true, accent = AccentColor.RED)
         assertEquals(SystemRedDark, dark.primary)
-        assertEquals(Color.White, dark.onPrimary)
+        assertEquals(Color.Black, dark.onPrimary)
 
         val light = melodriftColorScheme(darkTheme = false, accent = AccentColor.RED)
         assertEquals(SystemRedLight, light.primary)

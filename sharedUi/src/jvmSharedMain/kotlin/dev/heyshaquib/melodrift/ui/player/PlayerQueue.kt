@@ -153,6 +153,9 @@ internal fun keepScrollInList(listState: LazyListState) = object : NestedScrollC
  */
 private val QUEUE_ROW_MOTION = tween<IntOffset>(durationMillis = 200, easing = FastOutSlowInEasing)
 
+/** Half of the 6.dp vertical separation kept outside each track row's rounded card bounds. */
+private val QUEUE_ROW_OUTER_VERTICAL_PADDING = 3.dp
+
 /** Softens the list where it meets the header and the scrubber. */
 internal fun Modifier.fadingEdges(bottomInset: Dp = 0.dp): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
@@ -543,12 +546,19 @@ internal fun InlineQueue(
                 .fillMaxWidth()
                 .bleedHorizontally(PLAYER_GUTTER),
         ) {
+            val selectionFooterGap = QUEUE_ROW_OUTER_VERTICAL_PADDING * 2
+            val selectionFooterPadding = if (selectionState.active) {
+                footerHeight + playerDeckInset + selectionFooterGap
+            } else {
+                0.dp
+            }
             LazyColumn(
                 state = listState,
                 // Keep queue content at its scroll bounds without a separate elastic translation.
                 overscrollEffect = null,
                 modifier = (if (collapsePlayerOnScroll) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-                    .fadingEdges(bottomInset = playerDeckInset)
+                    .padding(bottom = selectionFooterPadding)
+                    .fadingEdges(bottomInset = if (selectionState.active) 0.dp else playerDeckInset)
                     .then(
                         if (!reduceDynamicBlur) {
                             // Composite queue rows above the sibling player artwork.
@@ -559,7 +569,11 @@ internal fun InlineQueue(
                     // drag on itself and slides the whole player away.
                     .nestedScroll(keepScroll)
                     .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),
-                contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = footerHeight + playerDeckInset),
+                contentPadding = PaddingValues(
+                    start = PLAYER_GUTTER,
+                    end = PLAYER_GUTTER,
+                    bottom = if (selectionState.active) 0.dp else footerHeight + playerDeckInset,
+                ),
             ) {
                 queueHeadingItem(
                     "header-history", tracks.history.isNotEmpty(), reduceAnimation,
@@ -656,7 +670,9 @@ internal fun InlineQueue(
                         onClick = {},
                         draggable = true,
                         lifted = true,
-                        modifier = Modifier.offset { IntOffset(0, drag.heldTop.roundToInt()) },
+                        modifier = Modifier
+                            .offset { IntOffset(0, drag.heldTop.roundToInt()) }
+                            .padding(vertical = QUEUE_ROW_OUTER_VERTICAL_PADDING),
                     )
                 }
             }
@@ -752,7 +768,7 @@ private fun SwipeableQueueRow(
             onClick = { selection.toggle(track) },
             locked = locked || selection.busy,
             selectionChecked = selection.isSelected(track),
-            modifier = modifier,
+            modifier = modifier.padding(vertical = QUEUE_ROW_OUTER_VERTICAL_PADDING),
         )
         return
     }
@@ -763,6 +779,7 @@ private fun SwipeableQueueRow(
         canCommit = canCommitSwipe,
         onCommit = commitSwipe,
         modifier = modifier,
+        outerVerticalPadding = QUEUE_ROW_OUTER_VERTICAL_PADDING,
     ) { interactive ->
         // The handle survives ordinary recomposition; swipe visibility also
         // gates its detector. Its callbacks read live gates, not captured ones.

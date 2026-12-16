@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +72,7 @@ internal fun QueueSwipeRow(
     canCommit: (QueueTrack, QueueSwipeAction) -> Boolean,
     onCommit: suspend (QueueTrack, QueueSwipeAction) -> Boolean,
     modifier: Modifier = Modifier,
+    outerVerticalPadding: Dp = 0.dp,
     content: @Composable (interactive: Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -202,84 +204,97 @@ internal fun QueueSwipeRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // Clip outside the measuring modifier: its reported (collapsing)
-            // height, not the child's unchanged natural height, is the viewport.
-            .clip(RoundedCornerShape(8.dp))
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
-                // One invisible pixel keeps a collapsed first-visible lazy item
-                // alive while its asynchronous command/arrival is outstanding.
                 val visibleFraction = if (committing) height.value else 1f
-                val collapsedHeight = (placeable.height * visibleFraction).roundToInt()
-                layout(placeable.width, collapsedHeight.coerceAtLeast(if (committing) 1 else 0)) {
-                    placeable.place(0, 0)
+                val scaledGap = (outerVerticalPadding.roundToPx() * visibleFraction).roundToInt()
+                layout(placeable.width, placeable.height + scaledGap * 2) {
+                    placeable.place(0, scaledGap)
                 }
-            }
-            .onSizeChanged { width = it.width.toFloat() }
-            .semantics {
-                customActions = buildList {
-                    if (enabled) add(accessibilityAction(removeLabel, QueueSwipeAction.REMOVE))
-                    if (enabled) add(accessibilityAction(queueLabel, QueueSwipeAction.QUEUE))
-                }
-            }
-            .pointerInput(track.key, enabled, committing, ltr) {
-                if (!enabled || committing) return@pointerInput
-                // Main-pass horizontal slop yields to the existing child handle's
-                // consumed drag, vertical list scrolling and long-press consumption.
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        ++releaseId
-                        releaseJob?.cancel()
-                        gestureTrack = currentTrack
-                        dragging = true
-                        settling = false
-                        armed = false
-                    },
-                    onDragEnd = { release(cancelled = false) },
-                    onDragCancel = { release(cancelled = true) },
-                    onHorizontalDrag = { _, amount ->
-                        offset = (offset + amount).coerceIn(-width, width)
-                        val eligible = currentCanCommit(gestureTrack, actionAt(offset))
-                        val pastThreshold = width > 0f && abs(offset) >= width * 0.45f && eligible
-                        if (pastThreshold && !armed) {
-                            haptics.play(Haptic.Tick)
-                            armed = true
-                        } else if (!eligible || abs(offset) < width * 0.36f) {
-                            armed = false
-                        }
-                    },
-                )
             },
     ) {
         Box(
             modifier = Modifier
-                .matchParentSize()
-                .drawWithContent {
-                    if (offset > 0f) {
-                        clipRect(right = offset) { this@drawWithContent.drawContent() }
-                    } else if (offset < 0f) {
-                        clipRect(left = size.width + offset) { this@drawWithContent.drawContent() }
+                .fillMaxWidth()
+                // Clip outside the measuring modifier: its reported (collapsing)
+                // height, not the child's unchanged natural height, is the viewport.
+                .clip(RoundedCornerShape(8.dp))
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    // One invisible pixel keeps a collapsed first-visible lazy item
+                    // alive while its asynchronous command/arrival is outstanding.
+                    val visibleFraction = if (committing) height.value else 1f
+                    val collapsedHeight = (placeable.height * visibleFraction).roundToInt()
+                    layout(placeable.width, collapsedHeight.coerceAtLeast(if (committing) 1 else 0)) {
+                        placeable.place(0, 0)
                     }
                 }
-                .background(tint.copy(alpha = 0.22f))
-                .padding(horizontal = 20.dp),
-            contentAlignment = if (action == QueueSwipeAction.REMOVE) Alignment.CenterEnd else Alignment.CenterStart,
+                .onSizeChanged { width = it.width.toFloat() }
+                .semantics {
+                    customActions = buildList {
+                        if (enabled) add(accessibilityAction(removeLabel, QueueSwipeAction.REMOVE))
+                        if (enabled) add(accessibilityAction(queueLabel, QueueSwipeAction.QUEUE))
+                    }
+                }
+                .pointerInput(track.key, enabled, committing, ltr) {
+                    if (!enabled || committing) return@pointerInput
+                    // Main-pass horizontal slop yields to the existing child handle's
+                    // consumed drag, vertical list scrolling and long-press consumption.
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            ++releaseId
+                            releaseJob?.cancel()
+                            gestureTrack = currentTrack
+                            dragging = true
+                            settling = false
+                            armed = false
+                        },
+                        onDragEnd = { release(cancelled = false) },
+                        onDragCancel = { release(cancelled = true) },
+                        onHorizontalDrag = { _, amount ->
+                            offset = (offset + amount).coerceIn(-width, width)
+                            val eligible = currentCanCommit(gestureTrack, actionAt(offset))
+                            val pastThreshold = width > 0f && abs(offset) >= width * 0.45f && eligible
+                            if (pastThreshold && !armed) {
+                                haptics.play(Haptic.Tick)
+                                armed = true
+                            } else if (!eligible || abs(offset) < width * 0.36f) {
+                                armed = false
+                            }
+                        },
+                    )
+                },
         ) {
-            Icon(
-                imageVector = if (action == QueueSwipeAction.REMOVE) Icons.Rounded.Delete else Icons.AutoMirrored.Rounded.PlaylistAdd,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        Box(Modifier.graphicsLayer {
-            translationX = offset
-            alpha = if (committing) arrival.value else 1f
-        }) {
-            // Swipe availability is not row availability: disabled/prewarmed
-            // panes and another handle drag must not suppress baseline taps or
-            // menus. The original row still owns its locked-control semantics.
-            content(!dragging && !committing && !settling)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        if (offset > 0f) {
+                            clipRect(right = offset) { this@drawWithContent.drawContent() }
+                        } else if (offset < 0f) {
+                            clipRect(left = size.width + offset) { this@drawWithContent.drawContent() }
+                        }
+                    }
+                    .background(tint.copy(alpha = 0.22f))
+                    .padding(horizontal = 20.dp),
+                contentAlignment = if (action == QueueSwipeAction.REMOVE) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Icon(
+                    imageVector = if (action == QueueSwipeAction.REMOVE) Icons.Rounded.Delete else Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Box(Modifier.graphicsLayer {
+                translationX = offset
+                alpha = if (committing) arrival.value else 1f
+            }) {
+                // Swipe availability is not row availability: disabled/prewarmed
+                // panes and another handle drag must not suppress baseline taps or
+                // menus. The original row still owns its locked-control semantics.
+                content(!dragging && !committing && !settling)
+            }
         }
     }
 }
