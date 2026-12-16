@@ -5,7 +5,6 @@ import dev.heyshaquib.melodrift.data.DebugLog as Log
 import dev.heyshaquib.melodrift.data.LocalGroups
 import dev.heyshaquib.melodrift.data.OfflinePlaylist
 import dev.heyshaquib.melodrift.data.OfflinePlaylists
-import dev.heyshaquib.melodrift.data.model.ArtistRef
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.durationMillis
 import kotlinx.coroutines.CoroutineScope
@@ -156,13 +155,11 @@ object LocalIndexStore {
         }
 
     fun TrackEntity.toSong(): Song {
-        val artists = LocalGroups.splitArtistNames(artist).map { ArtistRef(name = it) }
+        val artists = LocalGroups.artistRefs(artist)
         val albumBrowseId = albumName?.takeIf { it.isNotBlank() }?.let {
             LocalGroups.albumPageId("local:all", it)
         }
-        val leadArtistId = artists.firstOrNull()?.name?.let {
-            LocalGroups.artistPageId("local:all", it)
-        }
+        val leadArtistId = artists.firstOrNull()?.browseId
         return Song(
             videoId = trackKey,
             title = title,
@@ -613,12 +610,19 @@ object LocalIndexStore {
         val grouped = db.playlistDao().getAllPlaylistTracks().groupBy { it.playlistId }
         return entities.map { entity ->
             val songs = grouped[entity.id].orEmpty().sortedBy { it.position }.map { row ->
+                val artists = LocalGroups.artistRefs(row.artist)
+                val albumBrowseId = row.albumName?.takeIf { it.isNotBlank() }?.let {
+                    LocalGroups.albumPageId("local:all", it)
+                }
                 Song(
                     videoId = row.trackKey,
                     title = row.title,
                     artist = row.artist,
                     thumbnailUrl = row.thumbnailUrl,
                     durationText = row.durationText,
+                    artistId = artists.firstOrNull()?.browseId,
+                    artists = artists,
+                    albumId = albumBrowseId,
                     albumName = row.albumName,
                     localUri = row.trackKey,
                     localPath = row.localPath,

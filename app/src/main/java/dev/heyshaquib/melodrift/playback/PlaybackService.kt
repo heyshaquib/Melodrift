@@ -4803,13 +4803,23 @@ class PlaybackService : MediaLibraryService() {
                 )
                 MEDIA_RECENTLY_PLAYED_ID -> {
                     val recents = ListeningStats.recentTrackStats(MAX_AUTO_PAGE_SIZE).mapNotNull { stat ->
-                        LocalIndexStore.resolveSong(stat.trackKey) ?: Song(
-                            videoId = stat.trackKey,
-                            title = stat.title,
-                            artist = stat.artist,
-                            thumbnailUrl = null,
-                            localUri = stat.trackKey.takeIf { it.startsWith("content://") || it.startsWith("file://") },
-                        )
+                        LocalIndexStore.resolveSong(stat.trackKey) ?: run {
+                            val localUri = stat.trackKey.takeIf { it.startsWith("content://") || it.startsWith("file://") }
+                            val localArtists = if (localUri != null) {
+                                dev.heyshaquib.melodrift.data.LocalGroups.artistRefs(stat.artist)
+                            } else {
+                                emptyList()
+                            }
+                            Song(
+                                videoId = stat.trackKey,
+                                title = stat.title,
+                                artist = stat.artist,
+                                thumbnailUrl = null,
+                                artistId = localArtists.firstOrNull()?.browseId,
+                                artists = localArtists,
+                                localUri = localUri,
+                            )
+                        }
                     }
                     recents.forEach { songCache[it.videoId] = it }
                     if (recents.isNotEmpty()) {

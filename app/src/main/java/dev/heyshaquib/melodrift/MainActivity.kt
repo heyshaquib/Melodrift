@@ -2575,18 +2575,27 @@ private fun MelodriftApp(
                                     },
                                     onPlayTrack = { track ->
                                         val song = dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.resolveSong(track.trackKey)
-                                            ?: Song(
-                                                videoId = track.trackKey,
-                                                title = track.title,
-                                                artist = track.artist,
-                                                thumbnailUrl = track.artworkUrl,
-                                                artistId = track.artistId,
-                                                albumId = track.albumId,
-                                                albumName = track.album,
-                                                localUri = track.trackKey.takeIf {
+                                            ?: run {
+                                                val localUri = track.trackKey.takeIf {
                                                     it.startsWith("content://") || it.startsWith("file://")
-                                                },
-                                            )
+                                                }
+                                                val localArtists = if (localUri != null) {
+                                                    dev.heyshaquib.melodrift.data.LocalGroups.artistRefs(track.artist)
+                                                } else {
+                                                    emptyList()
+                                                }
+                                                Song(
+                                                    videoId = track.trackKey,
+                                                    title = track.title,
+                                                    artist = track.artist,
+                                                    thumbnailUrl = track.artworkUrl,
+                                                    artistId = track.artistId ?: localArtists.firstOrNull()?.browseId,
+                                                    artists = localArtists,
+                                                    albumId = track.albumId,
+                                                    albumName = track.album,
+                                                    localUri = localUri,
+                                                )
+                                            }
                                         playRadio(
                                             song,
                                             QueueSource(

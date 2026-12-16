@@ -126,7 +126,7 @@
     <string name="miscellaneous">Övrigt</string>
     <string name="crossfade">Övertoning</string>
     <string name="crossfade_subtitle">Blandar ett spår in i nästa</string>
-    <string name="automix">Automix [BETA]</string>
+    <string name="automix">Automix</string>
     <string name="automix_art_transition">Övergång mellan omslag</string>
     <string name="automix_art_transition_subtitle">Tonar mjukt över omslagsbilden mellan spår under AutoMix.</string>
     <string name="automix_mini_art_transition">Omslagsövergång i minispelaren</string>

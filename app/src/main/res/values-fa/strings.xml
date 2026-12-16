@@ -126,7 +126,7 @@
     <string name="miscellaneous">سایر</string>
     <string name="crossfade">محو تدریجی (Crossfade)</string>
     <string name="crossfade_subtitle">یک قطعه را نرم به قطعهٔ بعدی پیوند می‌دهد</string>
-    <string name="automix">اتومیکس [آزمایشی]</string>
+    <string name="automix">اتومیکس</string>
     <string name="automix_art_transition">گذار تصویر جلد</string>
     <string name="automix_art_transition_subtitle">در طول اتومیکس تصویر جلد بین قطعات را به‌نرمی محو و جایگزین می‌کند.</string>
     <string name="automix_mini_art_transition">گذار جلد در پخش‌کنندهٔ کوچک</string>

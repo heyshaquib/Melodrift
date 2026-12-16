@@ -210,21 +210,25 @@ object OfflinePlaylists {
      * up on its way through the player are left behind: they describe where it
      * was played from last, not the file.
      */
-    private fun Song.stored(): Song = Song(
-        videoId = videoId,
-        title = title,
-        artist = artist,
-        thumbnailUrl = thumbnailUrl,
-        durationText = durationText,
-        artistId = artistId,
-        albumId = albumId,
-        albumName = albumName,
-        localUri = localUri,
-        localPath = localPath,
-        localDateAddedSeconds = localDateAddedSeconds,
-        localDateModifiedSeconds = localDateModifiedSeconds,
-        trackNumber = trackNumber,
-    )
+    private fun Song.stored(): Song {
+        val localArtists = LocalGroups.artistRefs(artist)
+        return Song(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            thumbnailUrl = thumbnailUrl,
+            durationText = durationText,
+            artistId = artistId ?: localArtists.firstOrNull()?.browseId,
+            artists = artists.ifEmpty { localArtists },
+            albumId = albumId ?: albumName?.takeIf { it.isNotBlank() }?.let { LocalGroups.albumPageId("local:all", it) },
+            albumName = albumName,
+            localUri = localUri,
+            localPath = localPath,
+            localDateAddedSeconds = localDateAddedSeconds,
+            localDateModifiedSeconds = localDateModifiedSeconds,
+            trackNumber = trackNumber,
+        )
+    }
 
     private fun load(): List<OfflinePlaylist> {
         val raw = prefs.getString(KEY_PLAYLISTS, null) ?: return emptyList()
@@ -283,15 +287,19 @@ object OfflinePlaylists {
     private fun songFrom(obj: JSONObject): Song? {
         fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
         val uri = obj.text("localUri") ?: return null
+        val artistStr = obj.optString("artist")
+        val albumNameStr = obj.text("albumName")
+        val localArtists = LocalGroups.artistRefs(artistStr)
         return Song(
             videoId = obj.text("videoId") ?: uri,
             title = obj.optString("title"),
-            artist = obj.optString("artist"),
+            artist = artistStr,
             thumbnailUrl = obj.text("thumbnailUrl"),
             durationText = obj.text("durationText"),
-            artistId = obj.text("artistId"),
-            albumId = obj.text("albumId"),
-            albumName = obj.text("albumName"),
+            artistId = obj.text("artistId") ?: localArtists.firstOrNull()?.browseId,
+            artists = localArtists,
+            albumId = obj.text("albumId") ?: albumNameStr?.let { LocalGroups.albumPageId("local:all", it) },
+            albumName = albumNameStr,
             localUri = uri,
             localPath = obj.text("localPath"),
             localDateAddedSeconds = if (obj.has("added")) obj.getLong("added") else null,

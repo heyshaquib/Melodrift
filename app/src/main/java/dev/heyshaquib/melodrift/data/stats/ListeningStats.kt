@@ -2,6 +2,7 @@ package dev.heyshaquib.melodrift.data.stats
 
 import android.content.Context
 import android.util.Log
+import dev.heyshaquib.melodrift.data.LocalGroups
 import dev.heyshaquib.melodrift.data.LocalPlayedTrack
 import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.model.Song
@@ -790,13 +791,18 @@ object ListeningStats {
             val rankedSongs = songTotals
                 .rankedByTimeAndPlays(ms = { it.second }, plays = { it.third })
                 .map { (entry, ms, plays) ->
+                    val isLocalTrack = entry.artistId?.startsWith("local:") == true ||
+                        entry.id.startsWith("content://") ||
+                        entry.id.startsWith("file://")
+                    val localArtists = if (isLocalTrack) LocalGroups.artistRefs(entry.artist) else emptyList()
                     RankedSong(
                         song = Song(
                             videoId = entry.id,
                             title = entry.title,
                             artist = entry.artist,
                             thumbnailUrl = entry.art,
-                            artistId = entry.artistId,
+                            artistId = entry.artistId ?: localArtists.firstOrNull()?.browseId,
+                            artists = localArtists,
                             albumId = entry.albumId,
                             albumName = entry.album,
                         ),
