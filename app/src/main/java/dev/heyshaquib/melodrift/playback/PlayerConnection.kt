@@ -369,6 +369,7 @@ private suspend fun MediaController.acknowledgedQueueEdit(action: String, args: 
 
 /** Mirrors the controller into Compose state, polling position while playing. */
 @Composable
+@androidx.annotation.OptIn(UnstableApi::class)
 fun rememberPlayerState(controller: MediaController?): PlayerState {
     val position = remember { PlaybackPosition() }
     var state by remember { mutableStateOf(PlayerState(position = position)) }
