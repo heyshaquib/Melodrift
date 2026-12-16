@@ -2,8 +2,8 @@ package dev.heyshaquib.melodrift.ui.player
 
 import android.view.Window
 import android.view.WindowManager
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
@@ -15,8 +15,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.WindowInfo
 import dev.heyshaquib.melodrift.ui.components.MiniPlayerPull
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.computeLandingDipVelocityPx
+import dev.heyshaquib.melodrift.ui.motion.sanitizeMotionPace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -113,7 +118,17 @@ class PlayerSheetMotion(
     /** How fast a release has to be, in pixels a second, to be a flick. */
     var flingVelocity = 0f
 
+    /** User animation pace multiplier (`0.5x`, `1x`, `1.5x`, `2x`). */
+    var motionPace = 1f
+
+    /** Effective reduced-motion toggle disabling dip overshoot when active. */
+    var reduceMotion = false
+
+    /** Maximum downward dip peak (px) applied to the mini-player on drag close. */
+    var landingDipMaxPx = 0f
+
     private var settle: Job? = null
+    private var dipJob: Job? = null
 
     /**
      * Whether the player is already on its way down. A second close — back
@@ -170,6 +185,7 @@ class PlayerSheetMotion(
 
     /** A tap on the mini player. */
     fun open() {
+        cancelLandingDip()
         if (shown()) {
             // Tapped while still on its way down: back up from where it is.
             if (closing && holding) {
@@ -247,6 +263,7 @@ class PlayerSheetMotion(
 
     /** A close caught before it finished: the player is staying up after all. */
     private fun reopening() {
+        cancelLandingDip()
         closing = false
         passTouchesThrough(false)
         window?.setWindowAnimations(windowAnimations)
@@ -264,14 +281,24 @@ class PlayerSheetMotion(
             return
         }
         val velocity = if (holding) 0f else recentSheetVelocity()
+        val fromDrag = from > SLIDE_SETTLED_PX || velocity > 0f
         held = from
         settle = scope.launch {
-            slide(from = from, to = travel(), velocity = velocity.coerceAtLeast(0f))
+            val arrivalVelocity = slide(
+                from = from,
+                to = travel(),
+                velocity = velocity.coerceAtLeast(0f),
+                allowDip = fromDrag,
+            )
+            if (fromDrag && !reduceMotion && landingDipMaxPx > 0f && arrivalVelocity > 0f) {
+                launchLandingDip(arrivalVelocity)
+            }
             dismissQuietly()
         }
     }
 
     override fun drag(delta: Float) {
+        cancelLandingDip()
         if (!holding) {
             // Only upwards starts one, and only from a closed player: a
             // downward drag on the bar has nothing to pull.
@@ -312,8 +339,20 @@ class PlayerSheetMotion(
             // The finger's own speed goes into the spring, so the player
             // carries on as it was moving and then settles — a flick fast,
             // a slow pull gently.
-            slide(from = from, to = if (open) 0f else travel, velocity = speed)
-            if (open) held = Float.NaN else dismissQuietly()
+            val arrivalVelocity = slide(
+                from = from,
+                to = if (open) 0f else travel,
+                velocity = speed,
+                allowDip = !open,
+            )
+            if (open) {
+                held = Float.NaN
+            } else {
+                if (!reduceMotion && landingDipMaxPx > 0f && arrivalVelocity > 0f) {
+                    launchLandingDip(arrivalVelocity)
+                }
+                dismissQuietly()
+            }
         }
     }
 
@@ -330,23 +369,81 @@ class PlayerSheetMotion(
         window = null
     }
 
-    private suspend fun slide(from: Float, to: Float, velocity: Float = 0f) {
-        val travel = travel()
-        animate(
-            initialValue = from,
-            targetValue = to,
-            initialVelocity = velocity,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = SLIDE_STIFFNESS,
-                visibilityThreshold = SLIDE_SETTLED_PX,
-            ),
-        ) { value, _ ->
-            // Critically damped never bounces from rest, but thrown hard
-            // enough at its target it can pass it once: never past open or
-            // past the bar.
-            held = value.coerceIn(0f, travel)
+    private fun cancelLandingDip() {
+        dipJob?.cancel()
+        dipJob = null
+        dock.resetLandingDip()
+    }
+
+    private fun launchLandingDip(arrivalVelocityPx: Float) {
+        if (reduceMotion || landingDipMaxPx <= 0f || arrivalVelocityPx <= 0f) return
+        val pace = sanitizeMotionPace(motionPace)
+        val stiffness = MornyeMotion.STANDARD.stiffnessFor(pace)
+        val dipVelocity = computeLandingDipVelocityPx(
+            arrivalVelocityPx = arrivalVelocityPx,
+            maxDipPx = landingDipMaxPx,
+            stiffness = stiffness,
+        )
+        if (dipVelocity <= 0f) return
+        dipJob?.cancel()
+        dipJob = scope.launch {
+            try {
+                Animatable(0f).animateTo(
+                    targetValue = 0f,
+                    initialVelocity = dipVelocity,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = stiffness,
+                        visibilityThreshold = 0.25f,
+                    ),
+                ) {
+                    dock.updateLandingDipPx(value.coerceIn(0f, landingDipMaxPx))
+                }
+            } finally {
+                dock.resetLandingDip()
+            }
         }
+    }
+
+    private suspend fun slide(
+        from: Float,
+        to: Float,
+        velocity: Float = 0f,
+        allowDip: Boolean = false,
+    ): Float {
+        val travel = travel()
+        val pace = sanitizeMotionPace(motionPace)
+        val useUnderdampedLanding = to == travel && allowDip && !reduceMotion && landingDipMaxPx > 0f
+        val dampingRatio = when {
+            to == 0f -> 0.90f
+            useUnderdampedLanding -> MornyeMotion.LANDING.dampingRatio
+            else -> Spring.DampingRatioNoBouncy
+        }
+        var arrivalVelocity = velocity
+        coroutineScope {
+            val anim = Animatable(from)
+            val animJob = launch {
+                anim.animateTo(
+                    targetValue = to,
+                    initialVelocity = velocity,
+                    animationSpec = spring(
+                        dampingRatio = dampingRatio,
+                        stiffness = SLIDE_STIFFNESS * pace * pace,
+                        visibilityThreshold = SLIDE_SETTLED_PX,
+                    ),
+                ) {
+                    if (useUnderdampedLanding && value >= travel) {
+                        arrivalVelocity = this.velocity.coerceAtLeast(velocity)
+                        held = travel
+                        this@launch.cancel()
+                    } else {
+                        held = value.coerceIn(0f, travel)
+                    }
+                }
+            }
+            animJob.join()
+        }
+        return arrivalVelocity
     }
 
     /** Gone — with the window's own exit animation already off (see [quietWindow]). */

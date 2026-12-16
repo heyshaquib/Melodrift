@@ -19,6 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberSystemAnimatorDisabled
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -91,25 +94,28 @@ internal fun playerSkipTarget(cycles: Float, target: Float): Float {
 @Composable
 fun rememberPlayerSkipMotion(active: Boolean, reduceMotion: Boolean): PlayerSkipMotion {
     val foreground = rememberIsForeground()
+    val effectiveReduceMotion = reduceMotion || rememberSystemAnimatorDisabled()
+    val pace = rememberMotionPace()
     val activeState = rememberUpdatedState(active && foreground)
-    val reduceMotionState = rememberUpdatedState(reduceMotion)
+    val reduceMotionState = rememberUpdatedState(effectiveReduceMotion)
     val motion = remember { PlayerSkipMotion(activeState, reduceMotionState) }
-    LaunchedEffect(motion.requestedCycles, active, foreground, reduceMotion) {
+    LaunchedEffect(motion.requestedCycles, active, foreground, effectiveReduceMotion) {
         val cycles = motion.cycles
         val target = motion.targetCycles
         val distance = target - cycles.value
-        if (!active || !foreground || reduceMotion) {
+        if (!active || !foreground || effectiveReduceMotion) {
             // Consume hidden/reduced-motion taps with no old clock to replay.
             motion.cycles = AnimationState(target)
         } else if (distance > 0f) {
             val continuing = !cycles.isFinished
+            val pacedDurationMs = MornyeMotion.scaleMillis(SkipMotion.DurationMs, pace)
             val velocity = if (continuing && cycles.velocity > 0f) cycles.velocity else {
-                distance * SkipMotion.MillisPerSecond / SkipMotion.DurationMs
+                distance * SkipMotion.MillisPerSecond / pacedDurationMs
             }
             // Finish within one tap window, even when several taps coalesce into
             // one frame. Shorten it if needed to retain velocity without overshoot.
             val duration = minOf(
-                SkipMotion.DurationMs,
+                pacedDurationMs,
                 (SkipMotion.MaxStartSlope * distance * SkipMotion.MillisPerSecond / velocity)
                     .toInt(),
             ).coerceAtLeast(1)
@@ -275,7 +281,7 @@ internal fun Modifier.playerSkipPressCircle(
         glyphSize = glyphSize,
         diameter = diameter,
         // Keep the short press response (~270ms), not a 600ms pressed disc.
-        minimumHoldMs = SkipMotion.CircleHoldMs,
+        minimumHoldMs = MornyeMotion.scaleMillis(SkipMotion.CircleHoldMs, rememberMotionPace()),
         hasMotion = { motion.cycles.value < target },
         settled = { true },
     )
@@ -297,6 +303,7 @@ internal fun Modifier.playerPressCircle(
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val foreground = rememberIsForeground()
+    val pace = rememberMotionPace()
     val opacity = remember { Animatable(0f) }
     val hold = remember { Animatable(0f) }
     var consumedTrigger by remember { mutableIntStateOf(trigger) }
@@ -309,7 +316,7 @@ internal fun Modifier.playerPressCircle(
         if (!foreground || !enabled || reduceMotion) {
             opacity.snapTo(0f)
         } else if (pressed || clicked || hasMotion()) {
-            opacity.animateTo(1f, tween(SkipMotion.CircleInMs, easing = LinearOutSlowInEasing))
+            opacity.animateTo(1f, tween(MornyeMotion.scaleMillis(SkipMotion.CircleInMs, pace), easing = LinearOutSlowInEasing))
             if (!pressed) {
                 if (minimumHoldMs > 0) {
                     // An animation-clock hold, not wall-clock delay: duration
@@ -318,11 +325,11 @@ internal fun Modifier.playerPressCircle(
                     hold.animateTo(1f, tween(minimumHoldMs))
                 }
                 snapshotFlow { currentSettled() }.first { it }
-                opacity.animateTo(0f, tween(SkipMotion.CircleOutMs))
+                opacity.animateTo(0f, tween(MornyeMotion.scaleMillis(SkipMotion.CircleOutMs, pace)))
             }
         } else {
             // Cancelled presses never request a conveyor cycle or playback.
-            opacity.animateTo(0f, tween(SkipMotion.CircleOutMs))
+            opacity.animateTo(0f, tween(MornyeMotion.scaleMillis(SkipMotion.CircleOutMs, pace)))
         }
     }
     return drawWithCache {

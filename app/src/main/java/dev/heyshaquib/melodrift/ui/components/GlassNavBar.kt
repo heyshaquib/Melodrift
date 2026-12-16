@@ -12,11 +12,12 @@ package dev.heyshaquib.melodrift.ui.components
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import dev.heyshaquib.melodrift.ui.motion.MORNYE_GLASS_SWELL_SCALE
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,7 @@ import dev.heyshaquib.melodrift.ui.player.PlayerDock
 import dev.heyshaquib.melodrift.ui.player.rememberPlayerSkipMotion
 import dev.heyshaquib.melodrift.ui.player.PlayerPlayPauseGlyph
 import dev.heyshaquib.melodrift.ui.player.rememberPlayerPlayPauseMotion
+import dev.heyshaquib.melodrift.ui.motion.mornyeGlassPress
 import androidx.compose.foundation.layout.fillMaxSize
 
 /**
@@ -112,6 +114,7 @@ fun GlassNavBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    onMiniPlayerLongPress: (() -> Unit)? = null,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
@@ -166,6 +169,7 @@ fun GlassNavBar(
                     pull = pull,
                     modifier = accessoryModifier.then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    onLongPress = onMiniPlayerLongPress,
                 )
             }
         },
@@ -186,6 +190,7 @@ fun GlassNavBar(
                     pull = pull,
                     modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    onLongPress = onMiniPlayerLongPress,
                 )
             }
         },
@@ -306,20 +311,22 @@ private fun GlassNowPlaying(
     pull: MiniPlayerPull?,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceMotion)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
-        reduceMotion = reduceAnimation,
+        reduceMotion = reduceMotion,
     )
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 1.04f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (isPressed && !reduceMotion) MORNYE_GLASS_SWELL_SCALE else 1f,
+        animationSpec = MornyeMotion.glassPressSpring(pace),
         label = "accessoryPressScale",
     )
 
@@ -364,12 +371,19 @@ private fun GlassNowPlaying(
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
+                translationY = dock?.landingDipPx ?: 0f
             }
             .then(modifier)
-            .clickable(
-                interactionSource = pressSource,
-                indication = null,
+            .longPressMenuClickable(
                 onClick = onExpand,
+                onLongClick = onLongPress?.let { cb ->
+                    {
+                        haptics.play(Haptic.Select)
+                        cb()
+                    }
+                },
+                interactionSource = pressSource,
+                useDefaultIndication = false,
             ),
     ) {
         Row(
@@ -433,7 +447,7 @@ private fun GlassNowPlaying(
                         playPauseMotion.onTap()
                         onPlayPause()
                     },
-                    modifier = Modifier.size(glyphSlot),
+                    modifier = Modifier.size(glyphSlot).mornyeGlassPress(),
                 ) {
                     PlayerPlayPauseGlyph(
                         motion = playPauseMotion,
@@ -459,7 +473,7 @@ private fun GlassNowPlaying(
                         nextMotion.onTap()
                         onNext()
                     },
-                    modifier = Modifier.size(glyphSlot),
+                    modifier = Modifier.size(glyphSlot).mornyeGlassPress(),
                 ) {
                     MiniPlayerNextGlyph(
                         motion = nextMotion,

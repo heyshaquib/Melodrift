@@ -286,19 +286,13 @@ internal fun AlertScaffold(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SCRIM_COLOR)
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
+    MornyeDialogOverlay(
+        onDismiss = onDismiss,
+        scrimColor = SCRIM_COLOR,
+        overlayKey = "alert_dialog",
+    ) { cardModifier ->
         Column(
-            modifier = Modifier
+            modifier = cardModifier
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(

@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -152,6 +153,7 @@ fun LibraryPlaylistsScreen(
                     title = playlist.title,
                     subtitle = subtitle,
                     pinned = isPinned,
+                    zoomBrowseId = group.browseId,
                     onClick = { onOpenPlaylist(group) },
                     onLongPress = { onLongPressPlaylist(group) },
                     cover = {
@@ -173,6 +175,7 @@ fun LibraryPlaylistsScreen(
                     title = mix.title,
                     subtitle = mix.subtitle,
                     pinned = false,
+                    zoomBrowseId = mix.browseId,
                     onClick = { onOpenReplayMix(mix) },
                     onLongPress = { onLongPressReplayMix(mix) },
                     cover = {
@@ -195,6 +198,7 @@ private fun PlaylistRow(
     title: String,
     subtitle: String,
     pinned: Boolean,
+    zoomBrowseId: String? = null,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     cover: @Composable () -> Unit,
@@ -221,7 +225,9 @@ private fun PlaylistRow(
                     )
                 }
             }
-            cover()
+            Box(Modifier.cardZoomSource(browseId = zoomBrowseId, cornerRadius = 8.dp)) {
+                cover()
+            }
             Spacer(Modifier.width(ROW_ART_GAP))
             Column(Modifier.weight(1f)) {
                 Text(

@@ -1,8 +1,19 @@
 package dev.heyshaquib.melodrift.ui.player
 
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -56,6 +67,10 @@ internal class SongInfoTransition(private val scope: CoroutineScope) {
     private var dragStarts = emptyList<Pair<SongInfoLayer, Float>>()
     private var drag = 0f
     var width = 0f
+    var motionPace = 1f
+    var reduceMotion = false
+    val isDraggingOrSettling: Boolean
+        get() = source != null
     var layers by mutableStateOf<List<SongInfoLayer>>(emptyList())
         private set
 
@@ -159,8 +174,14 @@ internal class SongInfoTransition(private val scope: CoroutineScope) {
     private fun settle(destination: Song, direction: Float, finished: suspend () -> Unit) {
         job?.cancel()
         val starts = layers.map { it to it.x }
+        val pace = motionPace
+        val reduce = reduceMotion
         job = scope.launch {
-            animate(0f, 1f, animationSpec = tween(SONG_INFO_SLIDE_MS, easing = LinearOutSlowInEasing)) { value, _ ->
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = if (reduce) snap() else MornyeMotion.standardSpring(pace),
+            ) { value, _ ->
                 for ((layer, start) in starts) {
                     val end = if (layer.song.infoKey() == destination.infoKey()) 0f else direction
                     layer.x = start + (end - start) * value
@@ -197,11 +218,39 @@ internal fun SlidingSongInfo(
     modifier: Modifier = Modifier,
     content: @Composable (Song) -> Unit,
 ) {
+    val pace = rememberMotionPace()
+    val reduceMotion = rememberReduceMotion()
+    transition.motionPace = pace
+    transition.reduceMotion = reduceMotion
+    val layers = transition.visibleLayers(song)
     Box(modifier.onSizeChanged { transition.width = it.width.toFloat() }.clipToBounds()) {
-        for (layer in transition.visibleLayers(song)) {
-            key(layer.song.infoKey()) {
-                Box(Modifier.fillMaxWidth().graphicsLayer { translationX = layer.x * size.width }) {
-                    content(if (layer.song.infoKey() == song.infoKey()) song else layer.song)
+        if (layers.size == 1 && !transition.isDraggingOrSettling) {
+            AnimatedContent(
+                targetState = song,
+                contentKey = { it.infoKey() },
+                transitionSpec = {
+                    if (reduceMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val enterFade = MornyeMotion.effectsSpring<Float>(pace)
+                        val exitFade = MornyeMotion.effectsFastSpring<Float>(pace)
+                        val slideSpec = MornyeMotion.effectsFastSpring<IntOffset>(pace)
+                        (fadeIn(enterFade) + slideInVertically(slideSpec) { it / 5 }) togetherWith
+                            (fadeOut(exitFade) + slideOutVertically(slideSpec) { -it / 5 })
+                    }
+                },
+                label = "songInfoButtonSwap",
+            ) { displayed ->
+                Box(Modifier.fillMaxWidth()) {
+                    content(displayed)
+                }
+            }
+        } else {
+            for (layer in layers) {
+                key(layer.song.infoKey()) {
+                    Box(Modifier.fillMaxWidth().graphicsLayer { translationX = layer.x * size.width }) {
+                        content(if (layer.song.infoKey() == song.infoKey()) song else layer.song)
+                    }
                 }
             }
         }

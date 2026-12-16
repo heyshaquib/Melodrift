@@ -17,6 +17,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberSystemAnimatorDisabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
@@ -90,13 +93,15 @@ internal fun rememberExpandedPlayPauseMotion(
     reduceMotion: Boolean,
 ): ExpandedPlayPauseMotion {
     val foreground = rememberIsForeground()
+    val effectiveReduceMotion = reduceMotion || rememberSystemAnimatorDisabled()
+    val pace = rememberMotionPace()
     val playingState = rememberUpdatedState(isPlaying)
     val visibleState = rememberUpdatedState(active && foreground)
-    val reduceState = rememberUpdatedState(reduceMotion)
+    val reduceState = rememberUpdatedState(effectiveReduceMotion)
     val motion = remember { ExpandedPlayPauseMotion(playingState, visibleState, reduceState) }
-    LaunchedEffect(isPlaying, active, foreground, reduceMotion) {
+    LaunchedEffect(isPlaying, active, foreground, effectiveReduceMotion) {
         val animate = isPlaying != motion.previousPlaying && motion.wasVisible &&
-            active && foreground && !reduceMotion
+            active && foreground && !effectiveReduceMotion
         motion.previousPlaying = isPlaying
         motion.wasVisible = active && foreground
         if (animate) {
@@ -104,7 +109,7 @@ internal fun rememberExpandedPlayPauseMotion(
                 targetValue = motion.target(),
                 animationSpec = spring(
                     dampingRatio = ExpandedPlayPauseSpec.Damping,
-                    stiffness = ExpandedPlayPauseSpec.Stiffness,
+                    stiffness = ExpandedPlayPauseSpec.Stiffness * pace * pace,
                     visibilityThreshold = ExpandedPlayPauseSpec.Threshold,
                 ),
                 initialVelocity = motion.carriedVelocity,
@@ -138,9 +143,13 @@ internal fun ExpandedPlayPauseGlyph(
     modifier: Modifier = Modifier,
 ) {
     val pressed by interactionSource.collectIsPressedAsState()
+    val pace = rememberMotionPace()
     val pressScale = animateFloatAsState(
         targetValue = if (pressed && motion.animates()) ExpandedPlayPauseSpec.PressScale else 1f,
-        animationSpec = tween(ExpandedPlayPauseSpec.PressMs, easing = LinearOutSlowInEasing),
+        animationSpec = tween(
+            durationMillis = MornyeMotion.scaleMillis(ExpandedPlayPauseSpec.PressMs, pace),
+            easing = LinearOutSlowInEasing,
+        ),
         label = "expandedPlayPausePress",
     )
     Box(
@@ -197,7 +206,7 @@ internal fun Modifier.expandedPlayPausePressCircle(
     tint = tint,
     glyphSize = glyphSize,
     diameter = diameter,
-    minimumHoldMs = ExpandedPlayPauseSpec.CircleHoldMs,
+    minimumHoldMs = MornyeMotion.scaleMillis(ExpandedPlayPauseSpec.CircleHoldMs, rememberMotionPace()),
     hasMotion = { false }, // External playback changes do not manufacture touch feedback.
     settled = { abs(motion.phase.value - motion.target()) <= ExpandedPlayPauseSpec.CircleRemaining },
 )

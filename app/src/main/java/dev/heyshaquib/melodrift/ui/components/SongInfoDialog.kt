@@ -62,6 +62,7 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
+                .mornyeDialogCardEntrance(overlayKey = "song_info_dialog")
                 .width(ALERT_WIDTH)
                 .clip(RoundedCornerShape(ALERT_CORNER))
                 .background(MaterialTheme.colorScheme.surface),

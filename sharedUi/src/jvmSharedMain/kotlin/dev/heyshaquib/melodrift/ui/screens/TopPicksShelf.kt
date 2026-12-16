@@ -98,6 +98,7 @@ import dev.heyshaquib.melodrift.data.model.TopPickMood
 import dev.heyshaquib.melodrift.data.model.artworkAt
 import dev.heyshaquib.melodrift.sharedui.resources.*
 import dev.heyshaquib.melodrift.ui.components.PAGE_GUTTER
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
 import dev.heyshaquib.melodrift.ui.components.rememberBlurredBackdrop
 import dev.heyshaquib.melodrift.ui.components.ShelfRow
 import dev.heyshaquib.melodrift.ui.components.SectionHeaderSkeleton
@@ -276,6 +277,7 @@ private fun TopPickCard(
     Box(
         modifier = modifier
             .aspectRatio(TOP_PICK_RATIO)
+            .cardZoomSource(browseId = pick.browseId, cornerRadius = 12.dp)
             .clip(TopPickShape)
             .thumbnailBorder(TopPickShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)

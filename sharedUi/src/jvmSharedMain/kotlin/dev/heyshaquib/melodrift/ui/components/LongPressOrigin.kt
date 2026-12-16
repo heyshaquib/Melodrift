@@ -1,7 +1,9 @@
 package dev.heyshaquib.melodrift.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -107,6 +109,9 @@ fun Modifier.longPressMenuClickable(
     onLongClick: (() -> Unit)?,
     enabled: Boolean = true,
     liftPadding: PaddingValues = NoLiftPadding,
+    interactionSource: MutableInteractionSource? = null,
+    indication: Indication? = null,
+    useDefaultIndication: Boolean = true,
 ): Modifier {
     val capture = remember { HoldCapture() }
     val graphicsContext = LocalGraphicsContext.current
@@ -137,9 +142,20 @@ fun Modifier.longPressMenuClickable(
             held()
         }
     }
+    val clickableModifier = if (useDefaultIndication) {
+        Modifier.combinedClickable(enabled = enabled, onClick = onClick, onLongClick = longClick)
+    } else {
+        Modifier.combinedClickable(
+            interactionSource = interactionSource ?: remember { MutableInteractionSource() },
+            indication = indication,
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = longClick,
+        )
+    }
     return this
         .onPlaced { capture.coordinates = it }
-        .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = longClick)
+        .then(clickableModifier)
         .drawWithContent {
             drawContent()
             // Reading the counter is what subscribes this draw to a hold;

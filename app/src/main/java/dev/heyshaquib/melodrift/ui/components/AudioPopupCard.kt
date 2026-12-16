@@ -6,7 +6,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -65,20 +64,14 @@ internal fun AudioPopupCard(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val frost = LocalPlayerFrost.current
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .containSheetGestures()
-            .background(POPUP_SCRIM_COLOR)
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
+    MornyeDialogOverlay(
+        onDismiss = onDismiss,
+        scrimColor = POPUP_SCRIM_COLOR,
+        modifier = modifier.containSheetGestures(),
+        overlayKey = "audio_popup_card",
+    ) { cardModifier ->
         Column(
-            modifier = Modifier
+            modifier = cardModifier
                 .width(POPUP_WIDTH)
                 .clip(POPUP_CARD_SHAPE)
                 .then(

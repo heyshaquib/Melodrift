@@ -42,6 +42,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMornyeIconPopScale
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -860,14 +864,19 @@ internal fun rememberQueueAutoplayBadgePresence(queueOpen: Boolean, autoplayEnab
 
 @Composable
 private fun rememberQueueBadgePresence(showBadge: Boolean, label: String): State<Float> {
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
     // Follow selection rather than deck visibility. Keep the animation above the
     // deck so it can be in flight when the deck reappears on Back from the queue.
     val target = if (showBadge) 1f else 0f
-    if (reduceAnimation) return rememberUpdatedState(target)
+    if (reduceMotion) return rememberUpdatedState(target)
     return animateFloatAsState(
         targetValue = target,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        animationSpec = if (showBadge) {
+            MornyeMotion.glassPressSpring(pace)
+        } else {
+            MornyeMotion.effectsFastSpring(pace)
+        },
         label = label,
     )
 }
@@ -896,7 +905,7 @@ private fun QueueRepeatBadge(
             modifier = Modifier.size(QueueRepeatBadgeSize)
                 .graphicsLayer {
                     val shown = presence.value
-                    alpha = shown
+                    alpha = shown.coerceIn(0f, 1f)
                     val scale = queueRepeatBadgeScale(shown)
                     scaleX = scale
                     scaleY = scale
@@ -910,7 +919,12 @@ private fun QueueRepeatBadge(
 
 private val QueueRepeatBadgeInset = 4.dp
 private val QueueRepeatBadgeSize = 17.dp
-private fun queueRepeatBadgeScale(shown: Float) = 0.8f + 0.2f * shown
+private fun queueRepeatBadgeScale(shown: Float) =
+    if (shown <= 1f) {
+        0.8f + 0.2f * shown
+    } else {
+        (1f + (shown - 1f) * 3f).coerceAtMost(1.16f)
+    }
 
 private fun Modifier.queueRepeatDisc(
     presence: State<Float>,
@@ -927,7 +941,7 @@ private fun Modifier.queueRepeatDisc(
         val shown = presence.value
         if (shown > 0f) {
             scale(queueRepeatBadgeScale(shown), pivot = center) {
-                drawCircle(brush, radius, center, alpha = shown, blendMode = blendMode)
+                drawCircle(brush, radius, center, alpha = shown.coerceIn(0f, 1f), blendMode = blendMode)
             }
         }
     }
@@ -1159,12 +1173,21 @@ internal fun CircleGlyph(
     modifier: Modifier = Modifier,
     showDisc: Boolean = true,
     iconSize: Dp = 19.dp,
+    bounceOnActive: Boolean = false,
 ) {
     val haptics = rememberHaptics()
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
     val discAlpha by animateFloatAsState(
         targetValue = if (active) 0.34f else CIRCLE_DISC_ALPHA,
+        animationSpec = MornyeMotion.effectsFastSpring(pace),
         label = "glyphDisc",
     )
+    val iconPopScale = if (bounceOnActive) {
+        rememberMornyeIconPopScale(trigger = active, reduceMotion = reduceMotion, pace = pace)
+    } else {
+        1f
+    }
     val chrome = LocalPlayerChrome.current
     Box(
         modifier = modifier
@@ -1194,14 +1217,19 @@ internal fun CircleGlyph(
         }
         Crossfade(
             targetState = icon,
-            animationSpec = tween(durationMillis = 180),
+            animationSpec = if (reduceMotion) tween(durationMillis = 0) else MornyeMotion.effectsFastSpring(pace),
             label = "playerMenuGlyph",
         ) { glyph ->
             Icon(
                 imageVector = glyph,
                 contentDescription = contentDescription,
                 tint = Color.White,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier
+                    .size(iconSize)
+                    .graphicsLayer {
+                        scaleX = iconPopScale
+                        scaleY = iconPopScale
+                    },
             )
         }
     }

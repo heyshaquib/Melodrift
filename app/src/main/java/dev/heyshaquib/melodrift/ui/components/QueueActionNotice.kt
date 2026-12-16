@@ -24,9 +24,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.heyshaquib.melodrift.data.settings.AppSettings
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import dev.heyshaquib.melodrift.ui.player.playerBarSurface
 import dev.chrisbanes.haze.HazeState
 
@@ -45,16 +47,20 @@ fun QueueActionNoticeHost(
     onAction: (() -> Unit)? = null,
     hazeState: HazeState? = null,
 ) {
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
 
     AnimatedContent(
         targetState = notice,
         transitionSpec = {
-            if (reduceAnimation) {
+            if (reduceMotion) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (fadeIn() + slideInVertically { height -> height / 2 }) togetherWith
-                    (fadeOut() + slideOutVertically { height -> height / 2 })
+                val enterFade = MornyeMotion.effectsSpring<Float>(pace)
+                val exitFade = MornyeMotion.effectsFastSpring<Float>(pace)
+                val slideSpec = MornyeMotion.fastSpring<IntOffset>(pace)
+                (fadeIn(enterFade) + slideInVertically(slideSpec) { height -> height / 2 }) togetherWith
+                    (fadeOut(exitFade) + slideOutVertically(slideSpec) { height -> height / 2 })
             }
         },
         contentKey = { it?.id },

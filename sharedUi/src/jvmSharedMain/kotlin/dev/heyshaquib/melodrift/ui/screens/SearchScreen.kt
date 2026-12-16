@@ -83,6 +83,14 @@ import dev.heyshaquib.melodrift.ui.components.SongRow
 import dev.heyshaquib.melodrift.ui.components.longPressMenuClickable
 import dev.heyshaquib.melodrift.ui.components.songListSkeleton
 import dev.heyshaquib.melodrift.ui.components.thumbnailBorder
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
+import dev.heyshaquib.melodrift.ui.motion.mornyeLoadedReveal
+import dev.heyshaquib.melodrift.ui.motion.rememberMornyeLoadedAlphaState
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import org.jetbrains.compose.resources.stringResource
 
 enum class LocalSearchFilter {
@@ -175,7 +183,21 @@ fun SearchScreen(
         stringResource(Res.string.search_filter_folders),
     )
 
-    Column(modifier = modifier.fillMaxSize()) {
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val loadedResultsAlpha = rememberMornyeLoadedAlphaState(
+        isLoading = effectiveResults is UiState.Loading,
+        reduceMotion = reduceMotion,
+        pace = pace,
+    )
+    val resultsRevealModifier = Modifier.mornyeLoadedReveal(loadedResultsAlpha)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .animateContentSize(
+                animationSpec = if (reduceMotion) snap() else MornyeMotion.standardSpring(pace),
+            ),
+    ) {
         if (showField) {
             Column(modifier = Modifier.padding(top = topPadding)) {
                 SearchField(
@@ -233,6 +255,7 @@ fun SearchScreen(
                     onSongSwipe = onSongSwipe,
                     onGroupClick = onGroupClick,
                     onGroupLongPress = onGroupLongPress,
+                    revealModifier = resultsRevealModifier,
                 )
             }
         }
@@ -373,6 +396,7 @@ private fun LazyListScope.multiEntitySearchResults(
     onSongSwipe: (Song) -> Unit,
     onGroupClick: (LocalSearchGroup) -> Unit,
     onGroupLongPress: ((LocalSearchGroup) -> Unit)?,
+    revealModifier: Modifier = Modifier,
 ) {
     when (results) {
         null -> item(key = "library:empty") {
@@ -401,55 +425,92 @@ private fun LazyListScope.multiEntitySearchResults(
             val groupCap = if (filter == LocalSearchFilter.ALL) 4 else Int.MAX_VALUE
 
             if (artists.isNotEmpty()) {
-                val visible = artists.take(groupCap)
-                if (showHeaders) searchSectionHeader(key = "hdr:artists", titleRes = Res.string.artists)
-                itemsIndexed(visible, key = { index, g -> "search_artist_${g.browseId}_$index" }) { index, group ->
-                    SearchGroupRow(group, onGroupClick, onGroupLongPress)
-                    if (index < visible.lastIndex) SearchRowDivider()
-                }
+                searchGroupSection(
+                    items = artists.take(groupCap),
+                    keyPrefix = "search_artist",
+                    headerKey = "hdr:artists",
+                    headerRes = Res.string.artists,
+                    showHeader = showHeaders,
+                    revealModifier = revealModifier,
+                    onGroupClick = onGroupClick,
+                    onGroupLongPress = onGroupLongPress,
+                )
             }
             if (albums.isNotEmpty()) {
-                val visible = albums.take(groupCap)
-                if (showHeaders) searchSectionHeader(key = "hdr:albums", titleRes = Res.string.albums)
-                itemsIndexed(visible, key = { index, g -> "search_album_${g.browseId}_$index" }) { index, group ->
-                    SearchGroupRow(group, onGroupClick, onGroupLongPress)
-                    if (index < visible.lastIndex) SearchRowDivider()
-                }
+                searchGroupSection(
+                    items = albums.take(groupCap),
+                    keyPrefix = "search_album",
+                    headerKey = "hdr:albums",
+                    headerRes = Res.string.albums,
+                    showHeader = showHeaders,
+                    revealModifier = revealModifier,
+                    onGroupClick = onGroupClick,
+                    onGroupLongPress = onGroupLongPress,
+                )
             }
             if (playlists.isNotEmpty()) {
-                val visible = playlists.take(groupCap)
-                if (showHeaders) searchSectionHeader(key = "hdr:playlists", titleRes = Res.string.playlists)
-                itemsIndexed(visible, key = { index, g -> "search_playlist_${g.browseId}_$index" }) { index, group ->
-                    SearchGroupRow(group, onGroupClick, onGroupLongPress)
-                    if (index < visible.lastIndex) SearchRowDivider()
-                }
+                searchGroupSection(
+                    items = playlists.take(groupCap),
+                    keyPrefix = "search_playlist",
+                    headerKey = "hdr:playlists",
+                    headerRes = Res.string.playlists,
+                    showHeader = showHeaders,
+                    revealModifier = revealModifier,
+                    onGroupClick = onGroupClick,
+                    onGroupLongPress = onGroupLongPress,
+                )
             }
             if (folders.isNotEmpty()) {
-                val visible = folders.take(groupCap)
-                if (showHeaders) searchSectionHeader(key = "hdr:folders", titleRes = Res.string.search_filter_folders)
-                itemsIndexed(visible, key = { index, g -> "search_folder_${g.browseId}_$index" }) { index, group ->
-                    SearchGroupRow(group, onGroupClick, onGroupLongPress)
-                    if (index < visible.lastIndex) SearchRowDivider()
-                }
+                searchGroupSection(
+                    items = folders.take(groupCap),
+                    keyPrefix = "search_folder",
+                    headerKey = "hdr:folders",
+                    headerRes = Res.string.search_filter_folders,
+                    showHeader = showHeaders,
+                    revealModifier = revealModifier,
+                    onGroupClick = onGroupClick,
+                    onGroupLongPress = onGroupLongPress,
+                )
             }
             if (songs.isNotEmpty()) {
                 if (showHeaders && (artists.isNotEmpty() || albums.isNotEmpty() || playlists.isNotEmpty() || folders.isNotEmpty())) {
-                    searchSectionHeader(key = "hdr:songs", titleRes = Res.string.search_filter_songs)
+                    searchSectionHeader(key = "hdr:songs", titleRes = Res.string.search_filter_songs, modifier = revealModifier)
                 }
                 val isCurrentRow = playingRowMatcher(songs, currentSong)
                 itemsIndexed(songs, key = { index, song -> "library_${song.videoId}_$index" }) { index, song ->
-                    SongRow(
-                        song = song,
-                        onClick = { onSongClick(songs, index) },
-                        onLongPress = { onSongLongPress(song) },
-                        onSwipeToQueue = { onSongSwipe(song) },
-                        isCurrent = isCurrentRow(song),
-                        isPlaying = isPlaying && isCurrentRow(song),
-                        searchPlayingStyle = true,
-                    )
-                    if (index < songs.lastIndex) SearchRowDivider()
+                    Column(revealModifier) {
+                        SongRow(
+                            song = song,
+                            onClick = { onSongClick(songs, index) },
+                            onLongPress = { onSongLongPress(song) },
+                            onSwipeToQueue = { onSongSwipe(song) },
+                            isCurrent = isCurrentRow(song),
+                            isPlaying = isCurrentRow(song) && isPlaying,
+                            searchPlayingStyle = true,
+                        )
+                        if (index < songs.lastIndex) SearchRowDivider()
+                    }
                 }
             }
+        }
+    }
+}
+
+private fun LazyListScope.searchGroupSection(
+    items: List<LocalSearchGroup>,
+    keyPrefix: String,
+    headerKey: String,
+    headerRes: org.jetbrains.compose.resources.StringResource,
+    showHeader: Boolean,
+    revealModifier: Modifier,
+    onGroupClick: (LocalSearchGroup) -> Unit,
+    onGroupLongPress: ((LocalSearchGroup) -> Unit)?,
+) {
+    if (showHeader) searchSectionHeader(key = headerKey, titleRes = headerRes, modifier = revealModifier)
+    itemsIndexed(items, key = { index, g -> "${keyPrefix}_${g.browseId}_$index" }) { index, group ->
+        Column(revealModifier) {
+            SearchGroupRow(group, onGroupClick, onGroupLongPress)
+            if (index < items.lastIndex) SearchRowDivider()
         }
     }
 }
@@ -457,13 +518,14 @@ private fun LazyListScope.multiEntitySearchResults(
 private fun LazyListScope.searchSectionHeader(
     key: String,
     titleRes: org.jetbrains.compose.resources.StringResource,
+    modifier: Modifier = Modifier,
 ) {
     item(key = key) {
         Text(
             text = stringResource(titleRes),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+            modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
         )
     }
 }
@@ -506,6 +568,7 @@ private fun SearchGroupRow(
         Box(
             modifier = Modifier
                 .size(52.dp)
+                .cardZoomSource(browseId = group.browseId, cornerRadius = 8.dp, isCircle = isArtist)
                 .clip(shape)
                 .thumbnailBorder(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),

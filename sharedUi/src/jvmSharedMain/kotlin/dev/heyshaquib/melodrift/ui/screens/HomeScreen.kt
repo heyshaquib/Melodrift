@@ -48,6 +48,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
+import dev.heyshaquib.melodrift.ui.motion.rememberMornyeLoadedAlpha
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -169,6 +177,13 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val loadedRevealAlpha = rememberMornyeLoadedAlpha(
+        isLoading = state is UiState.Loading,
+        reduceMotion = reduceMotion,
+        pace = pace,
+    )
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -177,7 +192,14 @@ fun HomeScreen(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .animateContentSize(
+                    animationSpec = if (reduceMotion) snap() else MornyeMotion.standardSpring(pace),
+                )
+                .graphicsLayer {
+                    if (state is UiState.Success) alpha = loadedRevealAlpha
+                },
             // The heading sits higher than the other tabs' first row: pull the
             // whole feed up by [HOME_TITLE_LIFT] with it.
             contentPadding = if (title != null) {
@@ -979,6 +1001,12 @@ internal fun ShelfCard(
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .cardZoomSource(browseId = item.browseId, cornerRadius = 12.dp),
+        ) {
         when (item.browseId) {
             "local:downloads" -> {
                 val palette = remember { MeshPalette(listOf(Color(0xFF1E3C72), Color(0xFF2A5298))) }
@@ -1060,6 +1088,7 @@ internal fun ShelfCard(
                     if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
                 }
             }
+        }
         }
         Spacer(Modifier.height(10.dp))
         Row(

@@ -33,6 +33,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.background
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
@@ -491,19 +494,6 @@ private val LANDSCAPE_PLAYER_MIN_WIDTH = 560.dp
 private const val ARTWORK_EXPANDED_SCALE = 1f
 private const val ARTWORK_PAUSE_SHRINK_SCALE = 0.88f
 private const val ARTWORK_DRAG_SHRINK_SCALE = 0.94f
-
-/**
- * The curve and duration those three poses move between — an ease-out cubic
- * over 500ms rather than a spring. A spring reads wrong for a press-and-release
- * gesture specifically: it visibly lags a quick scrub and keeps settling after
- * the finger has already lifted.
- *
- * The phone layout keeps its own bouncy spring ([artScale]) — it is answering a
- * different thing there, a sleeve that also collapses into a header, and the
- * bounce is the signature.
- */
-private val ArtworkScaleEasing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
-private const val ARTWORK_SCALE_DURATION_MS = 500
 
 /**
  * How far a tall screen is allowed to push the transport from the blocks either
@@ -1348,6 +1338,8 @@ fun NowPlayingScreen(
     // Horizontal fling anywhere on the player skips tracks; the artwork
     // follows the finger so the gesture has something to hold on to.
     val swipeThreshold = with(density) { 72.dp.toPx() }
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
     val infoScope = rememberCoroutineScope()
     val infoTransition = remember(infoScope) { SongInfoTransition(infoScope) }
     SideEffect { infoTransition.observe(song) }
@@ -1365,22 +1357,37 @@ fun NowPlayingScreen(
             val newest = swipeTargets.tryReceive().getOrNull() ?: target
             launch {
                 if (newest != swipeSettle.targetValue) {
-                    swipeSettle.animateTo(newest, spring(stiffness = Spring.StiffnessMediumLow))
+                    swipeSettle.animateTo(
+                        newest,
+                        if (reduceMotion) snap() else MornyeMotion.snappySpring(pace),
+                    )
                 }
             }
         }
     }
     val setSwipeOffset: (Float) -> Unit = { swipeTargets.trySend(it) }
 
+    var skipBloomKey by remember { mutableStateOf(song.videoId to song.queueEntryId) }
+    val skipBloomScale = remember { Animatable(1f) }
+    LaunchedEffect(song.videoId, song.queueEntryId, reduceMotion) {
+        val currentKey = song.videoId to song.queueEntryId
+        if (currentKey == skipBloomKey) return@LaunchedEffect
+        skipBloomKey = currentKey
+        if (reduceMotion || abs(swipeSettle.value) > 1f || infoTransition.isDraggingOrSettling) {
+            skipBloomScale.snapTo(1f)
+        } else {
+            skipBloomScale.snapTo(0.94f)
+            skipBloomScale.animateTo(1f, MornyeMotion.glassMorphSpring(pace))
+        }
+    }
+
     // Signature Apple Music touch: the sleeve shrinks back while paused.
-    val artScale by animateFloatAsState(
+    val baseArtScale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.86f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
+        animationSpec = if (reduceMotion) snap() else MornyeMotion.glassMorphSpring(pace),
         label = "artScale",
     )
+    val artScale = baseArtScale * skipBloomScale.value
 
     val volume = rememberPlayerVolume()
     // Present when you arrive, out of the way once you are actually reading.
@@ -2186,15 +2193,16 @@ fun NowPlayingScreen(
         if (landscape) {
             // Paused always wins outright over a scrub in progress — see
             // [ARTWORK_PAUSE_SHRINK_SCALE].
-            val landscapeArtScale by animateFloatAsState(
+            val baseLandscapeArtScale by animateFloatAsState(
                 targetValue = when {
                     !isPlaying -> ARTWORK_PAUSE_SHRINK_SCALE
                     scrub.scrubbing -> ARTWORK_DRAG_SHRINK_SCALE
                     else -> ARTWORK_EXPANDED_SCALE
                 },
-                animationSpec = tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
+                animationSpec = if (reduceMotion) snap() else MornyeMotion.standardSpring(pace),
                 label = "landscapeArtworkScale",
             )
+            val landscapeArtScale = baseLandscapeArtScale * skipBloomScale.value
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             val panelOpen = lyricsOpen || queueOpen
@@ -3997,6 +4005,7 @@ fun NowPlayingScreen(
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                                         showDisc = false,
                                         iconSize = 25.dp,
+                                        bounceOnActive = true,
                                     )
                                     Spacer(Modifier.width(8.dp))
                                 }

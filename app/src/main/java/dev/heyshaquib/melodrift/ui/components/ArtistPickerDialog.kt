@@ -85,6 +85,7 @@ fun ArtistPickerDialog(
     ) {
         Column(
             Modifier
+                .mornyeDialogCardEntrance(overlayKey = "artist_picker_dialog")
                 .width(ALERT_WIDTH)
                 .clip(RoundedCornerShape(ALERT_CORNER))
                 .background(MaterialTheme.colorScheme.surface),

@@ -51,6 +51,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.heyshaquib.melodrift.ui.motion.MORNYE_GLASS_SWELL_SCALE
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
+import dev.heyshaquib.melodrift.ui.motion.mornyeGlassPress
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.settings.AccentColor
@@ -146,7 +152,7 @@ internal fun tabLabelStyle(): TextStyle =
  * Stiffness 320 puts the whole movement at roughly a third of a second, quick
  * enough that the tap and the arrival feel like one event.
  */
-internal val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
+internal val GlassSpring = MornyeMotion.glassMorphSpring<Float>(visibilityThreshold = PROGRESS_VISIBILITY_THRESHOLD)
 
 /**
  * How far the indicator elongates along its travel, at full stride.
@@ -194,7 +200,13 @@ fun FloatingBottomBar(
     // The glass settle is exactly the motion "reduce animation" promises to
     // drop — snapping both the indicator's travel and the glyph's pop to
     // their target leaves the tap itself instant rather than eased.
-    val glassSpec: AnimationSpec<Float> = if (reduceAnimation) snap() else GlassSpring
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val glassSpec: AnimationSpec<Float> = if (reduceMotion) {
+        snap()
+    } else {
+        MornyeMotion.glassMorphSpring(pace, visibilityThreshold = PROGRESS_VISIBILITY_THRESHOLD)
+    }
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val haptics = rememberHaptics()
@@ -402,6 +414,7 @@ private fun BottomBarItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
             .clip(RoundedCornerShape(percent = 50))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

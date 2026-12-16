@@ -249,6 +249,7 @@ internal fun LazyListScope.localFolderItems(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
+    revealModifier: Modifier = Modifier,
 ) {
     val tabs = folder.tabs
     item(key = "folder-tabs") {
@@ -256,7 +257,7 @@ internal fun LazyListScope.localFolderItems(
             options = tabs.map { it.label() },
             selectedIndex = tabs.indexOf(state.tab).coerceAtLeast(0),
             onSelect = { state.tab = tabs[it] },
-            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp),
+            modifier = revealModifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp),
         )
     }
 
@@ -265,8 +266,10 @@ internal fun LazyListScope.localFolderItems(
     if (state.tab == LocalFolderTab.PLAYLISTS && query.isBlank()) {
         folder.onCreatePlaylist?.let { create ->
             item(key = "folder-new-playlist") {
-                NewPlaylistRow(palette, onClick = create)
-                FolderDivider(palette)
+                Column(revealModifier) {
+                    NewPlaylistRow(palette, onClick = create)
+                    FolderDivider(palette)
+                }
             }
         }
     }
@@ -319,7 +322,7 @@ internal fun LazyListScope.localFolderItems(
     val isCurrentRow = playingRowMatcher(songs, currentSong)
     when (state.tab) {
         LocalFolderTab.SONGS -> if (grid) {
-            gridRows(songs.indices.toList(), columns, key = { "song-${songs[it].videoId}-$it" }) { index ->
+            gridRows(songs.indices.toList(), columns, key = { "song-${songs[it].videoId}-$it" }, modifier = revealModifier) { index ->
                 val song = songs[index]
                 SongGridCard(
                     song = song,
@@ -333,38 +336,42 @@ internal fun LazyListScope.localFolderItems(
             }
         } else {
             itemsIndexed(songs, key = { index, song -> "song-${song.videoId}-$index" }) { index, song ->
-                SongRow(
-                    song = song,
-                    selected = song.videoId in state.selectedIds,
-                    isCurrent = isCurrentRow(song),
-                    isPlaying = isCurrentRow(song) && isPlaying,
-                    searchPlayingStyle = true,
-                    activeTint = palette.accent,
-                    subtitleColor = palette.onBackgroundVariant,
-                    rowBackground = Color.Transparent,
-                    onClick = { songClick(index) },
-                    onLongPress = { songHold(song) },
-                    onMore = { onSongLongPress(song) },
-                    onSwipeToQueue = { onSongSwipe(song) },
-                    trailing = null,
-                )
-                if (index < songs.lastIndex) FolderDivider(palette)
+                Column(revealModifier) {
+                    SongRow(
+                        song = song,
+                        selected = song.videoId in state.selectedIds,
+                        isCurrent = isCurrentRow(song),
+                        isPlaying = isCurrentRow(song) && isPlaying,
+                        searchPlayingStyle = true,
+                        activeTint = palette.accent,
+                        subtitleColor = palette.onBackgroundVariant,
+                        rowBackground = Color.Transparent,
+                        onClick = { songClick(index) },
+                        onLongPress = { songHold(song) },
+                        onMore = { onSongLongPress(song) },
+                        onSwipeToQueue = { onSongSwipe(song) },
+                        trailing = null,
+                    )
+                    if (index < songs.lastIndex) FolderDivider(palette)
+                }
             }
         }
 
         LocalFolderTab.ARTISTS -> if (grid) {
-            gridRows(groups, columns, key = { it.browseId }) { group ->
+            gridRows(groups, columns, key = { it.browseId }, modifier = revealModifier) { group ->
                 ArtistGridCard(group, palette, onClick = { groupClick(group) }, onLongPress = { groupHold(group) })
             }
         } else {
             items(groups, key = { it.browseId }) { group ->
-                ArtistRow(group, palette, onClick = { groupClick(group) }, onLongPress = { groupHold(group) })
-                FolderDivider(palette)
+                Column(revealModifier) {
+                    ArtistRow(group, palette, onClick = { groupClick(group) }, onLongPress = { groupHold(group) })
+                    FolderDivider(palette)
+                }
             }
         }
 
         LocalFolderTab.ALBUMS, LocalFolderTab.PLAYLISTS, LocalFolderTab.FOLDERS -> if (grid) {
-            gridRows(groups, columns, key = { it.browseId }) { group ->
+            gridRows(groups, columns, key = { it.browseId }, modifier = revealModifier) { group ->
                 AlbumGridCard(
                     group = group,
                     palette = palette,
@@ -375,14 +382,16 @@ internal fun LazyListScope.localFolderItems(
             }
         } else {
             items(groups, key = { it.browseId }) { group ->
-                AlbumRow(
-                    group = group,
-                    palette = palette,
-                    selected = group.browseId in state.selectedGroups,
-                    onClick = groupClick,
-                    onLongPress = { groupHold(group) },
-                )
-                FolderDivider(palette)
+                Column(revealModifier) {
+                    AlbumRow(
+                        group = group,
+                        palette = palette,
+                        selected = group.browseId in state.selectedGroups,
+                        onClick = groupClick,
+                        onLongPress = { groupHold(group) },
+                    )
+                    FolderDivider(palette)
+                }
             }
         }
     }
@@ -442,12 +451,13 @@ private fun <T> LazyListScope.gridRows(
     items: List<T>,
     columns: Int,
     key: (T) -> Any,
+    modifier: Modifier = Modifier,
     card: @Composable (T) -> Unit,
 ) {
     val rows = items.chunked(columns.coerceAtLeast(1))
     items(rows.size, key = { "grid-$it-${key(rows[it].first())}" }) { row ->
         Row(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = PAGE_GUTTER)
                 .padding(bottom = 16.dp),

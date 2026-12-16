@@ -6,10 +6,28 @@ import dev.heyshaquib.melodrift.R
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.TransformOrigin
+import kotlinx.coroutines.launch
+import dev.heyshaquib.melodrift.ui.motion.ARTIST_HERO_SCROLL_BLUR_DP
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.computeArtistHeroPose
+import dev.heyshaquib.melodrift.ui.motion.mornyeLoadedReveal
+import dev.heyshaquib.melodrift.ui.motion.rememberMornyeIconPopScale
+import dev.heyshaquib.melodrift.ui.motion.rememberMornyeLoadedAlphaState
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +36,7 @@ import dev.heyshaquib.melodrift.ui.components.liquidGlassRim
 import dev.heyshaquib.melodrift.ui.components.continuous
 import dev.heyshaquib.melodrift.ui.components.FadingText
 import dev.heyshaquib.melodrift.ui.components.longPressMenuClickable
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -468,6 +487,76 @@ fun DetailScreen(
                 // A folder's grid view: the same column count the Library's
                 // "Show all" grids reach at this width.
                 val gridColumns = libraryGrid(maxWidth - PAGE_GUTTER * 2).columns
+                val reduceMotion = rememberReduceMotion()
+                val pace = rememberMotionPace()
+                val loadedSongsAlpha = rememberMornyeLoadedAlphaState(
+                    isLoading = page.songs is UiState.Loading,
+                    resetKey = page.browseId,
+                    reduceMotion = reduceMotion,
+                    pace = pace,
+                )
+                val itemRevealModifier = Modifier.mornyeLoadedReveal(loadedSongsAlpha)
+                val heroPullScope = rememberCoroutineScope()
+                val heroPullDownPx = remember(page.browseId) { Animatable(0f) }
+                val density = LocalDensity.current
+                val heroNestedScroll = remember(page.browseId, isArtist, reduceMotion, pace) {
+                    val maxPullPx = with(density) { 120.dp.toPx() }
+                    object : NestedScrollConnection {
+                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                            if (!isArtist || reduceMotion || available.y >= 0f || heroPullDownPx.value <= 0f) {
+                                return Offset.Zero
+                            }
+                            val next = (heroPullDownPx.value + available.y).coerceAtLeast(0f)
+                            heroPullScope.launch { heroPullDownPx.snapTo(next) }
+                            return Offset.Zero
+                        }
+
+                        override fun onPostScroll(
+                            consumed: Offset,
+                            available: Offset,
+                            source: NestedScrollSource,
+                        ): Offset {
+                            if (
+                                isArtist &&
+                                !reduceMotion &&
+                                source == NestedScrollSource.UserInput &&
+                                available.y > 0f &&
+                                listState.firstVisibleItemIndex == 0 &&
+                                listState.firstVisibleItemScrollOffset == 0
+                            ) {
+                                val next = (heroPullDownPx.value + available.y * 0.5f).coerceIn(0f, maxPullPx)
+                                heroPullScope.launch { heroPullDownPx.snapTo(next) }
+                            }
+                            return Offset.Zero
+                        }
+
+                        override suspend fun onPreFling(available: Velocity): Velocity {
+                            if (heroPullDownPx.value > 0f) {
+                                heroPullScope.launch {
+                                    heroPullDownPx.animateTo(0f, MornyeMotion.landingSpring(pace))
+                                }
+                            }
+                            return Velocity.Zero
+                        }
+
+                        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                            if (heroPullDownPx.value > 0f) {
+                                heroPullScope.launch {
+                                    heroPullDownPx.animateTo(0f, MornyeMotion.landingSpring(pace))
+                                }
+                            }
+                            return Velocity.Zero
+                        }
+                    }
+                }
+                LaunchedEffect(listState.isScrollInProgress, reduceMotion) {
+                    if (!listState.isScrollInProgress && heroPullDownPx.value > 0f) {
+                        heroPullDownPx.animateTo(
+                            0f,
+                            if (reduceMotion) snap() else MornyeMotion.landingSpring(pace),
+                        )
+                    }
+                }
 
                 // The artist photo is drawn behind the list rather than in it, so
                 // both need to agree on its height without being able to ask each
@@ -480,6 +569,8 @@ fun DetailScreen(
                         artHeight = artHeight,
                         listState = listState,
                         heroUrl = null,
+                        pullDownPx = { heroPullDownPx.value },
+                        reduceMotion = reduceMotion,
                         modifier = Modifier.matchParentSize(),
                     )
                 }
@@ -488,7 +579,9 @@ fun DetailScreen(
                     reorder(palette)
                 } else LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (isArtist) Modifier.nestedScroll(heroNestedScroll) else Modifier),
                     // The artist photo runs edge-to-edge up under the glass bar;
                     // a release header clears the bar itself, see [ReleaseHeader].
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
@@ -617,6 +710,7 @@ fun DetailScreen(
                         onSongClick = onSongClick,
                         onSongLongPress = onSongLongPress,
                         onSongSwipe = onSongSwipe,
+                        revealModifier = itemRevealModifier,
                     )
                 } else if (isArtist && LocalGroups.isArtist(page.browseId)) {
                     val albums = rawSongs.albumsForArtist(page.title)
@@ -624,7 +718,7 @@ fun DetailScreen(
                     else albums.filter { it.group.title.contains(query, ignoreCase = true) }
                     if (artistAlbums.isNotEmpty()) {
                         item(key = "local-artist-albums") {
-                            Column(Modifier.padding(bottom = 18.dp)) {
+                            Column(itemRevealModifier.padding(bottom = 18.dp)) {
                                 SectionHeading(
                                     title = stringResource(R.string.albums),
                                     palette = palette,
@@ -659,15 +753,19 @@ fun DetailScreen(
                     }
                     if (matches.isNotEmpty()) {
                         item(key = "local-artist-songs-heading") {
-                            SectionHeading(
-                                title = stringResource(R.string.library_songs),
-                                palette = palette,
-                                horizontalPadding = ARTIST_CONTENT_GUTTER,
-                            )
+                            Box(itemRevealModifier) {
+                                SectionHeading(
+                                    title = stringResource(R.string.library_songs),
+                                    palette = palette,
+                                    horizontalPadding = ARTIST_CONTENT_GUTTER,
+                                )
+                            }
                         }
                     } else if (state.data.isNotEmpty()) {
                         item(key = "no-matches") {
-                            MessageState(stringResource(R.string.nothing_matches, query))
+                            Box(itemRevealModifier) {
+                                MessageState(stringResource(R.string.nothing_matches, query))
+                            }
                         }
                     }
                     val isCurrentArtistRow = playingRowMatcher(matches.map { it.value }, currentSong)
@@ -677,57 +775,61 @@ fun DetailScreen(
                     ) { position, entry ->
                         val song = entry.value
                         val isCurrent = isCurrentArtistRow(song)
-                        SongRow(
-                            song = song,
-                            onClick = { onSongClick(queue, position) },
-                            onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
-                            rowBackground = Color.Transparent,
-                            subtitleColor = palette.onBackgroundVariant,
-                            isCurrent = isCurrent,
-                            isPlaying = isCurrent && isPlaying,
-                            activeTint = palette.accent,
-                            searchPlayingStyle = true,
-                        )
-                        if (position < matches.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                                thickness = 0.5.dp,
-                                color = palette.divider,
+                        Column(itemRevealModifier) {
+                            SongRow(
+                                song = song,
+                                onClick = { onSongClick(queue, position) },
+                                onLongPress = { onSongLongPress(song) },
+                                onSwipeToQueue = { onSongSwipe(song) },
+                                rowBackground = Color.Transparent,
+                                subtitleColor = palette.onBackgroundVariant,
+                                isCurrent = isCurrent,
+                                isPlaying = isCurrent && isPlaying,
+                                activeTint = palette.accent,
+                                searchPlayingStyle = true,
                             )
+                            if (position < matches.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                                    thickness = 0.5.dp,
+                                    color = palette.divider,
+                                )
+                            }
                         }
                     }
                 } else if (isArtist) {
                     // An artist's full song list would bury the album shelves, so
                     // it pages sideways four at a time and stops at twenty.
                     item {
-                        val top = state.data.take(MAX_ARTIST_SONGS)
-                        val isCurrentRow = playingRowMatcher(top, currentSong)
-                        SectionHeading(
-                            title = stringResource(R.string.top_songs),
-                            palette = palette,
-                            horizontalPadding = ARTIST_CONTENT_GUTTER,
-                        )
-                        BoxWithConstraints {
-                            val columnWidth = trackColumnWidth(maxWidth)
-                            val topSongsState = rememberLazyListState()
-                            LazyRow(
-                                state = topSongsState,
-                                contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
-                            ) {
-                                items(top.chunked(SONGS_PER_COLUMN)) { column ->
-                                    Column(Modifier.width(columnWidth)) {
-                                        column.forEach { song ->
-                                            CompactSongRow(
-                                                song = song,
-                                                palette = palette,
-                                                onClick = { onSongClick(top, top.indexOf(song)) },
-                                                onLongPress = { onSongLongPress(song) },
-                                                isCurrent = isCurrentRow(song),
-                                                isPlaying = isCurrentRow(song) && isPlaying,
-                                            )
+                        Column(itemRevealModifier) {
+                            val top = state.data.take(MAX_ARTIST_SONGS)
+                            val isCurrentRow = playingRowMatcher(top, currentSong)
+                            SectionHeading(
+                                title = stringResource(R.string.top_songs),
+                                palette = palette,
+                                horizontalPadding = ARTIST_CONTENT_GUTTER,
+                            )
+                            BoxWithConstraints {
+                                val columnWidth = trackColumnWidth(maxWidth)
+                                val topSongsState = rememberLazyListState()
+                                LazyRow(
+                                    state = topSongsState,
+                                    contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
+                                ) {
+                                    items(top.chunked(SONGS_PER_COLUMN)) { column ->
+                                        Column(Modifier.width(columnWidth)) {
+                                            column.forEach { song ->
+                                                CompactSongRow(
+                                                    song = song,
+                                                    palette = palette,
+                                                    onClick = { onSongClick(top, top.indexOf(song)) },
+                                                    onLongPress = { onSongLongPress(song) },
+                                                    isCurrent = isCurrentRow(song),
+                                                    isPlaying = isCurrentRow(song) && isPlaying,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -742,7 +844,9 @@ fun DetailScreen(
                     val isCurrentRow = playingRowMatcher(matches.map { it.value }, currentSong)
                     if (matches.isEmpty() && state.data.isNotEmpty()) {
                         item(key = "no-matches") {
-                            MessageState(stringResource(R.string.nothing_matches, query))
+                            Box(itemRevealModifier) {
+                                MessageState(stringResource(R.string.nothing_matches, query))
+                            }
                         }
                     }
                     itemsIndexed(
@@ -751,35 +855,37 @@ fun DetailScreen(
                     ) { position, entry ->
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
-                        SongRow(
-                            song = if (numbered) {
-                                song
-                            } else {
-                                song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
-                            },
-                            onClick = {
-                                onSongClick(queue, position)
-                            },
-                            onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
-                            rowBackground = Color.Transparent,
-                            // The track's place on the release, not its place in
-                            // what the filter — or a sort — left standing.
-                            trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
-                            subtitleColor = palette.onBackgroundVariant,
-                            isCurrent = isCurrent,
-                            isPlaying = isCurrent && isPlaying,
-                            activeTint = palette.accent,
-                            searchPlayingStyle = true,
-                        )
-                        if (position < matches.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(
-                                    start = if (numbered) NUMBERED_ROW_DIVIDER_INSET else ROW_DIVIDER_INSET,
-                                ),
-                                thickness = 0.5.dp,
-                                color = palette.divider,
+                        Column(itemRevealModifier) {
+                            SongRow(
+                                song = if (numbered) {
+                                    song
+                                } else {
+                                    song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
+                                },
+                                onClick = {
+                                    onSongClick(queue, position)
+                                },
+                                onLongPress = { onSongLongPress(song) },
+                                onSwipeToQueue = { onSongSwipe(song) },
+                                rowBackground = Color.Transparent,
+                                // The track's place on the release, not its place in
+                                // what the filter — or a sort — left standing.
+                                trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
+                                subtitleColor = palette.onBackgroundVariant,
+                                isCurrent = isCurrent,
+                                isPlaying = isCurrent && isPlaying,
+                                activeTint = palette.accent,
+                                searchPlayingStyle = true,
                             )
+                            if (position < matches.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(
+                                        start = if (numbered) NUMBERED_ROW_DIVIDER_INSET else ROW_DIVIDER_INSET,
+                                    ),
+                                    thickness = 0.5.dp,
+                                    color = palette.divider,
+                                )
+                            }
                         }
                     }
                 }
@@ -789,28 +895,32 @@ fun DetailScreen(
             // into the list above — see [DetailPage.suggestedSongs].
             if (suggested.isNotEmpty()) {
                 item(key = "suggested-heading") {
-                    SectionHeading(stringResource(R.string.suggested), palette)
+                    Box(itemRevealModifier) {
+                        SectionHeading(stringResource(R.string.suggested), palette)
+                    }
                 }
                 val isSuggestedCurrent = playingRowMatcher(suggested, currentSong)
                 itemsIndexed(
                     suggested,
                     key = { _, song -> "suggested-${song.videoId}" },
                 ) { index, song ->
-                    SuggestedSongRow(
-                        song = song,
-                        palette = palette,
-                        onClick = { onSongClick(suggested, index) },
-                        onLongPress = { onSongLongPress(song) },
-                        onAdd = { onAddSuggested(song) },
-                        isCurrent = isSuggestedCurrent(song),
-                        isPlaying = isSuggestedCurrent(song) && isPlaying,
-                    )
-                    if (index < suggested.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                            thickness = 0.5.dp,
-                            color = palette.divider,
+                    Column(itemRevealModifier) {
+                        SuggestedSongRow(
+                            song = song,
+                            palette = palette,
+                            onClick = { onSongClick(suggested, index) },
+                            onLongPress = { onSongLongPress(song) },
+                            onAdd = { onAddSuggested(song) },
+                            isCurrent = isSuggestedCurrent(song),
+                            isPlaying = isSuggestedCurrent(song) && isPlaying,
                         )
+                        if (index < suggested.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                                thickness = 0.5.dp,
+                                color = palette.divider,
+                            )
+                        }
                     }
                 }
             }
@@ -821,7 +931,7 @@ fun DetailScreen(
                 val displayItems = remember(shelf.items) {
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
                 }
-                Column(Modifier.padding(top = 22.dp)) {
+                Column(itemRevealModifier.padding(top = 22.dp)) {
                     SectionHeading(
                         title = shelf.title,
                         palette = palette,
@@ -1325,19 +1435,35 @@ private fun PageBackground(
     artHeight: Dp,
     listState: LazyListState,
     heroUrl: String? = null,
+    pullDownPx: () -> Float = { 0f },
+    reduceMotion: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val softenFoot = !reduceDynamicBlur &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
+    val artHeightPx = with(LocalDensity.current) { artHeight.toPx() }
 
     Box(modifier.clipToBounds()) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(artHeight)
-                .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
+                .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) }
+                .graphicsLayer {
+                    val pose = computeArtistHeroPose(
+                        pullDownPx = pullDownPx(),
+                        firstVisibleIndex = listState.firstVisibleItemIndex,
+                        firstVisibleOffsetPx = listState.firstVisibleItemScrollOffset,
+                        artHeightPx = artHeightPx,
+                        reduceMotion = reduceMotion,
+                        reduceDynamicBlur = reduceDynamicBlur,
+                    )
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    scaleX = pose.scale
+                    scaleY = pose.scale
+                },
         ) {
             if (art == null && LocalGroups.isArtist(page.browseId)) {
                 ArtistMonogramAvatar(
@@ -1376,6 +1502,26 @@ private fun PageBackground(
                         // Rectangle keeps the edges clamped to the picture's own
                         // colour rather than fading to transparent at the foot.
                         .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
+                )
+            }
+            if (softenFoot && !reduceMotion && heroUrl == null && art != null) {
+                AsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .blur(ARTIST_HERO_SCROLL_BLUR_DP.dp, BlurredEdgeTreatment.Rectangle)
+                        .graphicsLayer {
+                            alpha = computeArtistHeroPose(
+                                pullDownPx = pullDownPx(),
+                                firstVisibleIndex = listState.firstVisibleItemIndex,
+                                firstVisibleOffsetPx = listState.firstVisibleItemScrollOffset,
+                                artHeightPx = artHeightPx,
+                                reduceMotion = reduceMotion,
+                                reduceDynamicBlur = reduceDynamicBlur,
+                            ).scrollBlurAlpha
+                        },
                 )
             }
 
@@ -1474,6 +1620,7 @@ private fun ActionRow(
                 onClick = { onToggleSubscription?.invoke() },
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 size = ARTIST_SIDE_BUTTON,
+                bounceTrigger = subscription.subscribed,
             )
         } else {
             CircleIconButton(
@@ -1615,8 +1762,14 @@ private fun CircleIconButton(
      * Dimmed rather than dropped, so the row keeps its shape.
      */
     enabled: Boolean = true,
+    bounceTrigger: Boolean? = null,
 ) {
     val haptics = rememberHaptics()
+    val iconScale = if (bounceTrigger != null) {
+        rememberMornyeIconPopScale(trigger = bounceTrigger)
+    } else {
+        1f
+    }
     Box(
         modifier = Modifier
             .size(size)
@@ -1637,7 +1790,12 @@ private fun CircleIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(size * 0.44f),
+            modifier = Modifier
+                .size(size * 0.44f)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
         )
     }
 }
@@ -2004,6 +2162,7 @@ private fun TopReleaseCard(
             .fillMaxWidth()
             .padding(horizontal = ARTIST_CONTENT_GUTTER)
             .padding(bottom = 22.dp)
+            .cardZoomSource(browseId = item.browseId, cornerRadius = TOP_RELEASE_CORNER)
             // A light veil rather than the dark glass: Apple's containers read
             // slightly white against the page, and a dark panel reads as a hole.
             .clip(shape)
@@ -2137,6 +2296,7 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .cardZoomSource(browseId = item.browseId, cornerRadius = 10.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .thumbnailBorder(RoundedCornerShape(10.dp))
                 .background(palette.elevated),

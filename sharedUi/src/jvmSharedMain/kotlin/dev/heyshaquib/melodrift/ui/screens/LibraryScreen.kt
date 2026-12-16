@@ -12,6 +12,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,6 +62,8 @@ import dev.heyshaquib.melodrift.ui.components.PullToRefresh
 import dev.heyshaquib.melodrift.ui.components.SHELF_CARD_WIDTH
 import dev.heyshaquib.melodrift.ui.components.libraryGrid
 import dev.heyshaquib.melodrift.ui.components.librarySkeleton
+import dev.heyshaquib.melodrift.ui.motion.mornyeLoadedReveal
+import dev.heyshaquib.melodrift.ui.motion.rememberMornyeLoadedAlphaState
 
 /**
  * The signed-in library: the saved collections, as shelves of cards.
@@ -118,6 +121,8 @@ fun LibraryScreen(
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
+    val loadedAlpha = rememberMornyeLoadedAlphaState(isLoading = state is UiState.Loading)
+    val revealModifier = Modifier.mornyeLoadedReveal(loadedAlpha)
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -168,34 +173,38 @@ fun LibraryScreen(
                     if (shelves.none { it.title == PLAYLISTS }) {
                         item(key = "shelf:$PLAYLISTS") {
                             val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
-                            PlaylistShelf(
-                                shelf = emptyPlaylists,
-                                onItemClick = onShelfItemClick,
-                                onItemLongPress = onShelfItemLongPress,
-                                onNewPlaylist = onNewPlaylist,
-                                onShowAll = { onShowAll(emptyPlaylists) },
-                            )
+                            Box(revealModifier) {
+                                PlaylistShelf(
+                                    shelf = emptyPlaylists,
+                                    onItemClick = onShelfItemClick,
+                                    onItemLongPress = onShelfItemLongPress,
+                                    onNewPlaylist = onNewPlaylist,
+                                    onShowAll = { onShowAll(emptyPlaylists) },
+                                )
+                            }
                         }
                     }
                     shelves.forEach { shelf ->
                         item(key = "shelf:${shelf.title}") {
-                            if (shelf.title == PLAYLISTS) {
-                                val pinnedFirst = shelf.pinnedFirst(pinnedPlaylists)
-                                PlaylistShelf(
-                                    shelf = pinnedFirst,
-                                    onItemClick = onShelfItemClick,
-                                    onItemLongPress = onShelfItemLongPress,
-                                    onNewPlaylist = onNewPlaylist,
-                                    onShowAll = { onShowAll(pinnedFirst) },
-                                    pinnedPlaylists = pinnedPlaylists,
-                                )
-                            } else {
-                                LibraryGridShelf(
-                                    shelf = shelf,
-                                    onItemClick = onShelfItemClick,
-                                    onItemLongPress = onShelfItemLongPress,
-                                    onShowAll = { onShowAll(shelf) },
-                                )
+                            Box(revealModifier) {
+                                if (shelf.title == PLAYLISTS) {
+                                    val pinnedFirst = shelf.pinnedFirst(pinnedPlaylists)
+                                    PlaylistShelf(
+                                        shelf = pinnedFirst,
+                                        onItemClick = onShelfItemClick,
+                                        onItemLongPress = onShelfItemLongPress,
+                                        onNewPlaylist = onNewPlaylist,
+                                        onShowAll = { onShowAll(pinnedFirst) },
+                                        pinnedPlaylists = pinnedPlaylists,
+                                    )
+                                } else {
+                                    LibraryGridShelf(
+                                        shelf = shelf,
+                                        onItemClick = onShelfItemClick,
+                                        onItemLongPress = onShelfItemLongPress,
+                                        onShowAll = { onShowAll(shelf) },
+                                    )
+                                }
                             }
                         }
                     }

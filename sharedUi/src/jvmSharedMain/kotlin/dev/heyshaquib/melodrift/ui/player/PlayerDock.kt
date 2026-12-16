@@ -50,6 +50,21 @@ class PlayerDock {
     var sheetTravel by mutableFloatStateOf(0f)
 
     /**
+     * Weighted downward dip (px) applied to the resting mini-player / bottom chrome
+     * when a drag-closed player sheet lands into it.
+     */
+    var landingDipPx by mutableFloatStateOf(0f)
+        private set
+
+    fun updateLandingDipPx(value: Float) {
+        landingDipPx = if (value.isFinite()) value else 0f
+    }
+
+    fun resetLandingDip() {
+        landingDipPx = 0f
+    }
+
+    /**
      * Whether the player on screen takes part. Only its portrait shape does —
      * a landscape player has no sleeve that could become a cover, and keeps
      * the plain slide.

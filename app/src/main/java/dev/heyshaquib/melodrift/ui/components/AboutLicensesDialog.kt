@@ -85,6 +85,7 @@ internal fun AboutLicensesDialog(version: String, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
+                .mornyeDialogCardEntrance(overlayKey = "about_licenses_dialog")
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .widthIn(min = ALERT_WIDTH, max = 340.dp)

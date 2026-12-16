@@ -15,6 +15,9 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberSystemAnimatorDisabled
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -142,7 +145,9 @@ internal fun QueueHeadingText(
     overflow: TextOverflow = TextOverflow.Clip,
     modifier: Modifier = Modifier,
 ) {
-    if (reduceAnimation) {
+    val effectiveReduce = reduceAnimation || rememberSystemAnimatorDisabled()
+    val pace = rememberMotionPace()
+    if (effectiveReduce) {
         Text(
             text,
             modifier.widthIn(max = with(LocalDensity.current) { width.target.toDp() }),
@@ -172,27 +177,29 @@ internal fun QueueHeadingText(
     val frame = if (shown.key == target.key) target else shown
     SideEffect { if (shown.key == target.key) shown = target }
 
+    val outMs = MornyeMotion.scaleMillis(QUEUE_HANDOFF_OUT_MS, pace)
+    val inMs = MornyeMotion.scaleMillis(QUEUE_HANDOFF_IN_MS, pace)
     LaunchedEffect(target.key, width.target, measured.size.height) {
         val targetHeight = target.layout.size.height.toFloat()
         if (shown.key != target.key) {
             // Grow before the handoff. On shrink, keep the old line's space until its last visible frame.
             coroutineScope {
                 launch {
-                    height.animateTo(maxOf(height.value, targetHeight), tween(QUEUE_HANDOFF_OUT_MS, easing = queueGeometryEasing))
+                    height.animateTo(maxOf(height.value, targetHeight), tween(outMs, easing = queueGeometryEasing))
                 }
-                opacity.animateTo(0f, tween(QUEUE_HANDOFF_OUT_MS, easing = queueGeometryEasing))
+                opacity.animateTo(0f, tween(outMs, easing = queueGeometryEasing))
             }
             shown = target
         }
         coroutineScope {
             if (height.value != targetHeight) launch {
-                height.animateTo(targetHeight, tween(QUEUE_HANDOFF_IN_MS, easing = queueGeometryEasing))
+                height.animateTo(targetHeight, tween(inMs, easing = queueGeometryEasing))
             }
             if (opacity.value < 1f) {
                 // On interruption the buttons may still occupy part of this endpoint. Wait for the
                 // real bounds, not a timer, and never paint a truncated intermediate label.
                 snapshotFlow { available >= target.layout.size.width }.first { it }
-                opacity.animateTo(1f, tween(QUEUE_HANDOFF_IN_MS, easing = queueGeometryEasing))
+                opacity.animateTo(1f, tween(inMs, easing = queueGeometryEasing))
             }
         }
     }
@@ -219,16 +226,20 @@ internal fun QueueHeadingAction(
     modifier: Modifier = Modifier,
     content: @Composable (interactive: Boolean) -> Unit,
 ) {
-    if (!animate) {
+    val pace = rememberMotionPace()
+    val effectiveReduce = rememberSystemAnimatorDisabled()
+    if (!animate || effectiveReduce) {
         if (visible) Box(modifier) { content(true) }
         return
     }
+    val outMs = MornyeMotion.scaleMillis(QUEUE_HANDOFF_OUT_MS, pace)
+    val inMs = MornyeMotion.scaleMillis(QUEUE_HANDOFF_IN_MS, pace)
     // Leaving buttons release width before the handoff; arriving buttons take width after it.
     val occupancy = animateFloatAsState(
         if (visible) 1f else 0f,
         tween(
-            durationMillis = if (visible) QUEUE_HANDOFF_IN_MS else QUEUE_HANDOFF_OUT_MS,
-            delayMillis = if (visible) QUEUE_HANDOFF_OUT_MS else 0,
+            durationMillis = if (visible) inMs else outMs,
+            delayMillis = if (visible) outMs else 0,
             easing = queueGeometryEasing,
         ),
         label = "queue action footprint",

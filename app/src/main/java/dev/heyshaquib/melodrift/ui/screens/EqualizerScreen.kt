@@ -1,8 +1,12 @@
 package dev.heyshaquib.melodrift.ui.screens
 
 import dev.heyshaquib.melodrift.ui.icons.SfIcons
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -310,17 +314,24 @@ private fun TonePad(
     val latestX by rememberUpdatedState(x)
     val latestY by rememberUpdatedState(y)
     val currentOnChange by rememberUpdatedState(onChange)
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val padSpec = if (reduceMotion) {
+        snap<Float>()
+    } else {
+        MornyeMotion.glassPressSpring(pace)
+    }
 
     // Spring, not tween: the puck has to keep up with a fast drag and still
     // settle rather than arrive and stop dead.
     val animatedX by animateFloatAsState(
         targetValue = x.toFloat(),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessHigh),
+        animationSpec = padSpec,
         label = "tonePadX",
     )
     val animatedY by animateFloatAsState(
         targetValue = y.toFloat(),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessHigh),
+        animationSpec = padSpec,
         label = "tonePadY",
     )
 
@@ -577,6 +588,18 @@ private fun BandFader(
     // back to whatever it was when this fader first composed.
     val latest by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onChange)
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    var dragging by remember { mutableStateOf(false) }
+    val knobScale by animateFloatAsState(
+        targetValue = if (dragging && !reduceMotion) 1.24f else 1f,
+        animationSpec = when {
+            reduceMotion -> snap()
+            dragging -> MornyeMotion.fastSpring(pace)
+            else -> MornyeMotion.glassPressSpring(pace)
+        },
+        label = "bandKnobSwell",
+    )
 
     Canvas(
         modifier = Modifier
@@ -587,33 +610,38 @@ private fun BandFader(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
-                    var last = latest
-                    fun report(offset: Offset) {
-                        val inset = KNOB_RADIUS.toPx()
-                        val usable = (size.height - inset * 2).coerceAtLeast(1f)
-                        val fraction = ((offset.y - inset) / usable).coerceIn(0f, 1f)
-                        val raw = (1f - fraction * 2f) * range
-                        val snapped = snapGain(raw, range)
-                        if (abs(snapped - last) > 0.001f) {
-                            // A tick per step, and the step at zero is the one
-                            // people are aiming for when they undo a band.
-                            haptics.play(Haptic.Tick)
-                            last = snapped
-                            currentOnChange(snapped)
+                    dragging = true
+                    try {
+                        var last = latest
+                        fun report(offset: Offset) {
+                            val inset = KNOB_RADIUS.toPx()
+                            val usable = (size.height - inset * 2).coerceAtLeast(1f)
+                            val fraction = ((offset.y - inset) / usable).coerceIn(0f, 1f)
+                            val raw = (1f - fraction * 2f) * range
+                            val snapped = snapGain(raw, range)
+                            if (abs(snapped - last) > 0.001f) {
+                                // A tick per step, and the step at zero is the one
+                                // people are aiming for when they undo a band.
+                                haptics.play(Haptic.Tick)
+                                last = snapped
+                                currentOnChange(snapped)
+                            }
                         }
-                    }
-                    report(down.position)
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            change.consume()
-                            break
+                        report(down.position)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            if (change.positionChanged()) {
+                                change.consume()
+                                report(change.position)
+                            }
                         }
-                        if (change.positionChanged()) {
-                            change.consume()
-                            report(change.position)
-                        }
+                    } finally {
+                        dragging = false
                     }
                 }
             },
@@ -646,12 +674,13 @@ private fun BandFader(
             end = Offset(centreX + trackWidth, centreY),
             strokeWidth = 1.dp.toPx(),
         )
+        val knobRadius = inset * knobScale
         drawCircle(
             color = Color.Black.copy(alpha = 0.18f),
-            radius = inset + 1.5f,
+            radius = knobRadius + 1.5f,
             center = Offset(centreX, knobY + 1.5f),
         )
-        drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
+        drawCircle(color = knobColor, radius = knobRadius, center = Offset(centreX, knobY))
     }
 }
 
@@ -730,6 +759,18 @@ private fun BalanceControl(
             )
         }
         Spacer(Modifier.height(10.dp))
+        val reduceMotion = rememberReduceMotion()
+        val pace = rememberMotionPace()
+        var dragging by remember { mutableStateOf(false) }
+        val knobScale by animateFloatAsState(
+            targetValue = if (dragging && !reduceMotion) 1.24f else 1f,
+            animationSpec = when {
+                reduceMotion -> snap()
+                dragging -> MornyeMotion.fastSpring(pace)
+                else -> MornyeMotion.glassPressSpring(pace)
+            },
+            label = "balanceKnobSwell",
+        )
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -739,31 +780,36 @@ private fun BalanceControl(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        var last = latest
-                        fun report(offset: Offset) {
-                            val inset = KNOB_RADIUS.toPx()
-                            val usable = (size.width - inset * 2).coerceAtLeast(1f)
-                            val fraction = ((offset.x - inset) / usable).coerceIn(0f, 1f)
-                            val raw = fraction * 2f - 1f
-                            val snapped = if (abs(raw) < BALANCE_DETENT) 0f else raw
-                            if (abs(snapped - last) > 0.004f) {
-                                if (snapped == 0f && last != 0f) haptics.play(Haptic.Tick)
-                                last = snapped
-                                currentOnChange(snapped)
+                        dragging = true
+                        try {
+                            var last = latest
+                            fun report(offset: Offset) {
+                                val inset = KNOB_RADIUS.toPx()
+                                val usable = (size.width - inset * 2).coerceAtLeast(1f)
+                                val fraction = ((offset.x - inset) / usable).coerceIn(0f, 1f)
+                                val raw = fraction * 2f - 1f
+                                val snapped = if (abs(raw) < BALANCE_DETENT) 0f else raw
+                                if (abs(snapped - last) > 0.004f) {
+                                    if (snapped == 0f && last != 0f) haptics.play(Haptic.Tick)
+                                    last = snapped
+                                    currentOnChange(snapped)
+                                }
                             }
-                        }
-                        report(down.position)
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                change.consume()
-                                break
+                            report(down.position)
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                if (change.positionChanged()) {
+                                    change.consume()
+                                    report(change.position)
+                                }
                             }
-                            if (change.positionChanged()) {
-                                change.consume()
-                                report(change.position)
-                            }
+                        } finally {
+                            dragging = false
                         }
                     }
                 },
@@ -789,12 +835,13 @@ private fun BalanceControl(
                     cornerRadius = CornerRadius(trackHeight / 2),
                 )
             }
+            val knobRadius = inset * knobScale
             drawCircle(
                 color = Color.Black.copy(alpha = 0.18f),
-                radius = inset + 1.5f,
+                radius = knobRadius + 1.5f,
                 center = Offset(knobX, centreY + 1.5f),
             )
-            drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
+            drawCircle(color = knobColor, radius = knobRadius, center = Offset(knobX, centreY))
         }
     }
 }

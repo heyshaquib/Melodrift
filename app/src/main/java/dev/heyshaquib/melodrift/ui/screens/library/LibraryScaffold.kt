@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.heyshaquib.melodrift.ui.motion.mornyeGlassPress
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -207,6 +208,7 @@ private fun ActionButtonPill(
     Row(
         modifier = modifier
             .height(46.dp)
+            .mornyeGlassPress(enabled = enabled)
             .clip(shape)
             .background(background)
             .border(0.75.dp, border, shape)

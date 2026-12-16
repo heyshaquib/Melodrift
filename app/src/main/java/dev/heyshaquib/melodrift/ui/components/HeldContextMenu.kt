@@ -1,12 +1,13 @@
 package dev.heyshaquib.melodrift.ui.components
 
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +44,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -107,33 +107,34 @@ fun <T : Any> HeldContextMenu(
     val (menuItem, heldItem) = shown
     val open = requested != null
 
-    val context = LocalContext.current
-    val appReduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val systemAnimationsOff = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
-    }
-    val reduceMotion = appReduceAnimation || systemAnimationsOff
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val frameMs = rememberFrameDurationMs()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
     val progress = remember { Animatable(0f) }
+    ObserveOverlayUnderlay(key = "held_menu", transitionActive = progress.isRunning)
     LaunchedEffect(open) {
         if (open) {
+            if (!reduceMotion && progress.value == 0f) {
+                awaitSteadyTransitionStart(frameDurationMs = frameMs, maxHoldMs = 90L)
+            }
             progress.animateTo(
                 1f,
                 if (reduceMotion) {
                     tween(durationMillis = 140, easing = LinearEasing)
                 } else {
-                    // Under-damped on purpose: the small overshoot is the "pop"
-                    // of the item coming off the page.
-                    spring(dampingRatio = 0.72f, stiffness = 420f)
+                    MornyeMotion.glassMorphSpring(pace)
                 },
             )
         } else {
             progress.animateTo(
                 0f,
-                tween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
+                if (reduceMotion) {
+                    tween(durationMillis = 110, easing = FastOutSlowInEasing)
+                } else {
+                    MornyeMotion.fastLeavingSpec(pace)
+                },
             )
             last = null
         }

@@ -1,8 +1,10 @@
 package dev.heyshaquib.melodrift.ui.player
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberSystemAnimatorDisabled
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -91,7 +93,9 @@ internal fun QueueSwipeRow(
     var releaseJob by remember(track.key) { mutableStateOf<Job?>(null) }
     val currentTrack by rememberUpdatedState(track)
     val currentEnabled by rememberUpdatedState(enabled)
-    val currentReducedMotion by rememberUpdatedState(reduceAnimation)
+    val currentReducedMotion by rememberUpdatedState(reduceAnimation || rememberSystemAnimatorDisabled())
+    val pace = rememberMotionPace()
+    val currentPace by rememberUpdatedState(pace)
     val currentCanCommit by rememberUpdatedState(canCommit)
     val currentCommit by rememberUpdatedState(onCommit)
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -129,10 +133,16 @@ internal fun QueueSwipeRow(
                 if (commit) {
                     height.snapTo(1f)
                     arrival.snapTo(1f)
-                    motion.animateTo(destination, tween(if (currentReducedMotion) 0 else 180, easing = FastOutSlowInEasing)) {
+                    motion.animateTo(
+                        destination,
+                        if (currentReducedMotion) tween(0) else MornyeMotion.fastSpring(currentPace),
+                    ) {
                         offset = value
                     }
-                    height.animateTo(0f, tween(if (currentReducedMotion) 0 else 180, easing = FastOutSlowInEasing))
+                    height.animateTo(
+                        0f,
+                        if (currentReducedMotion) tween(0) else MornyeMotion.effectsFastSpring(currentPace),
+                    )
                     // Lock/visibility/identity/target may all have changed mid-flight.
                     // Do not suspend between final validation and entering the callback.
                     arrival.snapTo(0f)
@@ -153,7 +163,10 @@ internal fun QueueSwipeRow(
                         height.snapTo(1f)
                         motion.snapTo(0f)
                         offset = 0f
-                        arrival.animateTo(1f, tween(if (currentReducedMotion) 0 else 160))
+                        arrival.animateTo(
+                            1f,
+                            if (currentReducedMotion) tween(0) else MornyeMotion.effectsFastSpring(currentPace),
+                        )
                         return@launch
                     }
                     if (accepted) {
@@ -163,9 +176,15 @@ internal fun QueueSwipeRow(
                         delay(2_000)
                     }
                     arrival.snapTo(1f)
-                    height.animateTo(1f, tween(if (currentReducedMotion) 0 else 180))
+                    height.animateTo(
+                        1f,
+                        if (currentReducedMotion) tween(0) else MornyeMotion.fastSpring(currentPace),
+                    )
                 }
-                motion.animateTo(0f, tween(if (currentReducedMotion) 0 else 220, easing = FastOutSlowInEasing)) {
+                motion.animateTo(
+                    0f,
+                    if (currentReducedMotion) tween(0) else MornyeMotion.fastSpring(currentPace),
+                ) {
                     offset = value
                 }
             } finally {

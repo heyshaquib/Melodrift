@@ -76,6 +76,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.heyshaquib.melodrift.ui.motion.MORNYE_GLASS_SWELL_SCALE
+import dev.heyshaquib.melodrift.ui.motion.mornyeGlassPress
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -476,6 +478,7 @@ private fun ArtworkPageBackButton(
         onClick = onClick,
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
+            .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
             .then(artworkPageSurface(shape = shape, hazeState = hazeState)),
     ) {
         Icon(
@@ -506,6 +509,7 @@ fun ArtworkCircleAction(
         onClick = onClick,
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
+            .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
             .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState)),
     ) {
         Icon(
@@ -526,6 +530,7 @@ fun AccentDoneCircleButton(
     Box(
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
+            .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
             .clickable(role = Role.Button, onClick = onClick),

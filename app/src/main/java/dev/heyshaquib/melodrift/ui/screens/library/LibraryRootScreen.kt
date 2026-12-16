@@ -3,12 +3,18 @@ package dev.heyshaquib.melodrift.ui.screens.library
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,8 +68,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -227,20 +235,38 @@ private fun LibrarySectionsBlock(
     val visibleSections = if (editing) allSections else layout.shownSections
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
     val rowHeightPx = with(density) { SECTION_ROW_HEIGHT.toPx() }
     val shownCount = allSections.count { layout.shows(it) }
 
     var draggingSection by remember { mutableStateOf<LibrarySection?>(null) }
     var dragAccumulatedPx by remember { mutableFloatStateOf(0f) }
 
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 8.dp)
+            .animateContentSize(
+                animationSpec = if (reduceMotion) {
+                    snap()
+                } else {
+                    MornyeMotion.glassMorphSpring(pace)
+                },
+            ),
+    ) {
         visibleSections.forEachIndexed { index, section ->
             key(section) {
                 val checked = layout.shows(section)
                 val isDragging = draggingSection == section
-                val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "sectionElev")
+                val elevation by animateDpAsState(
+                    targetValue = if (isDragging) 6.dp else 0.dp,
+                    animationSpec = if (reduceMotion) snap() else MornyeMotion.fastSpring(pace),
+                    label = "sectionElev",
+                )
                 val rowBg by animateColorAsState(
-                    if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                    targetValue = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                    animationSpec = if (reduceMotion) snap() else MornyeMotion.effectsFastSpring(pace),
                     label = "sectionBg",
                 )
                 val dragOffsetPx = if (isDragging) dragAccumulatedPx else 0f
@@ -275,8 +301,18 @@ private fun LibrarySectionsBlock(
                         ) {
                             AnimatedVisibility(
                                 visible = editing,
-                                enter = fadeIn(tween(180)) + expandVertically(tween(180)),
-                                exit = fadeOut(tween(140)) + shrinkVertically(tween(140)),
+                                enter = if (reduceMotion) {
+                                    fadeIn(snap())
+                                } else {
+                                    fadeIn(MornyeMotion.effectsSpring(pace)) +
+                                        expandHorizontally(MornyeMotion.glassMorphSpring(pace))
+                                },
+                                exit = if (reduceMotion) {
+                                    fadeOut(snap())
+                                } else {
+                                    fadeOut(MornyeMotion.effectsFastSpring(pace)) +
+                                        shrinkHorizontally(MornyeMotion.fastSpring(pace))
+                                },
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     SectionCheckCircle(checked = checked)
@@ -367,13 +403,27 @@ private fun LibrarySectionsBlock(
 
 @Composable
 private fun SectionCheckCircle(checked: Boolean) {
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val colorSpec = if (reduceMotion) snap<Color>() else MornyeMotion.effectsFastSpring(pace)
     val fillColor by animateColorAsState(
-        if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
+        targetValue = if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = colorSpec,
         label = "checkCircleFill",
     )
     val borderColor by animateColorAsState(
-        if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        targetValue = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        animationSpec = colorSpec,
         label = "checkCircleBorder",
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = if (reduceMotion) {
+            snap()
+        } else {
+            MornyeMotion.snappySpring(pace, visibilityThreshold = PROGRESS_VISIBILITY_THRESHOLD)
+        },
+        label = "checkCircleScale",
     )
     Box(
         modifier = Modifier
@@ -383,12 +433,17 @@ private fun SectionCheckCircle(checked: Boolean) {
             .border(1.5.dp, borderColor, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) {
+        if (checkScale > 0.01f) {
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(15.dp),
+                modifier = Modifier
+                    .size(15.dp)
+                    .graphicsLayer {
+                        scaleX = checkScale
+                        scaleY = checkScale
+                    },
             )
         }
     }
@@ -441,10 +496,12 @@ private fun RecentlyAddedGridRow(
                             }
                         },
                 ) {
+                    val zoomBrowseId = (entry as? RecentlyAddedEntry.Album)?.item?.group?.browseId
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
+                            .cardZoomSource(browseId = zoomBrowseId, cornerRadius = 10.dp)
                             .clip(shape)
                             .thumbnailBorder(shape)
                             .background(MaterialTheme.colorScheme.surfaceVariant),

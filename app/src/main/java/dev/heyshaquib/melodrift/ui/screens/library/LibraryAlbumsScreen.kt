@@ -33,8 +33,19 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,7 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -144,8 +160,36 @@ fun LibraryAlbumsScreen(
 
     if (viewType == LibraryViewType.GRID) {
         val scroller = rememberGridFastScrollerAdapter(gridState)
+        val reduceMotion = rememberReduceMotion()
+        val pace = rememberMotionPace()
+        val haptics = LocalHapticFeedback.current
+        var userPinchedColumns by rememberSaveable { mutableIntStateOf(0) }
         BoxWithConstraints(modifier.fillMaxSize()) {
-            val columns = libraryGrid(maxWidth - PAGE_GUTTER * 2).columns.coerceAtLeast(2)
+            val defaultColumns = libraryGrid(maxWidth - PAGE_GUTTER * 2).columns.coerceAtLeast(2)
+            val minCols = 2
+            val maxCols = (defaultColumns + 1).coerceIn(3, 5)
+            val columns = if (userPinchedColumns in minCols..maxCols) userPinchedColumns else defaultColumns
+
+            val gridPulse = remember { Animatable(1f) }
+            var prevColumns by remember { mutableIntStateOf(columns) }
+            LaunchedEffect(columns) {
+                if (prevColumns != columns) {
+                    prevColumns = columns
+                    if (!reduceMotion) {
+                        gridPulse.snapTo(0.94f)
+                        gridPulse.animateTo(
+                            targetValue = 1f,
+                            animationSpec = MornyeMotion.glassMorphSpring(
+                                pace = pace,
+                                visibilityThreshold = PROGRESS_VISIBILITY_THRESHOLD,
+                            ),
+                        )
+                    } else {
+                        gridPulse.snapTo(1f)
+                    }
+                }
+            }
+
             LibraryFastScrollerBox(
                 adapter = scroller,
                 sectionLabelForIndex = { idx ->
@@ -153,11 +197,44 @@ fun LibraryAlbumsScreen(
                     entries.getOrNull(entryIdx)?.sectionLetter?.toString()
                 },
                 contentPadding = contentPadding,
+                modifier = Modifier.pointerInput(columns, minCols, maxCols) {
+                    awaitEachGesture {
+                        var zoomAccum = 1f
+                        var adjusted = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val pressedCount = event.changes.count { it.pressed }
+                            if (pressedCount == 0) break
+                            if (pressedCount >= 2 && !adjusted) {
+                                val zoomChange = event.calculateZoom()
+                                if (zoomChange != 1f) {
+                                    zoomAccum *= zoomChange
+                                    if (zoomAccum >= 1.18f && columns > minCols) {
+                                        userPinchedColumns = columns - 1
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        adjusted = true
+                                        event.changes.forEach { it.consume() }
+                                    } else if (zoomAccum <= 0.84f && columns < maxCols) {
+                                        userPinchedColumns = columns + 1
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        adjusted = true
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
             ) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     state = gridState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = gridPulse.value
+                            scaleY = gridPulse.value
+                        },
                     contentPadding = PaddingValues(
                         start = PAGE_GUTTER,
                         end = PAGE_GUTTER,
@@ -231,6 +308,13 @@ fun LibraryAlbumsScreen(
                                     item = entry.item,
                                     onClick = { onOpenAlbum(entry.item.group) },
                                     onLongPress = { onLongPressAlbum(entry.item.group) },
+                                    modifier = if (reduceMotion) {
+                                        Modifier
+                                    } else {
+                                        Modifier.animateItem(
+                                            placementSpec = MornyeMotion.glassMorphSpring(pace),
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -301,11 +385,12 @@ private fun AlbumTileCard(
     item: AlbumCatalogItem,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(10.dp)
     val art = item.group.thumbnailUrl ?: item.group.songs.firstNotNullOfOrNull { it.thumbnailUrl }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -314,6 +399,7 @@ private fun AlbumTileCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .cardZoomSource(browseId = item.group.browseId, cornerRadius = 10.dp)
                 .clip(shape)
                 .thumbnailBorder(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -370,6 +456,7 @@ private fun AlbumListRow(
             Box(
                 modifier = Modifier
                     .size(54.dp)
+                    .cardZoomSource(browseId = item.group.browseId, cornerRadius = 8.dp)
                     .clip(shape)
                     .thumbnailBorder(shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),

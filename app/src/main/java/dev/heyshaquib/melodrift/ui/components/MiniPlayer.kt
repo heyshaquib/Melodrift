@@ -4,10 +4,15 @@ import dev.heyshaquib.melodrift.R
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -59,6 +64,7 @@ import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.ui.components.thumbnailBorder
 import dev.heyshaquib.melodrift.ui.haptics.Haptic
 import dev.heyshaquib.melodrift.ui.haptics.rememberHaptics
+import dev.heyshaquib.melodrift.ui.motion.mornyeGlassPress
 import dev.heyshaquib.melodrift.ui.player.PlayerDock
 import dev.heyshaquib.melodrift.ui.player.PlayerSkipGlyph
 import dev.heyshaquib.melodrift.ui.player.PlayerSkipMotion
@@ -357,15 +363,24 @@ fun MiniPlayer(
     animationsActive: Boolean = true,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceMotion)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
-        reduceMotion = reduceAnimation,
+        reduceMotion = reduceMotion,
+    )
+    val pressSource = remember { MutableInteractionSource() }
+    val isPressed by pressSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 1.03f else 1f,
+        animationSpec = MornyeMotion.glassPressSpring(pace),
+        label = "miniPlayerPressScale",
     )
     // percent rather than a dp figure, so the corner stays exactly half the
     // height if the row's contents ever change it — which is what keeps a pill
@@ -387,6 +402,11 @@ fun MiniPlayer(
                     onPrevious()
                 },
             )
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+                translationY = dock?.landingDipPx ?: 0f
+            }
             .clip(shape)
             .then(
                 if (reduceDynamicBlur) {
@@ -402,7 +422,17 @@ fun MiniPlayer(
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
-            .clickable(onClick = onExpand),
+            .longPressMenuClickable(
+                onClick = onExpand,
+                onLongClick = onLongPress?.let { cb ->
+                    {
+                        haptics.play(Haptic.Select)
+                        cb()
+                    }
+                },
+                interactionSource = pressSource,
+                useDefaultIndication = false,
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -455,7 +485,7 @@ fun MiniPlayer(
                         playPauseMotion.onTap()
                         onPlayPause()
                     },
-                    modifier = Modifier.size(GLYPH_SLOT),
+                    modifier = Modifier.size(GLYPH_SLOT).mornyeGlassPress(),
                 ) {
                     PlayerPlayPauseGlyph(
                         motion = playPauseMotion,
@@ -476,7 +506,7 @@ fun MiniPlayer(
                     nextMotion.onTap()
                     onNext()
                 },
-                modifier = Modifier.size(GLYPH_SLOT),
+                modifier = Modifier.size(GLYPH_SLOT).mornyeGlassPress(),
             ) {
                 MiniPlayerNextGlyph(
                     motion = nextMotion,

@@ -1,6 +1,13 @@
 package dev.heyshaquib.melodrift.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,9 +72,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import dev.heyshaquib.melodrift.data.OfflinePlaylists
 import dev.heyshaquib.melodrift.data.model.PlaylistPrivacy
 import dev.heyshaquib.melodrift.data.model.ROW_ART_PX
@@ -159,12 +170,31 @@ fun PlaylistPickerSheet(
             if (creating && !startCreating) creating = false else closeAfter {}
         }
 
-        Column(
-            Modifier
+        val reduceMotion = rememberReduceMotion()
+        val pace = rememberMotionPace()
+        AnimatedContent(
+            targetState = creating,
+            modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-        ) {
-            if (creating) {
+            transitionSpec = {
+                if (reduceMotion) {
+                    fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                } else {
+                    val forward = targetState
+                    val slideSpec = MornyeMotion.standardSpring<IntOffset>(pace)
+                    val fadeInSpec = MornyeMotion.effectsSpring<Float>(pace)
+                    val fadeOutSpec = MornyeMotion.effectsFastSpring<Float>(pace)
+                    (slideInHorizontally(slideSpec) { width -> if (forward) width else -width / 3 } + fadeIn(fadeInSpec))
+                        .togetherWith(
+                            slideOutHorizontally(slideSpec) { width -> if (forward) -width / 3 else width } +
+                                fadeOut(fadeOutSpec),
+                        )
+                }
+            },
+            label = "playlistPickerPanel",
+        ) { isCreating ->
+            if (isCreating) {
                 NewPlaylistForm(
                     // Nowhere to go back to when the sheet opened straight onto
                     // the form, so that bar closes it instead.
@@ -172,7 +202,7 @@ fun PlaylistPickerSheet(
                     onClose = { closeAfter {} },
                     onCreate = { name, privacy -> closeAfter { onCreate(name, privacy) } },
                 )
-            } else {
+            } else Column(Modifier.fillMaxSize()) {
                 SheetTopBar(
                     leadingIcon = SfIcons.Close,
                     leadingDescription = stringResource(R.string.close),

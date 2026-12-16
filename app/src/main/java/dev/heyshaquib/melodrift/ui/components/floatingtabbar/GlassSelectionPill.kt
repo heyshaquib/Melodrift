@@ -126,6 +126,9 @@ internal class GlassPillMotion(
     /** "Reduce animation": every move lands at once, with no lift. */
     var reduceMotion: Boolean = false
 
+    /** Animation speed multiplier (`Settings -> Appearance -> Animation speed`). */
+    var pace: Float = 1f
+
     private var travelPos = initialIndex.toDouble()
     private var travelVel = 0.0
     private var travelTarget = travelPos
@@ -238,12 +241,15 @@ internal class GlassPillMotion(
         running = true
         scope.launch {
             var last = -1L
+            var simTime = 0.0
             try {
                 while (true) {
                     val now = withFrameNanos { it }
-                    val dt = if (last < 0) 0.0 else (now - last) / 1e9
+                    val rawDt = if (last < 0) 0.0 else ((now - last) / 1e9).coerceIn(0.0, 0.05)
+                    val dt = rawDt * pace.coerceAtLeast(0.1f)
+                    simTime += dt
                     last = now
-                    if (!tick(dt, now / 1e9)) break
+                    if (!tick(dt, simTime)) break
                 }
             } finally {
                 running = false

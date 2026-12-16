@@ -1,6 +1,13 @@
 package dev.heyshaquib.melodrift.ui.components
 
-import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import dev.heyshaquib.melodrift.ui.motion.MORNYE_MENU_RETURN_AT_FRACTION
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import dev.heyshaquib.melodrift.ui.player.PlayerBackHandler
 import dev.heyshaquib.melodrift.ui.player.additiveChrome
 import dev.heyshaquib.melodrift.ui.utils.containSheetGestures
@@ -8,12 +15,6 @@ import dev.heyshaquib.melodrift.ui.components.backdrop.Backdrop
 import dev.heyshaquib.melodrift.ui.components.backdrop.drawBackdrop
 import dev.heyshaquib.melodrift.ui.components.backdrop.effects.blur
 import dev.heyshaquib.melodrift.ui.components.backdrop.effects.colorControls
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,8 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,10 +66,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -78,8 +77,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.ui.components.backdrop.backdrops.SnapshotBackdrop
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
@@ -426,6 +423,12 @@ fun IosMenuRow(
  * panel can play its way out after the caller has already let go of it, the
  * same arrangement [HeldContextMenu] uses.
  */
+private data class MenuPopoverTarget<T : Any>(
+    val item: T,
+    val anchor: Rect?,
+    val anchorId: Long,
+)
+
 @Composable
 fun <T : Any> IosMenuPopover(
     item: T?,
@@ -433,57 +436,66 @@ fun <T : Any> IosMenuPopover(
     onDismiss: () -> Unit,
     backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
+    anchorId: Long = 0L,
     content: @Composable (T) -> Unit,
 ) {
-    var last by remember { mutableStateOf<Pair<T, Rect?>?>(null) }
-    val requested = item?.let { it to anchor }
-    if (requested != null && requested.first != last?.first) {
+    var last by remember { mutableStateOf<MenuPopoverTarget<T>?>(null) }
+    val requested = item?.let { MenuPopoverTarget(it, anchor, anchorId) }
+    if (requested != null && requested != last) {
         SideEffect { last = requested }
     }
     val shown = requested ?: last ?: return
-    val (menuItem, menuAnchor) = shown
+    val menuItem = shown.item
+    val menuAnchor = shown.anchor
+    val menuAnchorId = shown.anchorId
     val open = item != null
 
-    val context = LocalContext.current
-    val appReduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val systemAnimationsOff = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
-    }
-    val reduceMotion = appReduceAnimation || systemAnimationsOff
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val frameMs = rememberFrameDurationMs()
 
     val progress = remember { Animatable(0f) }
+    ObserveOverlayUnderlay(key = "ios_menu", transitionActive = progress.isRunning)
     LaunchedEffect(open) {
         if (open) {
-            // The opening frame is the heaviest the menu has: every row
-            // composed and measured, the player pausing its canvas, and the
-            // still the frost blurs taken and read back. Grown from that frame,
-            // the spring — which runs on the clock — jumps across it. So the
-            // panel waits, unseen, for that frame and the still to be done;
-            // not when it is coming back from part-way out. Only a still
-            // the panel will frost with is waited for: with no glass, or the
-            // blur reduced, none is taken.
-            if (progress.value == 0f) {
-                withFrameNanos { }
-                withFrameNanos { }
-                (backdrop as? SnapshotBackdrop)?.takeIf {
+            if (!reduceMotion && progress.value == 0f) {
+                val still = (backdrop as? SnapshotBackdrop)?.takeIf {
                     isGlassSupported() && !AppSettings.reduceDynamicBlur.value
-                }?.let { still ->
-                    withTimeoutOrNull(STILL_WAIT_MS) { snapshotFlow { still.hasStill }.first { it } }
                 }
+                awaitSteadyTransitionStart(
+                    frameDurationMs = frameMs,
+                    maxHoldMs = STILL_WAIT_MS,
+                    holdWhile = { still != null && !still.hasStill },
+                )
             }
             progress.animateTo(
                 1f,
                 if (reduceMotion) {
                     tween(durationMillis = 120, easing = LinearEasing)
                 } else {
-                    // Critically damped: it settles without overshooting.
-                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+                    MornyeMotion.glassMorphSpring(pace)
                 },
             )
         } else {
-            progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
+            var returnTriggered = false
+            progress.animateTo(
+                0f,
+                if (reduceMotion) {
+                    tween(durationMillis = 100, easing = FastOutSlowInEasing)
+                } else {
+                    MornyeMotion.fastLeavingSpec(pace)
+                },
+            ) {
+                if (
+                    !reduceMotion &&
+                    !returnTriggered &&
+                    menuAnchorId > 0L &&
+                    value <= MORNYE_MENU_RETURN_AT_FRACTION
+                ) {
+                    returnTriggered = true
+                    MenuAnchor.triggerReturn(menuAnchorId)
+                }
+            }
             last = null
         }
     }
@@ -577,19 +589,26 @@ fun <T : Any> IosMenuPopover(
             Constraints(minWidth = panelWidth, maxWidth = panelWidth, maxHeight = (bottom - top).coerceAtLeast(0)),
         )
         val shadowPlate = measurables[1].measure(Constraints.fixed(panel.width, panel.height))
+        val isRtl = layoutDirection == LayoutDirection.Rtl
         val anchorBounds = menuAnchor?.translate(-overlayOffset)
-        val right = anchorBounds?.right?.roundToInt() ?: (width - margin)
-        val panelX = (right - panel.width)
-            .coerceIn(margin, (width - margin - panel.width).coerceAtLeast(margin))
+        val anchorOnLeft = anchorBounds != null && anchorBounds.center.x < width * 0.35f
+        val rawPanelX = when {
+            anchorOnLeft -> anchorBounds.left.roundToInt()
+            anchorBounds != null -> anchorBounds.right.roundToInt() - panel.width
+            isRtl -> margin
+            else -> width - margin - panel.width
+        }
+        val panelX = rawPanelX.coerceIn(margin, (width - margin - panel.width).coerceAtLeast(margin))
         val lowest = (bottom - panel.height).coerceAtLeast(top)
         val hangsDown = anchorBounds != null && anchorBounds.center.y < height / 2f
         val panelY = if (hangsDown) anchorBounds.top.roundToInt().coerceIn(top, lowest) else lowest
 
+        val pivotX = if (anchorOnLeft || (anchorBounds == null && isRtl)) 0f else 1f
         val growth: GraphicsLayerScope.() -> Unit = {
             val p = progress.value
             alpha = (p * 2.5f).coerceIn(0f, 1f)
             if (!reduceMotion) {
-                transformOrigin = TransformOrigin(1f, if (hangsDown) 0f else 1f)
+                transformOrigin = TransformOrigin(pivotX, if (hangsDown) 0f else 1f)
                 val scale = lerp(0.3f, 1f, p)
                 scaleX = scale
                 scaleY = scale

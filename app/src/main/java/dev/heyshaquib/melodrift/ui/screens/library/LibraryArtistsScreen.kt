@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,7 +187,13 @@ private fun ArtistDirectoryRow(
             ArtistAvatar(
                 artistName = item.group.title,
                 artworkUrl = item.artworkUrl,
-                modifier = Modifier.size(ARTIST_AVATAR_SIZE),
+                modifier = Modifier
+                    .size(ARTIST_AVATAR_SIZE)
+                    .cardZoomSource(
+                        browseId = item.group.browseId,
+                        cornerRadius = 26.dp,
+                        isCircle = true,
+                    ),
             )
             Spacer(Modifier.width(ARTIST_ROW_GAP))
             Text(

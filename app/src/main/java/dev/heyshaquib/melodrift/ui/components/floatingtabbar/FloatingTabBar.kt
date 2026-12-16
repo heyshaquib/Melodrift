@@ -55,6 +55,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -117,6 +118,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.ui.components.GlassSpring
+import dev.heyshaquib.melodrift.ui.motion.MORNYE_GLASS_SWELL_SCALE
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
+import dev.heyshaquib.melodrift.ui.motion.mornyeGlassPress
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import dev.heyshaquib.melodrift.ui.components.LocalGlassExport
 import dev.heyshaquib.melodrift.ui.components.backdrop.backdrops.layerBackdrop
 import dev.heyshaquib.melodrift.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -221,13 +228,28 @@ fun FloatingTabBar(
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scope = remember(contentKey) { FloatingTabBarScopeImpl().apply { content() } }
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
 
     val isAccessoryShared = inlineAccessory != null && expandedAccessory != null
 
     SharedTransitionLayout(modifier = modifier) {
         AnimatedContent(
             targetState = scrollConnection.isInline,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                if (reduceMotion) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    val fullMs = MornyeMotion.scaleMillis(MornyeMotion.GLASS_MORPH.durationMs, pace)
+                    val earlyLabelFadeMs = MornyeMotion.scaleMillis(
+                        (MornyeMotion.GLASS_MORPH.durationMs * 0.45f).toInt(),
+                        pace,
+                    )
+                    val enterFade = fadeIn(tween(fullMs, easing = MornyeMotion.FastLeavingEasing))
+                    val exitFade = fadeOut(tween(earlyLabelFadeMs, easing = MornyeMotion.FastLeavingEasing))
+                    enterFade togetherWith exitFade
+                }
+            },
             contentAlignment = Alignment.BottomCenter
         ) { isInline ->
             if (isInline) {
@@ -574,6 +596,7 @@ private fun SharedTransitionScope.InlineStandaloneTab(
                 shape = shapes.standaloneTabShape
             )
             .clip(shapes.standaloneTabShape)
+            .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
             .then(tabBarContentModifier())
             .clickable(
                 onClick = standaloneTab.onClick,
@@ -764,18 +787,20 @@ private fun SharedTransitionScope.ExpandedTabs(
     val inlineTab = scope.getInlineTab(selectedTabKey)
     val selectedTabIndex = tabs.indexOfFirst { it.key == selectedTabKey }
     val currentSelectedTabIndex by rememberUpdatedState(selectedTabIndex)
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceAnimation = rememberReduceMotion()
+    val pace = rememberMotionPace()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val selectionSpec: AnimationSpec<Float> = if (reduceAnimation) {
         snap()
     } else {
-        GlassSpring
+        MornyeMotion.glassMorphSpring(pace, visibilityThreshold = PROGRESS_VISIBILITY_THRESHOLD)
     }
     val haptics = rememberHaptics()
 
     val coroutineScope = rememberCoroutineScope()
     val pill = remember { GlassPillMotion(coroutineScope, selectedTabIndex.coerceAtLeast(0)) }
     pill.reduceMotion = reduceAnimation
+    pill.pace = pace
     // The lens samples the recorded page, and "reduce dynamic blur" stops that
     // recording. There the flat pill carries the whole motion on its own.
     val glassPill = isGlassSupported() && !reduceDynamicBlur
@@ -983,6 +1008,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                             modifier = Modifier
                                 .weight(1f)
                                 .skipToLookaheadSize()
+                                .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
                                 .clip(shapes.tabShape)
                                 .clickable(
                                     onClick = tab.onClick,
@@ -1043,6 +1069,7 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
                 shape = shapes.standaloneTabShape
             )
             .clip(shapes.standaloneTabShape)
+            .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
             .then(tabBarContentModifier())
             .clickable(
                 onClick = standaloneTab.onClick,

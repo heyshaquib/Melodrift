@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,10 +13,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -169,10 +174,25 @@ fun ExplicitBadge(color: Color, modifier: Modifier = Modifier) {
     val capPx = with(density) { style.fontSize.toPx() } * CAP_HEIGHT
     // Square, as Apple's is, sized off the capital so it scales with the text.
     val side = with(density) { (capPx / BADGE_CAP_SHARE).toDp() }
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val popScale = remember(reduceMotion) { Animatable(if (reduceMotion) 1f else 0.85f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            popScale.snapTo(1f)
+        } else if (popScale.value < 1f) {
+            popScale.animateTo(1f, MornyeMotion.glassPressSpring(pace))
+        }
+    }
     Canvas(
         modifier
             .size(side)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+            .graphicsLayer {
+                val s = popScale.value
+                scaleX = s
+                scaleY = s
+                compositingStrategy = CompositingStrategy.Offscreen
+            },
     ) {
         drawRoundRect(color = color, cornerRadius = CornerRadius(2.dp.toPx()))
         drawText(

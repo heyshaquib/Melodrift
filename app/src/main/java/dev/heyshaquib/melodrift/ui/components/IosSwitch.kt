@@ -1,8 +1,18 @@
 package dev.heyshaquib.melodrift.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalViewConfiguration
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
+import kotlin.math.abs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -68,24 +78,36 @@ fun IosSwitch(
     @Suppress("UNUSED_PARAMETER") colors: SwitchColors? = null,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val reduceMotion = rememberReduceMotion()
+    val pace = rememberMotionPace()
+    val viewConfig = LocalViewConfiguration.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+
+    val effectiveFraction = dragFraction ?: if (checked) 1f else 0f
     val position by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 700f),
+        targetValue = effectiveFraction,
+        animationSpec = when {
+            reduceMotion || dragging -> snap()
+            else -> MornyeMotion.snappySpring(pace, visibilityThreshold = PROGRESS_VISIBILITY_THRESHOLD)
+        },
         label = "iosSwitchThumb",
     )
     val stretch by animateFloatAsState(
-        targetValue = if (pressed) 1.18f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
+        targetValue = if ((pressed || dragging) && enabled && !reduceMotion) 1.20f else 1f,
+        animationSpec = if (reduceMotion) snap() else MornyeMotion.glassPressSpring(pace),
         label = "iosSwitchStretch",
     )
+    val visualChecked = (dragFraction?.let { it >= 0.5f }) ?: checked
     val track by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
+            visualChecked && dark -> Color(0xFF30D158)
+            visualChecked -> Color(0xFF34C759)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
+        animationSpec = if (reduceMotion) snap() else MornyeMotion.effectsFastSpring(pace),
         label = "iosSwitchTrack",
     )
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -117,7 +139,59 @@ fun IosSwitch(
             )
             .size(TrackWidth, TrackHeight)
             .clip(CircleShape)
-            .background(track),
+            .background(track)
+            .pointerInput(enabled, onCheckedChange, checked, ltr) {
+                if (!enabled || onCheckedChange == null) return@pointerInput
+                val travel = (TrackWidth - ThumbWidth - ThumbPadding * 2).toPx().coerceAtLeast(1f)
+                val slop = viewConfig.touchSlop
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var totalDx = 0f
+                    var totalDy = 0f
+                    var dragStarted = false
+                    var lastTicked = checked
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            if (dragStarted) {
+                                change.consume()
+                                val finalChecked = (dragFraction ?: effectiveFraction) >= 0.5f
+                                dragging = false
+                                dragFraction = null
+                                if (finalChecked != checked) {
+                                    onCheckedChange(finalChecked)
+                                }
+                            }
+                            break
+                        }
+                        val delta = change.positionChange()
+                        if (!dragStarted) {
+                            totalDx += delta.x
+                            totalDy += delta.y
+                            if (abs(totalDy) > slop && abs(totalDy) > abs(totalDx)) break
+                            if (abs(totalDx) > slop) {
+                                dragStarted = true
+                                dragging = true
+                                change.consume()
+                            }
+                        } else {
+                            totalDx += delta.x
+                            change.consume()
+                        }
+                        if (dragStarted) {
+                            val dir = if (ltr) 1f else -1f
+                            val next = ((if (checked) 1f else 0f) + (totalDx * dir) / travel).coerceIn(0f, 1f)
+                            dragFraction = next
+                            val nextChecked = next >= 0.5f
+                            if (nextChecked != lastTicked) {
+                                haptics.play(Haptic.Tick)
+                                lastTicked = nextChecked
+                            }
+                        }
+                    }
+                }
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -126,9 +200,10 @@ fun IosSwitch(
                     val travel = (TrackWidth - ThumbWidth - ThumbPadding * 2).toPx()
                     val x = ThumbPadding.toPx() + travel * position
                     translationX = if (ltr) x else -x
-                    // Grows from the edge it is leaving, so the stretch reads
-                    // as reaching toward the other side.
-                    transformOrigin = TransformOrigin(if (checked == ltr) 1f else 0f, 0.5f)
+                    transformOrigin = TransformOrigin(
+                        if (dragging) 0.5f else if (checked == ltr) 1f else 0f,
+                        0.5f,
+                    )
                     scaleX = stretch
                 }
                 .size(ThumbWidth, ThumbHeight)
