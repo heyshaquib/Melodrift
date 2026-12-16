@@ -129,6 +129,8 @@
     <string name="accent_monochrome">Monokrom</string>
     <string name="reduce_animation">Animasyonu azalt</string>
     <string name="reduce_animation_subtitle">Ana oynatıcının gradyanını kaymak yerine dondurur</string>
+    <string name="animation_speed">Animasyon hızı</string>
+    <string name="animation_speed_subtitle">Ekran geçişlerinin ve yay animasyonlarının hızını ayarlar</string>
     <string name="reduce_dynamic_blur">Dinamik bulanıklığı azalt</string>
     <string name="reduce_dynamic_blur_subtitle">Uygulama genelinde buzlu camı düz dolgularla değiştirir</string>
     <string name="disable_blend_effects">Karışım efektlerini kapat</string>

@@ -151,6 +151,8 @@ import dev.heyshaquib.melodrift.ui.components.isGlassSupported
 import dev.heyshaquib.melodrift.ui.components.languageDisplayNameRes
 import dev.heyshaquib.melodrift.ui.components.MessageState
 import dev.heyshaquib.melodrift.ui.components.SearchField
+import dev.heyshaquib.melodrift.ui.motion.MOTION_PACE_OPTIONS
+import dev.heyshaquib.melodrift.ui.motion.formatMotionPaceLabel
 import dev.heyshaquib.melodrift.ui.performance.resolvePerformanceRefreshRate
 import dev.heyshaquib.melodrift.ui.performance.supportedPerformanceRefreshRates
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
@@ -237,6 +239,7 @@ fun SettingsScreen(
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val motionPace by AppSettings.motionPace.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -963,6 +966,23 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
+                )
+            }
+            val animationSpeedTitle = stringResource(R.string.animation_speed)
+            row(animationSpeedTitle, "animation", "speed", "pace", "motion", "0.5x", "1x", "1.5x", "2x") {
+                val paceOptions = MOTION_PACE_OPTIONS
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = animationSpeedTitle,
+                    subtitle = stringResource(R.string.animation_speed_subtitle),
+                    enabled = !reduceAnimation,
+                )
+                SegmentedControl(
+                    options = paceOptions.map(::formatMotionPaceLabel),
+                    selectedIndex = paceOptions.indexOfFirst { it == motionPace }.let { if (it >= 0) it else 1 },
+                    onSelect = { AppSettings.setMotionPace(paceOptions[it]) },
+                    enabled = !reduceAnimation,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)

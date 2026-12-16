@@ -204,6 +204,8 @@
     <string name="font_footer">حالت قدیمی حروف سنگین‌تر و فشرده‌تری را برمی‌گرداند که برنامه پیش از هماهنگ‌سازی با اپل موزیک استفاده می‌کرد.</string>
     <string name="reduce_animation">کاهش انیمیشن</string>
     <string name="reduce_animation_subtitle">گرادیان پخش‌کنندهٔ اصلی را به‌جای حرکت ثابت نگه می‌دارد</string>
+    <string name="animation_speed">سرعت انیمیشن</string>
+    <string name="animation_speed_subtitle">سرعت انتقال صفحات و انیمیشن‌های فنری را تنظیم می‌کند</string>
     <string name="reduce_dynamic_blur">کاهش تارشدگی پویا</string>
     <string name="reduce_dynamic_blur_subtitle">شیشهٔ مات را در سراسر برنامه با پس‌زمینهٔ یکدست جایگزین می‌کند</string>
     <string name="disable_blend_effects">غیرفعال کردن جلوه‌های ترکیب رنگ</string>

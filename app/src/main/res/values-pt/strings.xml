@@ -116,6 +116,8 @@
     <string name="accent_monochrome">Monocromático</string>
     <string name="reduce_animation">Reduzir animação</string>
     <string name="reduce_animation_subtitle">Congela o gradiente do player principal em vez de mover</string>
+    <string name="animation_speed">Velocidade das animações</string>
+    <string name="animation_speed_subtitle">Ajusta a velocidade das transições de tela e efeitos elásticos</string>
     <string name="reduce_dynamic_blur">Reduzir desfoque dinâmico</string>
     <string name="reduce_dynamic_blur_subtitle">Troca o vidro fosco por preenchimentos sólidos em todo o app</string>
     <string name="disable_blend_effects">Desativar efeitos de mesclagem</string>

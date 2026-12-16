@@ -204,6 +204,8 @@
     <string name="font_footer">Äldre tar tillbaka den tyngre, tätare typen appen använde innan den matchades mot Apple Music.</string>
     <string name="reduce_animation">Minska animering</string>
     <string name="reduce_animation_subtitle">Fryser huvudspelarens gradient istället för att driva</string>
+    <string name="animation_speed">Animeringshastighet</string>
+    <string name="animation_speed_subtitle">Justerar hastigheten på sidövergångar och fjäderanimationer</string>
     <string name="reduce_dynamic_blur">Minska dynamisk oskärpa</string>
     <string name="reduce_dynamic_blur_subtitle">Byter frostat glas mot solida fyllningar i hela appen</string>
     <string name="disable_blend_effects">Inaktivera blandningseffekter</string>

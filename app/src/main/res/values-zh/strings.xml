@@ -114,6 +114,8 @@
     <string name="accent_monochrome">单色</string>
     <string name="reduce_animation">减少动画</string>
     <string name="reduce_animation_subtitle">让主播放器的渐变保持静止，而不是流动</string>
+    <string name="animation_speed">动画速度</string>
+    <string name="animation_speed_subtitle">调整屏幕过渡和弹簧动画的速度</string>
     <string name="reduce_dynamic_blur">减少动态模糊</string>
     <string name="reduce_dynamic_blur_subtitle">在整个应用中用纯色填充替代磨砂玻璃效果</string>
     <string name="disable_blend_effects">关闭混合效果</string>

@@ -490,6 +490,8 @@ object AppSettings {
 
     /** Freezes the main player's mesh gradient instead of letting it drift/crossfade. */
     val reduceAnimation = MutableStateFlow(false)
+    /** Multiplier (`0.5f`, `1.0f`, `1.5f`, `2.0f`) applied to UI transitions & springs. */
+    val motionPace = MutableStateFlow(1.0f)
 
     /**
      * Whether the welcome pages (party name, then YouTube sign-in) have been
@@ -1051,6 +1053,9 @@ object AppSettings {
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
+        motionPace.value = dev.heyshaquib.melodrift.ui.motion.snapMotionPace(
+            prefs.getFloat(KEY_MOTION_PACE, 1.0f),
+        )
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
@@ -1462,6 +1467,12 @@ object AppSettings {
         val editor = prefs.edit().putBoolean(KEY_REDUCE_ANIMATION, value)
         if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         editor.apply()
+    }
+
+    fun setMotionPace(value: Float) {
+        val snapped = dev.heyshaquib.melodrift.ui.motion.snapMotionPace(value)
+        motionPace.value = snapped
+        prefs.edit().putFloat(KEY_MOTION_PACE, snapped).apply()
     }
 
     fun setOnboardingComplete() {
@@ -2149,6 +2160,7 @@ object AppSettings {
     private const val KEY_BEST_PART = "show_best_part"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    private const val KEY_MOTION_PACE = "motion_pace"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"

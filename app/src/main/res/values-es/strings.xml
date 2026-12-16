@@ -124,6 +124,8 @@
     <string name="accent_monochrome">Monocromo</string>
     <string name="reduce_animation">Reducir animaciones</string>
     <string name="reduce_animation_subtitle">Detiene el degradado del reproductor principal</string>
+    <string name="animation_speed">Velocidad de animación</string>
+    <string name="animation_speed_subtitle">Ajusta la velocidad de las transiciones y animaciones elásticas</string>
     <string name="reduce_dynamic_blur">Reducir desenfoque dinámico</string>
     <string name="reduce_dynamic_blur_subtitle">Cambia el cristal esmerilado por fondos sólidos</string>
     <string name="disable_blend_effects">Desactivar efectos de fusión</string>

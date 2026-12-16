@@ -201,6 +201,8 @@
     <string name="accent_monochrome">모노크롬</string>
     <string name="reduce_animation">애니메이션 줄이기</string>
     <string name="reduce_animation_subtitle">메인 플레이어의 그라데이션 움직임을 멈춥니다</string>
+    <string name="animation_speed">애니메이션 속도</string>
+    <string name="animation_speed_subtitle">화면 전환 및 스프링 애니메이션의 속도를 조절합니다</string>
     <string name="reduce_dynamic_blur">동적 흐림 줄이기</string>
     <string name="reduce_dynamic_blur_subtitle">앱 전체의 반투명 유리 효과를 단색으로 교체합니다</string>
     <string name="disable_blend_effects">블렌드 효과 끄기</string>

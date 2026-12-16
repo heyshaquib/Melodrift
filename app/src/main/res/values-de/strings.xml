@@ -115,6 +115,8 @@
     <string name="accent_monochrome">Monochrom</string>
     <string name="reduce_animation">Animationen reduzieren</string>
     <string name="reduce_animation_subtitle">Friert den Farbverlauf des Hauptplayers ein, statt ihn treiben zu lassen</string>
+    <string name="animation_speed">Animationsgeschwindigkeit</string>
+    <string name="animation_speed_subtitle">Passt die Geschwindigkeit von Übergängen und Federeffekten an</string>
     <string name="reduce_dynamic_blur">Dynamische Unschärfe reduzieren</string>
     <string name="reduce_dynamic_blur_subtitle">Ersetzt Milchglas-Effekte durch einfarbige Flächen in der ganzen App</string>
     <string name="disable_blend_effects">Mischeffekte deaktivieren</string>
