@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.heyshaquib.melodrift.R
+import dev.heyshaquib.melodrift.data.HomeSnapshotStore
 import dev.heyshaquib.melodrift.data.LocalMediaRepository
 import dev.heyshaquib.melodrift.data.LocalHomeContent
 import dev.heyshaquib.melodrift.data.LocalHomeFeed
@@ -46,8 +47,10 @@ import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.model.SongMenu
 import dev.heyshaquib.melodrift.data.model.UiState
 import dev.heyshaquib.melodrift.data.model.UserPlaylist
+import androidx.appcompat.app.AppCompatDelegate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +73,20 @@ import java.util.concurrent.ConcurrentHashMap
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
+    private val initialHomeSnapshot: HomeSnapshotStore.Snapshot? =
+        if (LocalMediaRepository.hasStoragePermission(app)) {
+            HomeSnapshotStore.snapshotIfMatches(
+                filterNonMusic = AppSettings.filterNonMusicAudio.value,
+                treeUri = AppSettings.localMusicFolderUri.value,
+                localeTag = currentSnapshotLocaleTag(),
+            )
+        } else {
+            null
+        }
+
+    private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(
+        initialHomeSnapshot?.let { UiState.Success(it.content.shelves) } ?: UiState.Loading,
+    )
     val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
 
     val homeLoadingMore: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
@@ -78,9 +94,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _homeRecentlyPlayedLoading = MutableStateFlow(false)
     val homeRecentlyPlayedLoading: StateFlow<Boolean> = _homeRecentlyPlayedLoading.asStateFlow()
 
-    private val _topPicks = MutableStateFlow<List<TopPick>?>(null)
+    private val _topPicks = MutableStateFlow<List<TopPick>?>(initialHomeSnapshot?.content?.topPicks)
     val topPicks: StateFlow<List<TopPick>?> = _topPicks.asStateFlow()
-    private val _topPicksLoading = MutableStateFlow(true)
+    private val _topPicksLoading = MutableStateFlow(initialHomeSnapshot == null)
     val topPicksLoading: StateFlow<Boolean> = _topPicksLoading.asStateFlow()
 
     private val _query = MutableStateFlow("")
@@ -112,7 +128,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _localPlayCountsByKey = MutableStateFlow<Map<String, Int>>(emptyMap())
     val localPlayCountsByKey: StateFlow<Map<String, Int>> = _localPlayCountsByKey.asStateFlow()
 
-    private val _madeForYou = MutableStateFlow<List<MadeForYouEntry>>(emptyList())
+    private val _madeForYou = MutableStateFlow<List<MadeForYouEntry>>(initialHomeSnapshot?.madeForYou.orEmpty())
     val madeForYou: StateFlow<List<MadeForYouEntry>> = _madeForYou.asStateFlow()
 
     /**
@@ -793,14 +809,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 updatedTodayLabel = res.getString(R.string.updated_today),
                 homeOverride = cachedHome,
             )
-            _localYearsByKey.value = years
-            _localGenresByKey.value = genres
-            _localPlayCountsByKey.value = plays
-            _madeForYou.value = catalog
+            if (_localYearsByKey.value != years) _localYearsByKey.value = years
+            if (_localGenresByKey.value != genres) _localGenresByKey.value = genres
+            if (_localPlayCountsByKey.value != plays) _localPlayCountsByKey.value = plays
+            if (_madeForYou.value != catalog) _madeForYou.value = catalog
+            lastBuiltHome?.let { builtHome ->
+                persistHomeSnapshot(
+                    content = builtHome,
+                    madeForYou = catalog,
+                    shelfSongs = lastBuiltHomeSongs,
+                )
+            }
         }
     }
 
-    private var topPickQueues: Map<String, List<Song>> = emptyMap()
+    private var topPickQueues: Map<String, List<Song>> =
+        initialHomeSnapshot?.content?.topPickQueues.orEmpty()
+    private var snapshotSongsByKey: Map<String, Song> =
+        initialHomeSnapshot?.songsByKey.orEmpty()
     private var lastHomeRefreshMs: Long = 0L
     private var homeLoadJob: Job? = null
 
@@ -836,7 +862,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val fromLibrary = (_librarySongs.value as? UiState.Success)?.data?.firstOrNull {
             (it.localUri ?: it.videoId) == key || it.videoId == song.videoId
         }
-        val cached = fromLibrary ?: LocalIndexStore.resolveSong(key) ?: LocalIndexStore.resolveSong(song.videoId)
+        val cached = fromLibrary
+            ?: LocalIndexStore.resolveSong(key)
+            ?: LocalIndexStore.resolveSong(song.videoId)
+            ?: snapshotSongsByKey[key]
+            ?: snapshotSongsByKey[song.videoId]
             ?: return song
         return cached.copy(
             playbackSource = song.playbackSource ?: cached.playbackSource,
@@ -905,22 +935,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     lastBuiltHome = null
                     lastBuiltHomeSongs = emptyList()
                     topPickQueues = emptyMap()
+                    snapshotSongsByKey = emptyMap()
                     _home.value = UiState.Success(emptyList())
                     _topPicks.value = emptyList()
                     _topPicksLoading.value = false
+                    if (_madeForYou.value.isNotEmpty()) _madeForYou.value = emptyList()
+                    HomeSnapshotStore.clear()
                     lastHomeRefreshMs = System.currentTimeMillis()
                     return@launch
                 }
 
+                val isColdInitialLoad = lastBuiltHome == null
+                var hasCachedHomeUi = initialHomeSnapshot != null
                 // Warm pass: show cached Room songs and Home shelves immediately before MediaStore scan.
-                if (!showRefresh && lastBuiltHome == null) {
+                if (!showRefresh && isColdInitialLoad) {
                     val cachedSongs = withContext(Dispatchers.IO) { LocalIndexStore.awaitCachedSongs() }
                     if (cachedSongs.isNotEmpty()) {
+                        hasCachedHomeUi = true
+                        publishHomeContent(cachedSongs)
                         if (_librarySongs.value is UiState.Loading) {
                             _librarySongs.value = UiState.Success(cachedSongs)
                         }
-                        publishHomeContent(cachedSongs)
                     }
+                }
+
+                // Defer cold MediaStore Binder IPC + incremental Room diff until first-frame paint,
+                // queue restoration, and initial visible thumbnail decodes settle.
+                if (!showRefresh && isColdInitialLoad && hasCachedHomeUi) {
+                    delay(MEDIASTORE_COLD_SCAN_DEFER_MS)
                 }
 
                 // Fresh scan pass (single-flight coalesced + incremental Room diff sync).
@@ -928,6 +970,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     LocalMediaRepository.getLocalMusic(context, forceRefresh = showRefresh)
                 }.getOrDefault(emptyList())
 
+                if (freshSongs.isEmpty()) {
+                    HomeSnapshotStore.clear()
+                    snapshotSongsByKey = emptyMap()
+                } else {
+                    publishHomeContent(freshSongs, forceRebuild = showRefresh)
+                }
                 val nextLibState = when {
                     !LocalMediaRepository.hasStoragePermission(context) ->
                         UiState.Error(text(R.string.storage_required_read))
@@ -938,7 +986,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (_librarySongs.value != nextLibState) {
                     _librarySongs.value = nextLibState
                 }
-                publishHomeContent(freshSongs, forceRebuild = showRefresh)
+                if (freshSongs.isEmpty()) {
+                    publishHomeContent(emptyList(), forceRebuild = showRefresh)
+                }
                 lastHomeRefreshMs = System.currentTimeMillis()
             } finally {
                 if (showRefresh) _refreshing.update { it - Feed.HOME }
@@ -987,10 +1037,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastBuiltBpmCount = bpmByKey.size
         lastBuiltHour = hourOfDay
         topPickQueues = content.topPickQueues
-        _home.value = UiState.Success(content.shelves)
-        _topPicks.value = content.topPicks
-        _topPicksLoading.value = false
+        val nextHomeState = UiState.Success(content.shelves)
+        if (_home.value != nextHomeState) {
+            _home.value = nextHomeState
+        }
+        if (_topPicks.value != content.topPicks) {
+            _topPicks.value = content.topPicks
+        }
+        if (_topPicksLoading.value) {
+            _topPicksLoading.value = false
+        }
+        persistHomeSnapshot(
+            content = content,
+            madeForYou = _madeForYou.value,
+            shelfSongs = songs,
+        )
     }
+
+    private fun persistHomeSnapshot(
+        content: LocalHomeContent,
+        madeForYou: List<MadeForYouEntry>,
+        shelfSongs: List<Song>,
+    ) {
+        HomeSnapshotStore.save(
+            filterNonMusic = AppSettings.filterNonMusicAudio.value,
+            treeUri = AppSettings.localMusicFolderUri.value,
+            localeTag = currentSnapshotLocaleTag(),
+            content = content,
+            madeForYou = madeForYou,
+            shelfSongs = shelfSongs,
+        )
+    }
+
+    private fun currentSnapshotLocaleTag(): String =
+        (AppCompatDelegate.getApplicationLocales().takeUnless { it.isEmpty }?.get(0)
+            ?: java.util.Locale.getDefault()).toLanguageTag()
 
     fun refreshTopPicksIfStale() = onHomeShown()
 
@@ -1157,6 +1238,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         private const val MAX_LYRICS_IMPORT_BYTES = 2 * 1024 * 1024
+        private const val MEDIASTORE_COLD_SCAN_DEFER_MS = 450L
 
         fun browseTypeOf(browseId: String, fallback: BrowseType = BrowseType.OTHER): BrowseType = when {
             browseId.startsWith(LocalGroups.PREFIX) -> LocalGroups.typeOf(browseId) ?: fallback

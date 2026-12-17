@@ -1015,8 +1015,16 @@ private fun MelodriftApp(
             viewModel.reloadLocalDetail(openPage.browseId)
         }
     }
+    var handledLibraryFilterSettings by remember {
+        mutableStateOf(localMusicFolderUri to filterNonMusicAudio)
+    }
     LaunchedEffect(localMusicFolderUri, filterNonMusicAudio) {
+        val current = localMusicFolderUri to filterNonMusicAudio
+        if (current == handledLibraryFilterSettings) return@LaunchedEffect
+        handledLibraryFilterSettings = current
+        dev.heyshaquib.melodrift.data.HomeSnapshotStore.clear()
         viewModel.loadLibrarySongs()
+        viewModel.loadHome(showRefresh = true)
         val open = topDetail?.browseId
         if (open == "local:all" || LocalGroups.folderOf(open) == "local:all") {
             viewModel.reloadLocalDetail(open!!)

@@ -34,6 +34,9 @@ object LocalIndexStore {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
+    private var tracksWarmJob: Job? = null
+
+    @Volatile
     private var warmJob: Job? = null
 
     private val trackCache = ConcurrentHashMap<String, TrackEntity>()
@@ -64,14 +67,19 @@ object LocalIndexStore {
             database ?: (if (inMemory) MelodriftDatabase.createInMemory(context) else MelodriftDatabase.create(context))
                 .also { database = it }
         }
+        val tracksJob = io.launch {
+            warmTracksAndAnalysis(db)
+        }
+        tracksWarmJob = tracksJob
         warmJob = io.launch {
-            warmFromDatabase(db)
+            tracksJob.join()
+            warmLyricsAndPlaylists(db)
         }
     }
 
-    /** Returns cached present songs after initial Room warm-up finishes (zero MediaStore IPC). */
+    /** Returns cached present songs after track index warm-up finishes (zero MediaStore IPC, unblocked from lyrics/playlists). */
     suspend fun awaitCachedSongs(): List<Song> {
-        warmJob?.join()
+        (tracksWarmJob ?: warmJob)?.join()
         return trackCache.values
             .asSequence()
             .filter { it.present }
@@ -80,37 +88,68 @@ object LocalIndexStore {
             .toList()
     }
 
-    private suspend fun warmFromDatabase(db: MelodriftDatabase) = runCatching {
+    private suspend fun warmTracksAndAnalysis(db: MelodriftDatabase) = runCatching {
         val tracks = db.trackDao().getAll()
         tracks.forEach { trackCache[it.trackKey] = it }
         _lastScanCount.value = tracks.count { it.present }
 
         db.analysisDao().getAll().forEach { analysisCache[it.trackKey] = it }
+        if (tracks.isNotEmpty() || analysisCache.isNotEmpty()) {
+            bumpRevision()
+        }
+    }.onFailure {
+        Log.w(TAG, "Failed warming cached Room tracks: ${it.message}")
+    }
+
+    private suspend fun warmLyricsAndPlaylists(db: MelodriftDatabase) = runCatching {
         db.lyricsDao().getAll().forEach { lyricsCache[it.trackKey] = it }
 
         val roomPlaylistCount = db.playlistDao().countPlaylists()
         val inMemoryPlaylists = OfflinePlaylists.playlists.value
         val hasUserTracks = inMemoryPlaylists.any { it.songs.isNotEmpty() || !it.isLiked }
+        var playlistsChanged = false
         if (roomPlaylistCount == 0 && hasUserTracks) {
             persistPlaylists(db, inMemoryPlaylists)
         } else if (roomPlaylistCount > 0 && !hasUserTracks) {
             val loaded = loadPlaylists(db)
             if (loaded.isNotEmpty()) {
                 OfflinePlaylists.restoreFromDatabase(loaded)
+                playlistsChanged = true
             }
         } else if (roomPlaylistCount > 0) {
-            // Room & SharedPrefs both present: mirror current authoritative in-memory store to Room
-            // after merging any Room-only playlists.
+            // Room & SharedPrefs both present: avoid redundant SQLite rewrites on every cold start
+            // unless Room has extra playlists or differs from the authoritative in-memory store.
             val loaded = loadPlaylists(db)
             if (loaded.size > inMemoryPlaylists.size) {
                 OfflinePlaylists.restoreFromDatabase(loaded)
-            } else {
+                playlistsChanged = true
+            } else if (!playlistsEquivalent(loaded, inMemoryPlaylists)) {
                 persistPlaylists(db, inMemoryPlaylists)
             }
         }
-        bumpRevision()
+        if (playlistsChanged) {
+            bumpRevision()
+        }
     }.onFailure {
-        Log.w(TAG, "Failed warming local Room index: ${it.message}")
+        Log.w(TAG, "Failed warming local Room lyrics/playlists: ${it.message}")
+    }
+
+    private fun playlistsEquivalent(
+        roomPlaylists: List<OfflinePlaylist>,
+        memoryPlaylists: List<OfflinePlaylist>,
+    ): Boolean {
+        if (roomPlaylists.size != memoryPlaylists.size) return false
+        for (i in roomPlaylists.indices) {
+            val a = roomPlaylists[i]
+            val b = memoryPlaylists[i]
+            if (a.id != b.id || a.title != b.title || a.songs.size != b.songs.size) return false
+            for (j in a.songs.indices) {
+                val keyA = a.songs[j].localUri ?: a.songs[j].videoId
+                val keyB = b.songs[j].localUri ?: b.songs[j].videoId
+                if (keyA != keyB) return false
+            }
+        }
+        return true
     }
 
     fun isInitialized(): Boolean = database != null

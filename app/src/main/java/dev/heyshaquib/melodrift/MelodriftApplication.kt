@@ -67,6 +67,8 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
         migrateScriptOnlyAppLocale()
         AppSettings.init(this)
+        dev.heyshaquib.melodrift.data.profile.LocalProfileStore.init(this)
+        dev.heyshaquib.melodrift.data.HomeSnapshotStore.init(this)
         dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.init(this)
         dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.install(this)
         AutomixModels.install(this)
@@ -76,7 +78,6 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
         BoundedContextPersistence.init(this)
         ListeningStats.init(this)
         dev.heyshaquib.melodrift.data.stats.ListeningRhythmStore.init(this)
-        dev.heyshaquib.melodrift.data.profile.LocalProfileStore.init(this)
         dev.heyshaquib.melodrift.data.library.LocalArtistPictureStore.init(this)
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
             SingletonImageLoader.get(this).let { loader ->

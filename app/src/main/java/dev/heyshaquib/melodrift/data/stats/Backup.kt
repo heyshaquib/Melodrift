@@ -297,6 +297,7 @@ object Backup {
                 )
             }
         }
+        dev.heyshaquib.melodrift.data.HomeSnapshotStore.clear()
         Summary(
             months = file.listening.size,
             settings = file.settings.size,
