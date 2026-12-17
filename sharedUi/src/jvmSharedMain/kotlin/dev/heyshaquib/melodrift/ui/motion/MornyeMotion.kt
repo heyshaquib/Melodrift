@@ -314,9 +314,9 @@ fun rememberMornyeLoadedAlphaState(
     if (isLoading && !sawLoading) {
         sawLoading = true
     }
-    val target = if (isLoading) 0f else 1f
+    val target = if (isLoading) 0.15f else 1f
     if (reduceMotion || !sawLoading) {
-        return rememberUpdatedState(target)
+        return rememberUpdatedState(if (isLoading) 0f else 1f)
     }
     return animateFloatAsState(
         targetValue = target,

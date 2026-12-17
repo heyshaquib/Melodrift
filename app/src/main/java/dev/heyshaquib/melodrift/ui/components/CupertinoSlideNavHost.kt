@@ -16,13 +16,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -43,7 +49,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.heyshaquib.melodrift.ui.motion.CardZoomAnchor
 import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
-import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
 import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
 import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import dev.heyshaquib.melodrift.ui.navigation.AppDestination
@@ -61,6 +66,8 @@ private const val CUPERTINO_UNDERLAY_SCRIM_ALPHA = 0.14f
 private const val CUPERTINO_LEADING_SHADOW_ALPHA = 0.18f
 private const val CUPERTINO_PREDICTIVE_BACK_MAX_SCRUB = 0.85f
 private const val CUPERTINO_SWIPE_COMMIT_THRESHOLD = 0.35f
+private const val NAV_SLIDE_SETTLE_THRESHOLD = 0.002f
+private const val NAV_ZOOM_SETTLE_THRESHOLD = 0.0035f
 
 enum class CupertinoTransitionKind {
     HORIZONTAL,
@@ -82,7 +89,14 @@ private data class ActiveSlidePair<T>(
     val underneath: T,
     val top: T,
     val kind: CupertinoTransitionKind,
+    val isPop: Boolean,
     val zoomAnchor: CardZoomAnchor? = null,
+    val pairIdentity: String = "",
+)
+
+private class NavStackTracker<T>(
+    var committedStack: List<T>,
+    var committedKeys: List<Any>,
 )
 
 /**
@@ -205,6 +219,8 @@ fun <T> CupertinoSlideNavHost(
     canBackPop: Boolean = true,
     underlayPauseKey: Any = "cupertino_slide_nav",
     onBackAttempt: () -> Unit,
+    onVisualTopChanged: ((T) -> Unit)? = null,
+    onTransitionActiveChanged: ((Boolean) -> Unit)? = null,
     pageBackground: @Composable (T) -> Color = { MaterialTheme.colorScheme.background },
     content: @Composable (T) -> Unit,
 ) {
@@ -218,14 +234,13 @@ fun <T> CupertinoSlideNavHost(
     val viewConfig = LocalViewConfiguration.current
     val reduceMotion = rememberReduceMotion()
     val pace = rememberMotionPace()
-    val frameDurationMs = rememberFrameDurationMs()
 
     val currentTop = stack.last()
     val currentKey = itemKey(currentTop)
     val currentUnderneath = stack.getOrNull(stack.lastIndex - 1)
     val stackKeys = stack.map(itemKey)
 
-    var prevStack by remember { mutableStateOf(stack) }
+    val stackTracker = remember { NavStackTracker(stack, stackKeys) }
     var activePair by remember { mutableStateOf<ActiveSlidePair<T>?>(null) }
     var interactiveScrubActive by remember { mutableStateOf(false) }
     var skipPopKey by remember { mutableStateOf<Any?>(null) }
@@ -235,16 +250,135 @@ fun <T> CupertinoSlideNavHost(
 
     val latestStack by rememberUpdatedState(stack)
     val latestOnBackAttempt by rememberUpdatedState(onBackAttempt)
+    val latestOnVisualTopChanged by rememberUpdatedState(onVisualTopChanged)
+    val latestOnTransitionActiveChanged by rememberUpdatedState(onTransitionActiveChanged)
+    val latestContent by rememberUpdatedState(content)
 
+    val slotContents = remember { LinkedHashMap<Any, @Composable (T) -> Unit>() }
+
+    @Composable
+    fun RenderSlot(item: T) {
+        val k = itemKey(item)
+        val slot = slotContents.getOrPut(k) {
+            movableContentOf { currentItem ->
+                key(k) {
+                    latestContent(currentItem)
+                }
+            }
+        }
+        slot(item)
+    }
+
+    // Detect stack pushes/pops synchronously during composition so Frame 0 already renders the
+    // transition pair at 0f (push) or 1f (pop) instead of flashing the destination fullscreen.
+    val stackChanged = stackTracker.committedKeys != stackKeys
+    val isSkippedPopFrame = stackChanged && skipPopKey != null && skipPopKey == currentKey
+    val pendingPair: ActiveSlidePair<T>? = if (
+        stackChanged &&
+        !isSkippedPopFrame &&
+        !interactiveScrubActive &&
+        !reduceMotion
+    ) {
+        val oldStack = stackTracker.committedStack
+        val oldKeys = stackTracker.committedKeys
+        val prevTop = oldStack.lastOrNull()
+        val prevKey = prevTop?.let(itemKey)
+        val prevIndexOfNewTop = oldKeys.indexOf(currentKey)
+        val isPop = prevTop != null &&
+            prevKey != currentKey &&
+            prevIndexOfNewTop in 0 until oldKeys.lastIndex
+        if (prevTop == null || prevKey == currentKey) {
+            null
+        } else {
+            val underItem = if (isPop) currentTop else prevTop
+            val topItem = if (isPop) prevTop else currentTop
+            val kind = transitionKindBetween(underItem, topItem)
+            if (kind == CupertinoTransitionKind.INSTANT) {
+                null
+            } else {
+                val anchor = if (kind == CupertinoTransitionKind.CARD_ZOOM) {
+                    resolveZoomAnchor(topItem, isPop)
+                } else {
+                    null
+                }
+                ActiveSlidePair(
+                    underneath = underItem,
+                    top = topItem,
+                    kind = kind,
+                    isPop = isPop,
+                    zoomAnchor = anchor,
+                    pairIdentity = "${itemKey(underItem)}->${itemKey(topItem)}",
+                )
+            }
+        }
+    } else {
+        null
+    }
+
+    val renderPair: ActiveSlidePair<T>? = when {
+        isSkippedPopFrame -> null
+        pendingPair != null -> pendingPair
+        else -> activePair
+    }
+    val hasCommittedRenderPair = renderPair != null &&
+        activePair?.pairIdentity == renderPair.pairIdentity &&
+        activePair?.isPop == renderPair.isPop
+    val samePairReversal = renderPair != null &&
+        activePair?.pairIdentity == renderPair.pairIdentity &&
+        activePair?.isPop != renderPair.isPop
+
+    fun resolveFramePresence(): Float = when {
+        renderPair == null -> 1f
+        hasCommittedRenderPair || samePairReversal -> topPresence.value
+        renderPair.isPop -> 1f
+        else -> 0f
+    }
+
+    SideEffect {
+        val keep = HashSet<Any>(stackKeys.size + 4)
+        keep.addAll(stackKeys)
+        renderPair?.let {
+            keep.add(itemKey(it.underneath))
+            keep.add(itemKey(it.top))
+        }
+        activePair?.let {
+            keep.add(itemKey(it.underneath))
+            keep.add(itemKey(it.top))
+        }
+        slotContents.keys.retainAll(keep)
+    }
+
+    val isTransitionActive = renderPair != null || interactiveScrubActive
     ObserveOverlayUnderlay(
         key = underlayPauseKey,
         depth = 0f,
-        transitionActive = activePair != null || interactiveScrubActive,
+        transitionActive = isTransitionActive,
     )
+    LaunchedEffect(currentKey, isTransitionActive) {
+        latestOnTransitionActiveChanged?.invoke(isTransitionActive)
+    }
 
-    // Respond to programmatic pushes and pops outside active interactive scrub.
+    val navVisualTop by remember(currentTop, renderPair, hasCommittedRenderPair, samePairReversal) {
+        derivedStateOf {
+            val pair = renderPair ?: return@derivedStateOf currentTop
+            val p = resolveFramePresence()
+            when (pair.kind) {
+                CupertinoTransitionKind.INSTANT -> if (pair.isPop) pair.underneath else pair.top
+                CupertinoTransitionKind.CARD_ZOOM -> {
+                    val threshold = if (pair.isPop) 0.22f else 0.25f
+                    if (p >= threshold) pair.top else pair.underneath
+                }
+                else -> if (p >= 0.45f) pair.top else pair.underneath
+            }
+        }
+    }
+    LaunchedEffect(navVisualTop) {
+        latestOnVisualTopChanged?.invoke(navVisualTop)
+    }
+
+    // Drive programmatic pushes and pops outside active interactive scrub.
     LaunchedEffect(stackKeys) {
-        val oldKeys = prevStack.map(itemKey)
+        val oldKeys = stackTracker.committedKeys
         if (oldKeys == stackKeys) return@LaunchedEffect
 
         if (skipPopKey != null && skipPopKey == currentKey) {
@@ -252,75 +386,51 @@ fun <T> CupertinoSlideNavHost(
             activePair = null
             zoomSwipePreview.snapTo(0f)
             topPresence.snapTo(1f)
-            prevStack = stack
+            stackTracker.committedStack = stack
+            stackTracker.committedKeys = stackKeys
             return@LaunchedEffect
         }
         skipPopKey = null
 
-        val prevTop = prevStack.lastOrNull()
-        val prevIndexOfNewTop = oldKeys.indexOf(currentKey)
-        val isPop = prevTop != null &&
-            itemKey(prevTop) != currentKey &&
-            prevIndexOfNewTop in 0 until oldKeys.lastIndex
+        val targetPair = pendingPair
+        val continueMidFlight = targetPair != null &&
+            activePair?.pairIdentity == targetPair.pairIdentity
+        stackTracker.committedStack = stack
+        stackTracker.committedKeys = stackKeys
 
-        if (prevTop == null || itemKey(prevTop) == currentKey || reduceMotion) {
+        if (targetPair == null || reduceMotion) {
             activePair = null
             zoomSwipePreview.snapTo(0f)
             topPresence.snapTo(1f)
-            prevStack = stack
             return@LaunchedEffect
         }
 
-        if (isPop) {
-            val kind = transitionKindBetween(currentTop, prevTop)
-            if (kind == CupertinoTransitionKind.INSTANT) {
-                activePair = null
-                zoomSwipePreview.snapTo(0f)
-                topPresence.snapTo(1f)
-            } else {
-                val anchor = if (kind == CupertinoTransitionKind.CARD_ZOOM) {
-                    resolveZoomAnchor(prevTop, true)
-                } else {
-                    null
-                }
-                activePair = ActiveSlidePair(underneath = currentTop, top = prevTop, kind = kind, zoomAnchor = anchor)
-                zoomSwipePreview.snapTo(0f)
-                topPresence.snapTo(1f)
-                val spec = when (kind) {
-                    CupertinoTransitionKind.FADE -> MornyeMotion.effectsFastSpring(pace, PROGRESS_VISIBILITY_THRESHOLD)
-                    CupertinoTransitionKind.CARD_ZOOM -> MornyeMotion.standardSpring(pace, PROGRESS_VISIBILITY_THRESHOLD)
-                    else -> MornyeMotion.standardSpring(pace, PROGRESS_VISIBILITY_THRESHOLD)
-                }
-                topPresence.animateTo(targetValue = 0f, animationSpec = spec)
-                activePair = null
-                topPresence.snapTo(1f)
-            }
-        } else {
-            val kind = transitionKindBetween(prevTop, currentTop)
-            if (kind == CupertinoTransitionKind.INSTANT) {
-                activePair = null
-                zoomSwipePreview.snapTo(0f)
-                topPresence.snapTo(1f)
-            } else {
-                val anchor = if (kind == CupertinoTransitionKind.CARD_ZOOM) {
-                    resolveZoomAnchor(currentTop, false)
-                } else {
-                    null
-                }
-                activePair = ActiveSlidePair(underneath = prevTop, top = currentTop, kind = kind, zoomAnchor = anchor)
-                zoomSwipePreview.snapTo(0f)
-                topPresence.snapTo(0f)
-                awaitSteadyTransitionStart(frameDurationMs = frameDurationMs)
-                val spec = when (kind) {
-                    CupertinoTransitionKind.FADE -> MornyeMotion.effectsSpring(pace, PROGRESS_VISIBILITY_THRESHOLD)
-                    CupertinoTransitionKind.CARD_ZOOM -> MornyeMotion.slowSpring(pace, PROGRESS_VISIBILITY_THRESHOLD)
-                    else -> MornyeMotion.standardSpring(pace, PROGRESS_VISIBILITY_THRESHOLD)
-                }
-                topPresence.animateTo(targetValue = 1f, animationSpec = spec)
-                activePair = null
-            }
+        if (!continueMidFlight) {
+            zoomSwipePreview.snapTo(0f)
+            topPresence.snapTo(if (targetPair.isPop) 1f else 0f)
         }
-        prevStack = stack
+        activePair = targetPair
+        // Frame 0 already composed/measured both slots via pendingPair; await one clean frame
+        // so the initial spring timestamp never eats Frame 0 compose work.
+        if (!continueMidFlight) {
+            withFrameNanos { }
+        }
+        val spec = when (targetPair.kind) {
+            CupertinoTransitionKind.FADE -> if (targetPair.isPop) {
+                MornyeMotion.effectsFastSpring(pace, NAV_ZOOM_SETTLE_THRESHOLD)
+            } else {
+                MornyeMotion.effectsSpring(pace, NAV_ZOOM_SETTLE_THRESHOLD)
+            }
+            CupertinoTransitionKind.CARD_ZOOM -> MornyeMotion.standardSpring(pace, NAV_ZOOM_SETTLE_THRESHOLD)
+            else -> MornyeMotion.standardSpring(pace, NAV_SLIDE_SETTLE_THRESHOLD)
+        }
+        topPresence.animateTo(
+            targetValue = if (targetPair.isPop) 0f else 1f,
+            animationSpec = spec,
+        )
+        activePair = null
+        zoomSwipePreview.snapTo(0f)
+        topPresence.snapTo(1f)
     }
 
     val topKind = if (stack.size > 1 && currentUnderneath != null) {
@@ -358,27 +468,34 @@ fun <T> CupertinoSlideNavHost(
             return@PredictiveBackHandler
         }
         interactiveScrubActive = true
+        var receivedPreviewEvent = false
         if (kind == CupertinoTransitionKind.CARD_ZOOM) {
             val anchor = resolveZoomAnchor(top, true)
             activePair = ActiveSlidePair(
                 underneath = under,
                 top = top,
                 kind = CupertinoTransitionKind.CARD_ZOOM,
+                isPop = true,
                 zoomAnchor = anchor,
+                pairIdentity = "${itemKey(under)}->${itemKey(top)}",
             )
             topPresence.snapTo(1f)
             zoomSwipePreview.snapTo(0f)
             try {
                 events.collect { event ->
+                    receivedPreviewEvent = true
                     zoomSwipePreview.snapTo(computeCardZoomPredictivePreview(event.progress))
                 }
                 val liveReturnAnchor = resolveZoomAnchor(top, true)
                 if (liveReturnAnchor != null && liveReturnAnchor != anchor) {
                     activePair = activePair?.copy(zoomAnchor = liveReturnAnchor)
                 }
+                if (!receivedPreviewEvent) {
+                    withFrameNanos { }
+                }
                 topPresence.animateTo(
                     targetValue = 0f,
-                    animationSpec = MornyeMotion.standardSpring(pace, PROGRESS_VISIBILITY_THRESHOLD),
+                    animationSpec = MornyeMotion.standardSpring(pace, NAV_ZOOM_SETTLE_THRESHOLD),
                 )
                 zoomSwipePreview.snapTo(0f)
                 skipPopKey = itemKey(under)
@@ -389,7 +506,7 @@ fun <T> CupertinoSlideNavHost(
                     if (zoomSwipePreview.value > 0f) {
                         zoomSwipePreview.animateTo(
                             targetValue = 0f,
-                            animationSpec = MornyeMotion.standardSpring(pace, PROGRESS_VISIBILITY_THRESHOLD),
+                            animationSpec = MornyeMotion.standardSpring(pace, NAV_ZOOM_SETTLE_THRESHOLD),
                         )
                     }
                     interactiveScrubActive = false
@@ -402,16 +519,22 @@ fun <T> CupertinoSlideNavHost(
                 underneath = under,
                 top = top,
                 kind = CupertinoTransitionKind.HORIZONTAL,
+                isPop = true,
+                pairIdentity = "${itemKey(under)}->${itemKey(top)}",
             )
             topPresence.snapTo(1f)
             zoomSwipePreview.snapTo(0f)
             try {
                 events.collect { event ->
+                    receivedPreviewEvent = true
                     topPresence.snapTo(computeCupertinoPredictivePresence(event.progress))
+                }
+                if (!receivedPreviewEvent) {
+                    withFrameNanos { }
                 }
                 topPresence.animateTo(
                     targetValue = 0f,
-                    animationSpec = MornyeMotion.fastLeavingSpec(pace),
+                    animationSpec = MornyeMotion.standardSpring(pace, NAV_SLIDE_SETTLE_THRESHOLD),
                 )
                 skipPopKey = itemKey(under)
                 interactiveScrubActive = false
@@ -421,7 +544,7 @@ fun <T> CupertinoSlideNavHost(
                     if (topPresence.value < 1f) {
                         topPresence.animateTo(
                             targetValue = 1f,
-                            animationSpec = MornyeMotion.standardSpring(pace, PROGRESS_VISIBILITY_THRESHOLD),
+                            animationSpec = MornyeMotion.standardSpring(pace, NAV_SLIDE_SETTLE_THRESHOLD),
                         )
                     }
                     interactiveScrubActive = false
@@ -472,7 +595,12 @@ fun <T> CupertinoSlideNavHost(
                                 scope.launch {
                                     if (commit) {
                                         if (!reduceMotion) {
-                                            topPresence.animateTo(0f, MornyeMotion.fastLeavingSpec(pace))
+                                            val initialVel = -(abs(velocityX) / containerWidthPx).coerceIn(0f, 8f)
+                                            topPresence.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = MornyeMotion.standardSpring(pace, NAV_SLIDE_SETTLE_THRESHOLD),
+                                                initialVelocity = initialVel,
+                                            )
                                         } else {
                                             topPresence.snapTo(0f)
                                         }
@@ -483,7 +611,7 @@ fun <T> CupertinoSlideNavHost(
                                         if (!reduceMotion) {
                                             topPresence.animateTo(
                                                 1f,
-                                                MornyeMotion.standardSpring(pace, PROGRESS_VISIBILITY_THRESHOLD),
+                                                MornyeMotion.standardSpring(pace, NAV_SLIDE_SETTLE_THRESHOLD),
                                             )
                                         } else {
                                             topPresence.snapTo(1f)
@@ -512,6 +640,8 @@ fun <T> CupertinoSlideNavHost(
                                     underneath = under,
                                     top = top,
                                     kind = CupertinoTransitionKind.HORIZONTAL,
+                                    isPop = true,
+                                    pairIdentity = "${itemKey(under)}->${itemKey(top)}",
                                 )
                                 change.consume()
                                 scope.launch {
@@ -531,10 +661,10 @@ fun <T> CupertinoSlideNavHost(
     ) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        val pair = activePair
+        val pair = renderPair
         if (pair == null) {
             Box(Modifier.fillMaxSize()) {
-                content(currentTop)
+                RenderSlot(currentTop)
             }
         } else if (pair.kind == CupertinoTransitionKind.CARD_ZOOM) {
             val anchor = pair.zoomAnchor
@@ -542,140 +672,122 @@ fun <T> CupertinoSlideNavHost(
                 anchor?.boundsInWindow?.translate(-hostOriginInWindow.x, -hostOriginInWindow.y)
             }
             val cardCornerPx = remember(anchor, density) { resolveCardZoomCornerPx(anchor, density) }
-            val zoomShape = remember(cardInHost, cardCornerPx, widthPx, heightPx, rtlSign) {
-                CardZoomClipShape(
-                    heightFraction = {
-                        computeCardZoomPose(
-                            topPresence = topPresence.value,
-                            hostSize = Size(widthPx, heightPx),
-                            cardInHost = cardInHost,
-                            cardCornerPx = cardCornerPx,
-                            swipePreview = zoomSwipePreview.value,
-                            rtlSign = rtlSign,
-                        ).clipHeightFraction
-                    },
-                    cornerRadiusPx = {
-                        computeCardZoomPose(
-                            topPresence = topPresence.value,
-                            hostSize = Size(widthPx, heightPx),
-                            cardInHost = cardInHost,
-                            cardCornerPx = cardCornerPx,
-                            swipePreview = zoomSwipePreview.value,
-                            rtlSign = rtlSign,
-                        ).cornerRadiusPx
-                    },
-                )
-            }
-            val pose = computeCardZoomPose(
-                topPresence = topPresence.value,
-                hostSize = Size(widthPx, heightPx),
+            val hostSize = Size(widthPx, heightPx)
+            val isClosing = pair.isPop
+            fun currentPose(): CardZoomPose = computeCardZoomPose(
+                topPresence = resolveFramePresence(),
+                hostSize = hostSize,
                 cardInHost = cardInHost,
                 cardCornerPx = cardCornerPx,
                 swipePreview = zoomSwipePreview.value,
                 rtlSign = rtlSign,
+                isClosing = isClosing,
             )
 
             // Underneath screen stays still and crisp with progressive dim scrim behind expanding card.
             Box(Modifier.fillMaxSize()) {
-                content(pair.underneath)
-                if (pose.scrimAlpha > 0.001f) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = pose.scrimAlpha)),
-                    )
-                }
+                RenderSlot(pair.underneath)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val a = currentPose().scrimAlpha
+                            if (a > 0.001f) drawRect(Color.Black.copy(alpha = a))
+                        },
+                )
             }
 
-            // Zooming Detail surface aligned via top-center TransformOrigin(0.5f, 0f).
+            // Zooming Detail surface aligned via top-center TransformOrigin(0.5f, 0f); alpha wraps both background and content.
             val topBg = pageBackground(pair.top)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val pose = currentPose()
                         scaleX = pose.scale
                         scaleY = pose.scale
                         translationX = pose.translationX
                         translationY = pose.translationY
                         transformOrigin = TransformOrigin(0.5f, 0f)
-                        shape = if (pose.clipActive) zoomShape else RectangleShape
+                        shape = if (pose.clipActive) {
+                            CardZoomClipShape(
+                                heightFraction = pose.clipHeightFraction,
+                                cornerRadiusPx = pose.cornerRadiusPx,
+                            )
+                        } else {
+                            RectangleShape
+                        }
                         clip = pose.clipActive
-                    },
+                        alpha = pose.contentAlpha
+                    }
+                    .background(topBg),
             ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(topBg)
-                        .graphicsLayer { alpha = pose.contentAlpha },
-                ) {
-                    content(pair.top)
-                }
+                RenderSlot(pair.top)
             }
         } else {
-            val layout = computeCupertinoSlideLayout(
-                topPresence = topPresence.value,
+            val pairKind = pair.kind
+            fun currentLayout(): CupertinoSlideLayout = computeCupertinoSlideLayout(
+                topPresence = resolveFramePresence(),
                 containerWidthPx = widthPx,
                 rtlSign = rtlSign,
-                kind = pair.kind,
+                kind = pairKind,
             )
-            // Underneath destination (-33% parallax + subtle dim scrim)
+            // Underneath destination (-33% parallax + subtle dim scrim; layer read avoids per-frame recomposition).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { translationX = layout.underneathOffsetPx },
+                    .graphicsLayer { translationX = currentLayout().underneathOffsetPx },
             ) {
-                content(pair.underneath)
-                if (layout.underneathScrimAlpha > 0.001f) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = layout.underneathScrimAlpha)),
-                    )
-                }
+                RenderSlot(pair.underneath)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val a = currentLayout().underneathScrimAlpha
+                            if (a > 0.001f) drawRect(Color.Black.copy(alpha = a))
+                        },
+                )
             }
 
-            // Sliding top destination (+100% -> 0% with opaque canvas and 12.dp leading shadow)
+            // Sliding top destination (+100% -> 0% with opaque canvas and 12.dp leading shadow).
             val topBg = pageBackground(pair.top)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val layout = currentLayout()
                         translationX = layout.topOffsetPx
                         alpha = layout.topAlpha
-                    },
+                    }
+                    .background(topBg),
             ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(topBg),
-                ) {
-                    content(pair.top)
-                }
+                RenderSlot(pair.top)
             }
 
-            if (layout.leadingShadowAlpha > 0.001f) {
-                val shadowColors = if (isRtl) {
-                    listOf(Color.Black.copy(alpha = layout.leadingShadowAlpha), Color.Transparent)
+            val shadowWidthPx = with(density) { CUPERTINO_LEADING_SHADOW_WIDTH.toPx() }
+            val shadowBrush = remember(isRtl) {
+                val colors = if (isRtl) {
+                    listOf(Color.Black.copy(alpha = CUPERTINO_LEADING_SHADOW_ALPHA), Color.Transparent)
                 } else {
-                    listOf(Color.Transparent, Color.Black.copy(alpha = layout.leadingShadowAlpha))
+                    listOf(Color.Transparent, Color.Black.copy(alpha = CUPERTINO_LEADING_SHADOW_ALPHA))
                 }
-                val shadowBrush = remember(layout.leadingShadowAlpha, isRtl) {
-                    Brush.horizontalGradient(shadowColors)
-                }
-                val shadowWidthPx = with(density) { CUPERTINO_LEADING_SHADOW_WIDTH.toPx() }
-                val shadowX = if (isRtl) {
-                    widthPx + layout.topOffsetPx
-                } else {
-                    layout.topOffsetPx - shadowWidthPx
-                }
-                Box(
-                    Modifier
-                        .width(CUPERTINO_LEADING_SHADOW_WIDTH)
-                        .fillMaxHeight()
-                        .graphicsLayer { translationX = shadowX }
-                        .background(shadowBrush),
-                )
+                Brush.horizontalGradient(colors)
             }
+            Box(
+                Modifier
+                    .width(CUPERTINO_LEADING_SHADOW_WIDTH)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        val layout = currentLayout()
+                        alpha = (layout.leadingShadowAlpha / CUPERTINO_LEADING_SHADOW_ALPHA).coerceIn(0f, 1f)
+                        translationX = if (isRtl) {
+                            widthPx + layout.topOffsetPx
+                        } else {
+                            layout.topOffsetPx - shadowWidthPx
+                        }
+                    }
+                    .background(shadowBrush),
+            )
         }
     }
 }

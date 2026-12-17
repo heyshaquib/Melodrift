@@ -163,7 +163,9 @@ fun OverlayUnderlayContainer(
         depth = controller.depthProgress,
         reduceMotion = reduceMotion,
     )
-    val useOffscreen = controller.isTransitionActive || controller.depthProgress > 0.001f
+    // Only allocate an offscreen GPU layer when rounded depth clipping is actually visible (Option 1B),
+    // avoiding wasted full-screen offscreen FBO allocations during nav slide/zoom transitions.
+    val useOffscreen = visual.cornerDp > 0.01f
     val density = LocalDensity.current
     val statusBarPx = stableStatusBarInsets().getTop(density).toFloat()
 

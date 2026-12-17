@@ -77,4 +77,32 @@ class CardZoomGeometryTest {
         assertEquals(0.40f, landed.scale, 0.001f)
         assertEquals(card.top, landed.translationY, 0.01f)
     }
+
+    @Test
+    fun closingFade_clearsBeforeTenPercentAndNeverGhostsZero() {
+        val host = Size(1000f, 2000f)
+        val card = Rect(left = 60f, top = 400f, right = 460f, bottom = 800f)
+
+        val openingAtZero = computeCardZoomPose(0f, host, card, 30f, isClosing = false)
+        assertEquals(0f, openingAtZero.contentAlpha, 0.0001f)
+        val openingSolid = computeCardZoomPose(0.35f, host, card, 30f, isClosing = false)
+        assertEquals(1f, openingSolid.contentAlpha, 0.0001f)
+
+        val closingAtGoneThreshold = computeCardZoomPose(0.10f, host, card, 30f, isClosing = true)
+        assertEquals(0f, closingAtGoneThreshold.contentAlpha, 0.0001f)
+        val closingMid = computeCardZoomPose(0.225f, host, card, 30f, isClosing = true)
+        assertEquals(0.5f, closingMid.contentAlpha, 0.01f)
+        val closingSolid = computeCardZoomPose(0.35f, host, card, 30f, isClosing = true)
+        assertEquals(1f, closingSolid.contentAlpha, 0.0001f)
+    }
+
+    @Test
+    fun offscreenCard_fallsBackToCenterShrink() {
+        val host = Size(1000f, 2000f)
+        val offscreen = Rect(left = 1200f, top = 400f, right = 1600f, bottom = 800f)
+        val pose = computeCardZoomPose(0f, host, offscreen, 30f)
+        assertEquals(0.86f, pose.scale, 0.001f)
+        assertEquals(0f, pose.translationX, 0.001f)
+        assertEquals(0f, pose.translationY, 0.001f)
+    }
 }

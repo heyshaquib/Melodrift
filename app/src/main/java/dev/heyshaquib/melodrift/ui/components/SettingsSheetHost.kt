@@ -360,6 +360,7 @@ fun SettingsSheetHost(
     val frameDurationMs = rememberFrameDurationMs()
 
     var mountedStack by remember { mutableStateOf<List<RouteEntry>>(emptyList()) }
+    var visualEntry by remember { mutableStateOf<RouteEntry?>(null) }
     var dismissing by remember { mutableStateOf(false) }
 
     val openProgress = remember { Animatable(0f) }
@@ -391,6 +392,7 @@ fun SettingsSheetHost(
         } else if (!dismissing && mountedStack.isNotEmpty()) {
             // Covered externally (e.g., Profile -> Replay/Album or external tab clear): step aside cleanly.
             mountedStack = emptyList()
+            visualEntry = null
             predictiveDrop.snapTo(0f)
             dragFraction.snapTo(0f)
             openProgress.snapTo(0f)
@@ -440,6 +442,7 @@ fun SettingsSheetHost(
                 }
                 onDismissAll(rootId)
                 mountedStack = emptyList()
+                visualEntry = null
                 dismissing = false
             }
         }
@@ -570,7 +573,7 @@ fun SettingsSheetHost(
             }
         }
 
-        val activeEntry = mountedStack.last()
+        val activeEntry = visualEntry?.takeIf { e -> mountedStack.any { it.id == e.id } } ?: mountedStack.last()
         val sheetShape = remember {
             RoundedCornerShape(
                 topStart = SETTINGS_SHEET_CORNER_RADIUS,
@@ -627,6 +630,7 @@ fun SettingsSheetHost(
                         canBackPop = !dismissing && !hasBlockingChildOverlay && mountedStack.size > 1,
                         underlayPauseKey = "settings_sheet_slide",
                         onBackAttempt = handleSubpageBack,
+                        onVisualTopChanged = { visualEntry = it },
                         pageBackground = { canvasColor },
                     ) { entry ->
                         pageStates.SaveableStateProvider("route:${entry.id}") {
@@ -638,7 +642,7 @@ fun SettingsSheetHost(
                 CompositionLocalProvider(LocalAppBackdrop provides sheetBackdrop) {
                     SettingsSheetTopBar(
                         activeRoute = activeEntry.route,
-                        isRoot = activeEntry.route == AppRoute.Settings && mountedStack.size == 1,
+                        isRoot = activeEntry.route == AppRoute.Settings && activeEntry.id == mountedStack.firstOrNull()?.id,
                         canvasColor = canvasColor,
                         hazeState = sheetHazeState,
                         reduceMotion = reduceMotion,
@@ -712,7 +716,7 @@ private fun SettingsSheetTopBar(
                 if (reduceMotion) {
                     fadeIn(snap()) togetherWith fadeOut(snap())
                 } else {
-                    fadeIn(MornyeMotion.effectsSpring(pace)) togetherWith
+                    fadeIn(MornyeMotion.effectsFastSpring(pace)) togetherWith
                         fadeOut(MornyeMotion.effectsFastSpring(pace))
                 }
             },

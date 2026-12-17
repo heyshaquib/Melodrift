@@ -10,11 +10,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import kotlin.math.abs
 
 /** Window-space origin geometry captured from a card that launches a Detail screen. */
 @Immutable
@@ -100,31 +105,49 @@ object CardZoomOrigin {
 
     /**
      * Resolves a return target when shrinking [browseId] back into a card: prefers the card's
-     * current attached window bounds if still on screen, falling back to [fallback].
+     * current unclipped window bounds if visibly attached on screen, falling back to [fallback].
      */
     fun resolveReturnTarget(browseId: String, fallback: CardZoomAnchor?): CardZoomAnchor? {
         val live = liveSlots[browseId].orEmpty().lastOrNull { slot ->
-            val coords = slot.coordinates
-            coords != null && coords.isAttached && coords.boundsInWindow().let { it.width > 0f && it.height > 0f }
+            slot.coordinates?.unclippedWindowBounds() != null
         }
-        if (live != null) {
-            val coords = live.coordinates
-            if (coords != null && coords.isAttached) {
-                return CardZoomAnchor(
-                    browseId = browseId,
-                    boundsInWindow = coords.boundsInWindow(),
-                    cornerRadiusDp = live.cornerRadiusDp,
-                    isCircle = live.isCircle,
-                )
-            }
+        val bounds = live?.coordinates?.unclippedWindowBounds()
+        if (live != null && bounds != null) {
+            return CardZoomAnchor(
+                browseId = browseId,
+                boundsInWindow = bounds,
+                cornerRadiusDp = live.cornerRadiusDp,
+                isCircle = live.isCircle,
+            )
         }
         return fallback
+    }
+
+    /** Clears [lastTapped] if the active pointer gesture belonged to [browseId] and dragged past slop. */
+    fun clearIfTappedFor(browseId: String) {
+        if (lastTapped?.browseId == browseId) {
+            lastTapped = null
+        }
     }
 }
 
 /**
+ * Computes full unclipped window-space card bounds whenever any visible portion of the node
+ * is on screen (`boundsInWindow` is non-empty), avoiding viewport-edge squishing on peeking cards.
+ */
+private fun LayoutCoordinates.unclippedWindowBounds(): Rect? {
+    if (!isAttached) return null
+    val visible = boundsInWindow()
+    if (visible.width <= 4f || visible.height <= 4f) return null
+    val topLeft = positionInWindow()
+    val sz = size.toSize()
+    if (sz.width <= 1f || sz.height <= 1f) return null
+    return Rect(topLeft, sz)
+}
+
+/**
  * Marks a card or thumbnail artwork as a zoom source for destination [browseId], recording its
- * window bounds on pointer-down and staying registered while attached for zoom-back return.
+ * unclipped window bounds on clean tap release and staying registered while attached for return.
  */
 @Composable
 fun Modifier.cardZoomSource(
@@ -135,6 +158,7 @@ fun Modifier.cardZoomSource(
     val cleanId = browseId?.takeIf { it.isNotBlank() } ?: return this
     val token = remember(cleanId) { Any() }
     val coordHolder = remember(cleanId) { CardCoordHolder() }
+    val touchSlop = LocalViewConfiguration.current.touchSlop
 
     DisposableEffect(cleanId, token) {
         onDispose { CardZoomOrigin.unregisterSlot(token, cleanId) }
@@ -153,18 +177,78 @@ fun Modifier.cardZoomSource(
                 )
             }
         }
-        .pointerInput(cleanId, cornerRadius, isCircle) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                val coords = coordHolder.coordinates
-                if (coords != null && coords.isAttached) {
-                    CardZoomOrigin.recordTap(
+        .recordCardZoomTapGesture(
+            browseId = cleanId,
+            touchSlop = touchSlop,
+            resolveAnchor = {
+                coordHolder.coordinates?.unclippedWindowBounds()?.let { bounds ->
+                    CardZoomAnchor(
                         browseId = cleanId,
-                        boundsInWindow = coords.boundsInWindow(),
+                        boundsInWindow = bounds,
                         cornerRadiusDp = cornerRadius.value,
                         isCircle = isCircle,
                     )
                 }
+            },
+        )
+}
+
+/**
+ * Attaches tap-origin capture onto a clickable wrapper (such as a grid item `Column` holding
+ * title text below artwork) without enlarging the artwork zoom bounds registered on the inner image.
+ */
+@Composable
+fun Modifier.cardZoomTapTarget(browseId: String?): Modifier {
+    val cleanId = browseId?.takeIf { it.isNotBlank() } ?: return this
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    return recordCardZoomTapGesture(
+        browseId = cleanId,
+        touchSlop = touchSlop,
+        resolveAnchor = { CardZoomOrigin.resolveReturnTarget(cleanId, fallback = null) },
+    )
+}
+
+private fun Modifier.recordCardZoomTapGesture(
+    browseId: String,
+    touchSlop: Float,
+    resolveAnchor: () -> CardZoomAnchor?,
+): Modifier = pointerInput(browseId, touchSlop) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        resolveAnchor()?.let { anchor ->
+            CardZoomOrigin.recordTap(
+                browseId = anchor.browseId,
+                boundsInWindow = anchor.boundsInWindow,
+                cornerRadiusDp = anchor.cornerRadiusDp,
+                isCircle = anchor.isCircle,
+            )
+        }
+        var totalDx = 0f
+        var totalDy = 0f
+        var dragged = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                if (!dragged) {
+                    resolveAnchor()?.let { anchor ->
+                        CardZoomOrigin.recordTap(
+                            browseId = anchor.browseId,
+                            boundsInWindow = anchor.boundsInWindow,
+                            cornerRadiusDp = anchor.cornerRadiusDp,
+                            isCircle = anchor.isCircle,
+                        )
+                    }
+                }
+                break
+            }
+            val delta = change.positionChange()
+            totalDx += delta.x
+            totalDy += delta.y
+            if (!dragged && (abs(totalDx) > touchSlop || abs(totalDy) > touchSlop)) {
+                dragged = true
+                CardZoomOrigin.clearIfTappedFor(browseId)
             }
         }
+    }
 }
