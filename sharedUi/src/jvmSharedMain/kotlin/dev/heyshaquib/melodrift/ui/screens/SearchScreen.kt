@@ -86,7 +86,6 @@ import dev.heyshaquib.melodrift.ui.components.thumbnailBorder
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
-import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
 import dev.heyshaquib.melodrift.ui.motion.mornyeLoadedReveal
 import dev.heyshaquib.melodrift.ui.motion.rememberMornyeLoadedAlphaState
 import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
@@ -568,7 +567,6 @@ private fun SearchGroupRow(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .cardZoomSource(browseId = group.browseId, cornerRadius = 8.dp, isCircle = isArtist)
                 .clip(shape)
                 .thumbnailBorder(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),

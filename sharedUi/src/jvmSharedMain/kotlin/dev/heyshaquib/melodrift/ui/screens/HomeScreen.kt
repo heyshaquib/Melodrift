@@ -53,6 +53,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
 import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
+import dev.heyshaquib.melodrift.ui.motion.cardZoomTapTarget
 import dev.heyshaquib.melodrift.ui.motion.rememberMornyeLoadedAlpha
 import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
 import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
@@ -847,6 +848,7 @@ fun VideoShelfCard(
 ) {
     Column(
         modifier = modifier
+            .cardZoomTapTarget(item.browseId)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -969,11 +971,13 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
             .clip(RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
+        val pauseCardMesh = !LocalArtworkMotion.current || LocalArtworkScrolling.current()
         MeshGradientBackground(
             palette = palette,
             trackKey = trackKey,
             continuous = true,
             blurRadius = 24.dp,
+            paused = pauseCardMesh,
         )
         Icon(
             imageVector = icon,
@@ -998,6 +1002,7 @@ internal fun ShelfCard(
 ) {
     Column(
         modifier = modifier
+            .cardZoomTapTarget(item.browseId)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -1017,11 +1022,13 @@ internal fun ShelfCard(
                         .clip(RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val pauseDownloadMesh = !LocalArtworkMotion.current || LocalArtworkScrolling.current()
                     MeshGradientBackground(
                         palette = palette,
                         trackKey = "local:downloads",
                         continuous = true,
                         blurRadius = 24.dp,
+                        paused = pauseDownloadMesh,
                     )
                     Icon(
                         imageVector = MelodriftIcons.Download,

@@ -69,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
+import dev.heyshaquib.melodrift.ui.motion.cardZoomTapTarget
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -472,9 +473,11 @@ private fun RecentlyAddedGridRow(
                 Spacer(Modifier.weight(1f))
             } else {
                 val shape = RoundedCornerShape(10.dp)
+                val zoomBrowseId = (entry as? RecentlyAddedEntry.Album)?.item?.group?.browseId
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .cardZoomTapTarget(zoomBrowseId)
                         .longPressMenuClickable(
                             onClick = {
                                 when (entry) {
@@ -496,7 +499,6 @@ private fun RecentlyAddedGridRow(
                             }
                         },
                 ) {
-                    val zoomBrowseId = (entry as? RecentlyAddedEntry.Album)?.item?.group?.browseId
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

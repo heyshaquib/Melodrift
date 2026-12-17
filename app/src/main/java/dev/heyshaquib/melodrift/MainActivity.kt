@@ -115,6 +115,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -147,6 +148,7 @@ import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.NerdStats
 import dev.heyshaquib.melodrift.data.TrackLog
 import dev.heyshaquib.melodrift.data.model.BrowseType
+import dev.heyshaquib.melodrift.data.model.DetailPage
 import dev.heyshaquib.melodrift.data.model.HomeLayout
 import dev.heyshaquib.melodrift.data.model.HomeSectionPref
 import dev.heyshaquib.melodrift.data.model.HomeShelf
@@ -1193,8 +1195,15 @@ private fun MelodriftApp(
     // to the same route starts fresh.
     val pageStates = rememberSaveableStateHolder()
     val pageKeysSeen = remember { mutableSetOf<String>() }
-    val livePageKeys = navigator.entries.map { AppDestination.Route(it).key } +
-        detailStack.map { AppDestination.Release(it.browseId).key }
+    val livePageKeys = remember(navigator.entries, detailStack) {
+        listOf(
+            AppDestination.Tab(TAB_HOME).key,
+            AppDestination.Tab(TAB_LIBRARY).key,
+            AppDestination.Tab(TAB_SEARCH).key,
+        ) +
+            navigator.entries.map { AppDestination.Route(it).key } +
+            detailStack.map { AppDestination.Release(it.browseId).key }
+    }
     LaunchedEffect(livePageKeys) {
         val gone = pageKeysSeen.filter { it !in livePageKeys }
         gone.forEach(pageStates::removeState)
@@ -2281,14 +2290,44 @@ private fun MelodriftApp(
             )
         }
 
-        val zoomOriginCache = remember { HashMap<String, CardZoomAnchor?>() }
+        var prevMainNavStack by remember { mutableStateOf<List<AppDestination>>(emptyList()) }
+        var closingRetainedDests by remember { mutableStateOf<List<AppDestination>>(emptyList()) }
+
+        val prevDestKeys = remember(prevMainNavStack) { prevMainNavStack.mapTo(HashSet(prevMainNavStack.size)) { it.key } }
         val liveDestKeys = mainNavStack.mapTo(HashSet(mainNavStack.size)) { it.key }
-        zoomOriginCache.keys.retainAll(liveDestKeys)
+        if (prevDestKeys.isNotEmpty() && prevDestKeys != liveDestKeys) {
+            val popped = prevMainNavStack.filter { it.key !in liveDestKeys }
+            if (popped.isNotEmpty()) {
+                closingRetainedDests = (closingRetainedDests + popped).distinctBy { it.key }
+            }
+        }
+        SideEffect {
+            prevMainNavStack = mainNavStack
+        }
+
+        val zoomOriginCache = remember { HashMap<String, CardZoomAnchor?>() }
+        val keepZoomKeys = HashSet<String>(liveDestKeys.size + closingRetainedDests.size + 1).apply {
+            addAll(liveDestKeys)
+            closingRetainedDests.forEach { add(it.key) }
+        }
+        zoomOriginCache.keys.retainAll(keepZoomKeys)
         for (dest in mainNavStack) {
-            if (dest is AppDestination.Release && dest.key !in zoomOriginCache) {
+            if (dest is AppDestination.Release && (dest.key !in zoomOriginCache || dest.key !in prevDestKeys)) {
                 zoomOriginCache[dest.key] = CardZoomOrigin.consumeTap(dest.browseId)
             }
         }
+
+        var navVisualDest by remember { mutableStateOf<AppDestination?>(null) }
+        val closingDetailCache = remember { HashMap<String, DetailPage>() }
+        for (p in detailStack) {
+            closingDetailCache[p.browseId] = p
+        }
+        val keepClosingIds = HashSet<String>(detailStack.size + closingRetainedDests.size + 2).apply {
+            detailStack.forEach { add(it.browseId) }
+            closingRetainedDests.filterIsInstance<AppDestination.Release>().forEach { add(it.browseId) }
+            (navVisualDest as? AppDestination.Release)?.let { add(it.browseId) }
+        }
+        closingDetailCache.keys.retainAll(keepClosingIds)
 
         BackHandler(enabled = canGoBack && mainNavStack.size <= 1, onBack = goBack)
         // Replay's stories and its share sheet are drawn over everything, and
@@ -2319,12 +2358,32 @@ private fun MelodriftApp(
         ) {
         // When SettingsSheetHost is raised above the underlay, the underlay stack
         // continues showing the page underneath Settings (preserving its chrome & bottom bars).
-        val visibleEntry = underlayEntry
-        val route = underlayRoute
-        val detail = underlayDetail
+        // Outside Settings, synchronize chrome/top bar to CupertinoSlideNavHost's live visual top.
+        val activeBarDest = if (!settingsPartition.isOpen) {
+            navVisualDest ?: mainNavStack.lastOrNull()
+        } else {
+            null
+        }
+        val visibleEntry = if (settingsPartition.isOpen) {
+            underlayEntry
+        } else {
+            (activeBarDest as? AppDestination.Route)?.entry
+        }
+        val route = if (settingsPartition.isOpen) underlayRoute else visibleEntry?.route
+        val detail = if (settingsPartition.isOpen) {
+            underlayDetail
+        } else {
+            (activeBarDest as? AppDestination.Release)?.let { rel ->
+                detailStack.lastOrNull { it.browseId == rel.browseId } ?: closingDetailCache[rel.browseId]
+            }
+        }
         val isLocalDetail = detail?.browseId.isDeviceFolder()
         val isReleaseDetail = detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST
-        val detailActiveShelf = (route as? AppRoute.ArtistShelf)?.shelf
+        val detailActiveShelf = if (settingsPartition.isOpen) {
+            (route as? AppRoute.ArtistShelf)?.shelf
+        } else {
+            (topEntry?.route as? AppRoute.ArtistShelf)?.shelf
+        }
         Row(
             Modifier
                 .fillMaxSize()
@@ -2335,17 +2394,12 @@ private fun MelodriftApp(
                     stack = mainNavStack,
                     itemKey = { it.key },
                     transitionKindBetween = { under, top ->
-                        val libraryTab = AppDestination.Tab(TAB_LIBRARY)
-                        fun AppDestination.isShowAll() =
-                            (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
                         fun AppDestination.isArtistShelf() =
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.ArtistShelf
                         val tabSwap = under is AppDestination.Tab && top is AppDestination.Tab
-                        val showAllSwap = (under.isShowAll() && top == libraryTab) ||
-                            (top.isShowAll() && under == libraryTab)
                         val artistShelfSwap = top.isArtistShelf() || under.isArtistShelf()
                         when {
-                            tabSwap || showAllSwap || artistShelfSwap -> CupertinoTransitionKind.INSTANT
+                            tabSwap || artistShelfSwap -> CupertinoTransitionKind.INSTANT
                             top is AppDestination.Release && zoomOriginCache[top.key] != null ->
                                 CupertinoTransitionKind.CARD_ZOOM
                             else -> CupertinoTransitionKind.HORIZONTAL
@@ -2367,6 +2421,22 @@ private fun MelodriftApp(
                     canBackPop = !settingsPartition.isOpen,
                     underlayPauseKey = "main_nav_slide",
                     onBackAttempt = goBack,
+                    onVisualTopChanged = { navVisualDest = it },
+                    onTransitionActiveChanged = { active ->
+                        if (!active) closingRetainedDests = emptyList()
+                    },
+                    pageBackground = { dest ->
+                        val rel = dest as? AppDestination.Release
+                        val pageObj = rel?.let { r ->
+                            detailStack.lastOrNull { it.browseId == r.browseId } ?: closingDetailCache[r.browseId]
+                        }
+                        if (pageObj != null) {
+                            val pal = rememberArtworkPalette(imageUrl = pageObj.thumbnailUrl)
+                            if (pageObj.type == BrowseType.ARTIST) pal.wash else pal.background
+                        } else {
+                            MaterialTheme.colorScheme.background
+                        }
+                    },
                     modifier = Modifier
                         .hazeSource(hazeState)
                         .then(
@@ -2951,8 +3021,8 @@ private fun MelodriftApp(
                                         }
                                     }
                                 },
-                                // Nothing on Home is seen while the greeting covers it.
-                                artworkMotion = artworkMotion,
+                                // Nothing on Home is seen while the greeting covers it, or while nav transitions run.
+                                artworkMotion = artworkMotion && !underlayController.pauseBars,
                                 replayYear = replayYearBadge,
                                 homeLayout = homeLayout,
                                 onTopPickLongPress = { pick, cardTitle ->
@@ -3158,12 +3228,8 @@ private fun MelodriftApp(
                         key == mainNavStack.last().key &&
                         !underlayController.pauseBars
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
-                        if (destination is AppDestination.Tab) {
-                            pageContent()
-                        } else {
-                            pageKeysSeen += key
-                            pageStates.SaveableStateProvider(key, pageContent)
-                        }
+                        pageKeysSeen += key
+                        pageStates.SaveableStateProvider(key, pageContent)
                     }
                 }
 
@@ -3183,9 +3249,14 @@ private fun MelodriftApp(
                     route == AppRoute.EqualizerPresets
                 val useSettingsTopFade = isSettingsRoot || isSettingsCenterTitlePage
                 val settingsCanvasBg = settingsCanvasColor(MaterialTheme.colorScheme)
+                val barDetailPalette = if (isDetailVisible) {
+                    rememberArtworkPalette(imageUrl = detail?.thumbnailUrl)
+                } else {
+                    detailPalette
+                }
                 val chromePageColor = when {
                     useSettingsTopFade || (settingsOpen && (route == AppRoute.Profile || route == AppRoute.ProfileEdit)) -> settingsCanvasBg
-                    isDetailVisible -> detailPalette.background
+                    isDetailVisible -> barDetailPalette.background
                     else -> MaterialTheme.colorScheme.background
                 }
                 // Apple's scroll edge: what passes up under the status bar and the

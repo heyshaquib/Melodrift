@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
 import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
 import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
+import dev.heyshaquib.melodrift.ui.motion.cardZoomTapTarget
 import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
 import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import androidx.compose.animation.core.Animatable
@@ -392,6 +393,7 @@ private fun AlbumTileCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .cardZoomTapTarget(item.group.browseId)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -456,7 +458,6 @@ private fun AlbumListRow(
             Box(
                 modifier = Modifier
                     .size(54.dp)
-                    .cardZoomSource(browseId = item.group.browseId, cornerRadius = 8.dp)
                     .clip(shape)
                     .thumbnailBorder(shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),

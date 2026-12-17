@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import dev.heyshaquib.melodrift.ui.motion.cardZoomSource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -225,7 +224,7 @@ private fun PlaylistRow(
                     )
                 }
             }
-            Box(Modifier.cardZoomSource(browseId = zoomBrowseId, cornerRadius = 8.dp)) {
+            Box {
                 cover()
             }
             Spacer(Modifier.width(ROW_ART_GAP))
