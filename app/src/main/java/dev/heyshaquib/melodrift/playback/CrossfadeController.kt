@@ -2520,25 +2520,46 @@ class CrossfadeController(
     /** Synced-lyric spans per media id, once asked: [LyricSpans.spans] null when the song has none. */
     private class LyricSpans(val spans: List<LoopMix.Span>?)
 
-    private val lyricSpans = java.util.concurrent.ConcurrentHashMap<String, LyricSpans>()
-    private val lyricsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val lyricSpans = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, LyricSpans>(64, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<String, LyricSpans>) =
+                size > MAX_LYRICS_SPANS_CACHE
+        },
+    )
+    private val lyricsInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Clears cached loop-mix lyric spans when sources or user-imported lyrics change. */
+    fun invalidateLyrics(mediaId: String? = null) {
+        if (mediaId == null) {
+            lyricSpans.clear()
+            lyricsInFlight.clear()
+        } else {
+            lyricSpans.remove(mediaId)
+            lyricsInFlight.remove(mediaId)
+        }
+    }
 
     /** Asks for [item]'s synced lyrics once; a loop they vouch for needs no vocal mask. */
     private fun askLyrics(item: MediaItem, durationMs: Long) {
+        if (durationMs <= 0L) return
         val id = item.mediaId
-        if (!lyricsAsked.add(id)) return
+        if (lyricSpans[id] != null || !lyricsInFlight.add(id)) return
         scope.launch(Dispatchers.IO) {
-            val lines = runCatching { syncedLines(item, durationMs) }.getOrNull()
-            // Only line-synced lyrics say where a voice is; plain text says nothing about time.
-            val spans = lines?.takeIf { found -> found.count { it.timeMs > 0 } >= 4 }?.let { found ->
-                LoopMix.sungSpans(
-                    found.map { line ->
-                        val end = line.sungUntilMs ?: line.words.lastOrNull()?.endMs
-                        LoopMix.Line(line.timeMs, end, blank = line.isGap || line.text.isBlank())
-                    },
-                )
+            try {
+                val lines = runCatching { syncedLines(item, durationMs) }.getOrNull()
+                // Only line-synced lyrics say where a voice is; plain text says nothing about time.
+                val spans = lines?.takeIf { found -> found.count { it.timeMs > 0 } >= 4 }?.let { found ->
+                    LoopMix.sungSpans(
+                        found.map { line ->
+                            val end = line.sungUntilMs ?: line.words.lastOrNull()?.endMs
+                            LoopMix.Line(line.timeMs, end, blank = line.isGap || line.text.isBlank())
+                        },
+                    )
+                }
+                lyricSpans[id] = LyricSpans(spans)
+            } finally {
+                lyricsInFlight.remove(id)
             }
-            lyricSpans[id] = LyricSpans(spans)
         }
     }
 
@@ -4427,6 +4448,8 @@ class CrossfadeController(
 
         /** A retired sink has long stopped rendering by then. */
         const val LOOP_RENDERER_CLOSE_DELAY_MS = 1_500L
+
+        const val MAX_LYRICS_SPANS_CACHE = 256
     }
 }
 

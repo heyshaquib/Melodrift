@@ -10,6 +10,7 @@ import dev.heyshaquib.melodrift.data.localdb.TrackAnalysisEntity
 import dev.heyshaquib.melodrift.data.localdb.TrackLyricsEntity
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.profile.LocalProfileStore
+import dev.heyshaquib.melodrift.data.scrobbling.ScrobbleRetry
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.SearchHistory
 import kotlinx.coroutines.Dispatchers
@@ -230,6 +231,7 @@ object Backup {
         // Shares AppSettings' preference file, so it has already been
         // overwritten by the line above — it just doesn't know yet.
         SearchHistory.reload()
+        ScrobbleRetry.flushAsync()
         if (file.playlists.isNotEmpty()) {
             val restored = file.playlists.map { pl ->
                 OfflinePlaylist(

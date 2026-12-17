@@ -7,4 +7,8 @@
     <!-- Playback queues are local session state; do not resurrect them after reinstall. -->
     <exclude domain="sharedpref" path="melodrift_last_played.xml" />
     <exclude domain="sharedpref" path="melodrift_bounded_context.xml" />
+    <!-- Encrypted credentials, plaintext fallback, and pending scrobble queue stay device-local. -->
+    <exclude domain="sharedpref" path="melodrift_auth.xml" />
+    <exclude domain="sharedpref" path="melodrift_auth_plain.xml" />
+    <exclude domain="sharedpref" path="melodrift_scrobble_outbox.xml" />
 </full-backup-content>

@@ -3,7 +3,10 @@ package dev.heyshaquib.melodrift.data.settings
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.media3.common.Player
+import dev.heyshaquib.melodrift.auth.AuthStore
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
+import dev.heyshaquib.melodrift.data.scrobbling.LibreFM
+import dev.heyshaquib.melodrift.data.scrobbling.ScrobbleRetry
 import dev.heyshaquib.melodrift.data.model.HomeLayout
 import dev.heyshaquib.melodrift.data.settings.AlbumsSort
 import dev.heyshaquib.melodrift.data.settings.ArtistsSort
@@ -194,6 +197,9 @@ enum class SongSort {
 object AppSettings {
 
     private lateinit var prefs: SharedPreferences
+
+    /** Encrypted store for scrobbler tokens and session keys. */
+    private var authStore: AuthStore? = null
 
     /** Home's layout is a list of rows, so it is stored as JSON rather than prefs of its own. */
     private val homeLayoutJson = Json { ignoreUnknownKeys = true }
@@ -748,6 +754,27 @@ object AppSettings {
      */
     val showCacheFolder = MutableStateFlow(false)
 
+    // ── Scrobbling (Libre.fm / GNU FM + ListenBrainz) ──────────────────────
+
+    const val scrobblingAvailable = true
+
+    val librefmEnabled = MutableStateFlow(false)
+    val librefmUsername = MutableStateFlow("")
+    val librefmSessionKey = MutableStateFlow("")
+    val librefmApiKey = MutableStateFlow("")
+    val librefmSecret = MutableStateFlow("")
+    val librefmEndpoint = MutableStateFlow("")
+    val librefmScrobbleEnabled = MutableStateFlow(false)
+    val librefmNowPlaying = MutableStateFlow(false)
+    val librefmPrimaryArtistOnly = MutableStateFlow(false)
+    val scrobbleMinDuration = MutableStateFlow(LibreFM.DEFAULT_SCROBBLE_MIN_SONG_DURATION)
+    val scrobbleDelayPercent = MutableStateFlow(LibreFM.DEFAULT_SCROBBLE_DELAY_PERCENT)
+    val scrobbleDelaySeconds = MutableStateFlow(LibreFM.DEFAULT_SCROBBLE_DELAY_SECONDS)
+
+    val listenBrainzEnabled = MutableStateFlow(false)
+    val listenBrainzToken = MutableStateFlow("")
+    val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
+
     // ── Library ─────────────────────────────────────────────────────────────
 
     /** Hides short clips, recorder output and non-music formats from Local Music. */
@@ -947,8 +974,9 @@ object AppSettings {
      * fails on the network and says so, which is true, where refusing it here
      * would blame a Wi-Fi setting for an outage.
      */
-    fun init(context: Context) {
+    fun init(context: Context, authStore: AuthStore? = null) {
         prefs = context.getSharedPreferences("melodrift_settings", Context.MODE_PRIVATE)
+        this.authStore = authStore ?: runCatching { AuthStore.open(context) }.getOrNull()
         dev.heyshaquib.melodrift.data.OfflinePlaylists.init(
             context,
             likedTitle = context.getString(dev.heyshaquib.melodrift.R.string.auto_liked),
@@ -972,7 +1000,22 @@ object AppSettings {
         readAll()
     }
 
+    internal fun secret(key: String): String = authStore?.settingSecret(key).orEmpty()
+
+    internal fun putSecret(key: String, value: String) {
+        authStore?.setSettingSecret(key, value)
+    }
+
     private fun readAll() {
+        val cleanup = prefs.edit()
+        var scrubbed = false
+        for (secretKey in SECRETS) {
+            if (prefs.contains(secretKey)) {
+                cleanup.remove(secretKey)
+                scrubbed = true
+            }
+        }
+        if (scrubbed) cleanup.apply()
         migrateSingleQuality()
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
         audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
@@ -1147,6 +1190,62 @@ object AppSettings {
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         pinnedPlaylists.value = readPinnedPlaylists()
         profileCardStyle.value = prefs.getString(KEY_PROFILE_CARD_STYLE, "").orEmpty()
+
+        val loadedLibrefmSession = secret(KEY_LIBREFM_SESSION_KEY)
+        val loadedLibrefmEnabled =
+            prefs.getBoolean(KEY_LIBREFM_ENABLED, false) && loadedLibrefmSession.isNotBlank()
+        val loadedLibrefmScrobble =
+            prefs.getBoolean(KEY_LIBREFM_SCROBBLE_ENABLED, false) && loadedLibrefmEnabled
+        val loadedLibrefmNowPlaying =
+            prefs.getBoolean(KEY_LIBREFM_NOW_PLAYING, false) && loadedLibrefmScrobble
+        if (prefs.getBoolean(KEY_LIBREFM_ENABLED, false) && loadedLibrefmSession.isBlank()) {
+            prefs.edit()
+                .putBoolean(KEY_LIBREFM_ENABLED, false)
+                .putBoolean(KEY_LIBREFM_SCROBBLE_ENABLED, false)
+                .putBoolean(KEY_LIBREFM_NOW_PLAYING, false)
+                .apply()
+        }
+        librefmSessionKey.value = loadedLibrefmSession
+        librefmUsername.value =
+            if (loadedLibrefmSession.isNotBlank()) prefs.getString(KEY_LIBREFM_USERNAME, "").orEmpty() else ""
+        librefmApiKey.value = secret(KEY_LIBREFM_API_KEY)
+        librefmSecret.value = secret(KEY_LIBREFM_SECRET)
+        librefmEndpoint.value = prefs.getString(KEY_LIBREFM_ENDPOINT, "").orEmpty()
+        librefmEnabled.value = loadedLibrefmEnabled
+        librefmScrobbleEnabled.value = loadedLibrefmScrobble
+        librefmNowPlaying.value = loadedLibrefmNowPlaying
+        librefmPrimaryArtistOnly.value = prefs.getBoolean(KEY_LIBREFM_PRIMARY_ARTIST_ONLY, false)
+        scrobbleMinDuration.value = prefs.getInt(
+            KEY_SCROBBLE_MIN_DURATION,
+            LibreFM.DEFAULT_SCROBBLE_MIN_SONG_DURATION,
+        )
+        scrobbleDelayPercent.value = prefs.getFloat(
+            KEY_SCROBBLE_DELAY_PERCENT,
+            LibreFM.DEFAULT_SCROBBLE_DELAY_PERCENT,
+        )
+        scrobbleDelaySeconds.value = prefs.getInt(
+            KEY_SCROBBLE_DELAY_SECONDS,
+            LibreFM.DEFAULT_SCROBBLE_DELAY_SECONDS,
+        )
+
+        val loadedLbToken = secret(KEY_LISTENBRAINZ_TOKEN)
+        val loadedLbEnabled = prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false) && loadedLbToken.isNotBlank()
+        if (prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false) && loadedLbToken.isBlank()) {
+            prefs.edit().putBoolean(KEY_LISTENBRAINZ_ENABLED, false).apply()
+        }
+        listenBrainzToken.value = loadedLbToken
+        listenBrainzEnabled.value = loadedLbEnabled
+        listenBrainzPrimaryArtistOnly.value =
+            prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
+
+        runCatching {
+            LibreFM.configure(
+                endpoint = librefmEndpoint.value.ifBlank { LibreFM.DEFAULT_API_ENDPOINT },
+                apiKey = librefmApiKey.value.ifBlank { LibreFM.DEFAULT_CLIENT_KEY },
+                secret = librefmSecret.value.ifBlank { LibreFM.DEFAULT_CLIENT_SECRET },
+                sessionKey = loadedLibrefmSession.ifBlank { null },
+            )
+        }
     }
 
     /**
@@ -1732,6 +1831,99 @@ object AppSettings {
         setPrioritizeSyllableSync(false)
     }
 
+    fun setLibrefmEnabled(value: Boolean) {
+        librefmEnabled.value = value
+        prefs.edit().putBoolean(KEY_LIBREFM_ENABLED, value).apply()
+    }
+
+    fun setLibrefmUsername(value: String) {
+        librefmUsername.value = value
+        prefs.edit().putString(KEY_LIBREFM_USERNAME, value).apply()
+    }
+
+    fun setLibrefmSessionKey(value: String) {
+        librefmSessionKey.value = value
+        putSecret(KEY_LIBREFM_SESSION_KEY, value)
+        LibreFM.sessionKey = value.ifBlank { null }
+        // Signing out drops queued listens so they are never sent under a later account.
+        if (value.isBlank()) ScrobbleRetry.clearLibreFm()
+    }
+
+    fun setLibrefmApiKey(value: String) {
+        librefmApiKey.value = value
+        putSecret(KEY_LIBREFM_API_KEY, value)
+    }
+
+    fun setLibrefmSecret(value: String) {
+        librefmSecret.value = value
+        putSecret(KEY_LIBREFM_SECRET, value)
+    }
+
+    fun setLibrefmEndpoint(value: String) {
+        val normalized = if (value.isBlank()) "" else LibreFM.normalizeEndpoint(value)
+        if (normalized == librefmEndpoint.value) return
+        librefmEndpoint.value = normalized
+        prefs.edit().putString(KEY_LIBREFM_ENDPOINT, normalized).apply()
+        LibreFM.configure(
+            endpoint = normalized.ifBlank { LibreFM.DEFAULT_API_ENDPOINT },
+            apiKey = librefmApiKey.value.ifBlank { LibreFM.DEFAULT_CLIENT_KEY },
+            secret = librefmSecret.value.ifBlank { LibreFM.DEFAULT_CLIENT_SECRET },
+            sessionKey = librefmSessionKey.value.ifBlank { null },
+        )
+    }
+
+    fun setLibrefmScrobbleEnabled(value: Boolean) {
+        librefmScrobbleEnabled.value = value
+        if (!value) librefmNowPlaying.value = false
+        prefs.edit()
+            .putBoolean(KEY_LIBREFM_SCROBBLE_ENABLED, value)
+            .putBoolean(KEY_LIBREFM_NOW_PLAYING, if (value) librefmNowPlaying.value else false)
+            .apply()
+    }
+
+    fun setLibrefmNowPlaying(value: Boolean) {
+        if (!librefmScrobbleEnabled.value && value) return
+        librefmNowPlaying.value = value
+        prefs.edit().putBoolean(KEY_LIBREFM_NOW_PLAYING, value).apply()
+    }
+
+    fun setLibrefmPrimaryArtistOnly(value: Boolean) {
+        librefmPrimaryArtistOnly.value = value
+        prefs.edit().putBoolean(KEY_LIBREFM_PRIMARY_ARTIST_ONLY, value).apply()
+    }
+
+    fun setScrobbleMinDuration(value: Int) {
+        scrobbleMinDuration.value = value
+        prefs.edit().putInt(KEY_SCROBBLE_MIN_DURATION, value).apply()
+    }
+
+    fun setScrobbleDelayPercent(value: Float) {
+        scrobbleDelayPercent.value = value
+        prefs.edit().putFloat(KEY_SCROBBLE_DELAY_PERCENT, value).apply()
+    }
+
+    fun setScrobbleDelaySeconds(value: Int) {
+        scrobbleDelaySeconds.value = value
+        prefs.edit().putInt(KEY_SCROBBLE_DELAY_SECONDS, value).apply()
+    }
+
+    fun setListenBrainzEnabled(value: Boolean) {
+        listenBrainzEnabled.value = value
+        prefs.edit().putBoolean(KEY_LISTENBRAINZ_ENABLED, value).apply()
+    }
+
+    fun setListenBrainzToken(value: String) {
+        val trimmed = value.trim()
+        listenBrainzToken.value = trimmed
+        putSecret(KEY_LISTENBRAINZ_TOKEN, trimmed)
+        if (trimmed.isBlank()) ScrobbleRetry.clearListenBrainz()
+    }
+
+    fun setListenBrainzPrimaryArtistOnly(value: Boolean) {
+        listenBrainzPrimaryArtistOnly.value = value
+        prefs.edit().putBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, value).apply()
+    }
+
     fun setAnimatedCanvas(value: Boolean) {
         animatedCanvas.value = value
         prefs.edit().putBoolean(KEY_ANIMATED_CANVAS, value).apply()
@@ -2036,7 +2228,7 @@ object AppSettings {
      */
     fun exportPrefs(): Map<String, Any?> {
         if (!this::prefs.isInitialized) return emptyMap()
-        return prefs.all.filterKeys { it !in DEVICE_LOCAL }
+        return prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
     }
 
     /**
@@ -2044,14 +2236,15 @@ object AppSettings {
      *
      * A replace, not a merge: a partial restore leaves a device holding half of
      * one configuration and half of another, which is the one outcome nobody
-     * asked for.
+     * asked for. Keys in [SECRETS] and [DEVICE_LOCAL] survive untouched on this
+     * device rather than being imported from an external backup.
      */
     fun importPrefs(values: Map<String, Any?>) {
         if (!this::prefs.isInitialized) return
-        val kept = prefs.all.filterKeys { it in DEVICE_LOCAL }
+        val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
         prefs.edit().apply {
             clear()
-            val incoming = values.filterKeys { it !in DEVICE_LOCAL }
+            val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
             (kept + incoming).forEach { (key, value) ->
                 when (value) {
                     is Boolean -> putBoolean(key, value)
@@ -2066,6 +2259,16 @@ object AppSettings {
         }.apply()
         reload()
     }
+
+    /** Keys stripped from plaintext backup exports and imports; credentials live in [AuthStore]. */
+    private val SECRETS = setOf(
+        KEY_WEBDAV_PASSWORD,
+        KEY_SMB_PASSWORD,
+        KEY_LIBREFM_SESSION_KEY,
+        KEY_LIBREFM_API_KEY,
+        KEY_LIBREFM_SECRET,
+        KEY_LISTENBRAINZ_TOKEN,
+    )
 
     /**
      * Preferences that describe *this device* rather than this configuration,
@@ -2239,6 +2442,21 @@ object AppSettings {
     private const val KEY_FOLDERS_SORT = "folders_sort"
     private const val KEY_PROFILE_CARD_STYLE = "profile_card_style"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
+    private const val KEY_LIBREFM_ENABLED = "librefm_enabled"
+    private const val KEY_LIBREFM_USERNAME = "librefm_username"
+    private const val KEY_LIBREFM_SESSION_KEY = "librefm_session_key"
+    private const val KEY_LIBREFM_API_KEY = "librefm_api_key"
+    private const val KEY_LIBREFM_SECRET = "librefm_secret"
+    private const val KEY_LIBREFM_ENDPOINT = "librefm_endpoint"
+    private const val KEY_LIBREFM_SCROBBLE_ENABLED = "librefm_scrobble_enabled"
+    private const val KEY_LIBREFM_NOW_PLAYING = "librefm_now_playing"
+    private const val KEY_LIBREFM_PRIMARY_ARTIST_ONLY = "librefm_primary_artist_only"
+    private const val KEY_SCROBBLE_MIN_DURATION = "scrobble_min_duration"
+    private const val KEY_SCROBBLE_DELAY_PERCENT = "scrobble_delay_percent"
+    private const val KEY_SCROBBLE_DELAY_SECONDS = "scrobble_delay_seconds"
+    private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
+    private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
+    private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
 }
 
 

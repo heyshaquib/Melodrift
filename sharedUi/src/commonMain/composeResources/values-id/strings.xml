@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">Bas</string>
     <string name="karaoke_stem_other">Instrumen</string>
     <string name="karaoke_device_too_slow">Karaoke memerlukan ponsel berperforma tinggi. Ponsel ini tidak cukup cepat untuk menjalankannya dengan lancar.</string>
+    <string name="translate_lyrics">Terjemahkan lirik</string>
+    <string name="show_original_lyrics">Tampilkan lirik asli</string>
+    <string name="translating_lyrics_to">Menerjemahkan ke %1$s…</string>
+    <string name="lyrics_translated_to">Diterjemahkan ke %1$s</string>
+    <string name="lyrics_already_in_language">Lirik ini sudah dalam %1$s</string>
+    <string name="lyrics_translation_unavailable">Terjemahan tidak tersedia saat ini</string>
+    <string name="romanize_lyrics">Romanisasi lirik</string>
+    <string name="romanizing_lyrics">Meromanisasi lirik…</string>
+    <string name="lyrics_romanized">Pelafalan romanisasi</string>
+    <string name="lyrics_already_romanized">Lirik ini sudah memakai huruf Latin</string>
+    <string name="lyrics_romanization_unavailable">Romanisasi tidak tersedia untuk lirik ini</string>
+    <string name="lyrics_provider_error">Koneksi gagal · Ketuk untuk mencoba lagi</string>
 </resources>

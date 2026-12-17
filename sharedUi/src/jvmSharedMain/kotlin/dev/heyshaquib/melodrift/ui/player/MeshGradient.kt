@@ -357,7 +357,9 @@ internal fun rememberArtworkColors(
             val bitmap = loadArtworkPaletteBitmap(context, imageUrl) ?: return@LaunchedEffect
             withContext(Dispatchers.Default) { MeshPalette(paletteOf(bitmap)) }
         }
-        artworkPaletteCache[imageUrl] = next
+        synchronized(artworkPaletteCache) {
+            artworkPaletteCache[imageUrl] = next
+        }
         palette = next
     }
 
@@ -378,13 +380,16 @@ private val artworkPaletteCache = object : LinkedHashMap<String, MeshPalette>(0,
     override fun removeEldestEntry(eldest: Map.Entry<String, MeshPalette>) = size > 8
 }
 
-internal fun cachedArtworkPalette(imageUrl: String?): MeshPalette? = imageUrl?.let(artworkPaletteCache::get)
+internal fun cachedArtworkPalette(imageUrl: String?): MeshPalette? =
+    imageUrl?.let { synchronized(artworkPaletteCache) { artworkPaletteCache[it] } }
 
 internal suspend fun prefetchArtworkPalette(context: PlatformContext, imageUrl: String): MeshPalette? {
     cachedArtworkPalette(imageUrl)?.let { return it }
     val bitmap = loadArtworkPaletteBitmap(context, imageUrl) ?: return null
     val palette = withContext(Dispatchers.Default) { MeshPalette(paletteOf(bitmap)) }
-    artworkPaletteCache[imageUrl] = palette
+    synchronized(artworkPaletteCache) {
+        artworkPaletteCache[imageUrl] = palette
+    }
     return palette
 }
 

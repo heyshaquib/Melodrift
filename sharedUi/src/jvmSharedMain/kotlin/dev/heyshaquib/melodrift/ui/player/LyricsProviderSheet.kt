@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,13 +64,25 @@ internal fun LyricsProviderSheet(
     hasImportedLyrics: Boolean = false,
     onImportLyricsFile: (() -> Unit)? = null,
     onClearImportedLyrics: (() -> Unit)? = null,
+    trackKey: String = "",
     modifier: Modifier = Modifier,
 ) {
     val savedOrder by PlayerSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val sources = remember(savedOrder) { LyricsSource.ordered(savedOrder) }
-    var requestedSource by remember { mutableStateOf<LyricsSource?>(null) }
-    LaunchedEffect(currentSource, requestedSource) {
-        if (requestedSource != null && currentSource == requestedSource) onDismiss()
+    var requestedSource by remember(trackKey) { mutableStateOf<LyricsSource?>(null) }
+    LaunchedEffect(currentSource, requestedSource, states) {
+        val req = requestedSource ?: return@LaunchedEffect
+        if (currentSource == req) {
+            requestedSource = null
+            onDismiss()
+        } else {
+            when (states[req]) {
+                LyricsProviderState.NOT_FOUND,
+                LyricsProviderState.ERROR,
+                LyricsProviderState.NOT_FETCHED -> requestedSource = null
+                else -> Unit
+            }
+        }
     }
 
     PlayerDrawer(
@@ -194,6 +207,7 @@ private fun LyricsProviderRow(
     val status = when {
         current -> stringResource(Res.string.lyrics_provider_current)
         state == LyricsProviderState.FOUND -> stringResource(Res.string.lyrics_provider_found)
+        state == LyricsProviderState.ERROR -> stringResource(Res.string.lyrics_provider_error)
         state == LyricsProviderState.NOT_FOUND -> stringResource(Res.string.lyrics_provider_not_found)
         state == LyricsProviderState.FETCHING -> stringResource(Res.string.lyrics_provider_fetching)
         else -> stringResource(Res.string.lyrics_provider_not_fetched)
@@ -233,6 +247,12 @@ private fun LyricsProviderRow(
                     contentDescription = null,
                     tint = Color.White.copy(alpha = if (current) 1f else 0.75f),
                     modifier = Modifier.size(21.dp),
+                )
+                state == LyricsProviderState.ERROR -> Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(20.dp),
                 )
                 state == LyricsProviderState.NOT_FOUND -> Icon(
                     imageVector = Icons.Rounded.Close,

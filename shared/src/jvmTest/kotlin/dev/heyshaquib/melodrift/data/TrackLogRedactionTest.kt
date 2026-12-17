@@ -36,9 +36,14 @@ class TrackLogRedactionTest {
 
     @Test
     fun `second signature, api keys, basic auth and cookies are redacted`() {
-        val url = redactSensitive("https://rr1.googlevideo.com/a?lsig=LSIGSECRET&api_key=K1&access_token=T1")
-        listOf("LSIGSECRET", "K1", "T1").forEach { assertFalse("$it leaked: $url", url.contains(it)) }
+        val url = redactSensitive(
+            "https://rr1.googlevideo.com/a?lsig=LSIGSECRET&api_key=K1&api_sig=SIG1&session_key=SK1&sk=SK2&access_token=T1",
+        )
+        listOf("LSIGSECRET", "K1", "SIG1", "SK1", "SK2", "T1").forEach {
+            assertFalse("$it leaked: $url", url.contains(it))
+        }
         assertEquals("Authorization: Basic <redacted>", redactSensitive("Authorization: Basic dXNlcjpwYXNz"))
+        assertEquals("Authorization: Token <redacted>", redactSensitive("Authorization: Token lb-token"))
         assertEquals("Cookie: <redacted>", redactSensitive("Cookie: SAPISID=abc; SID=def"))
     }
 

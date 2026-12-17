@@ -26,6 +26,7 @@ import dev.heyshaquib.melodrift.data.lyrics.EmbeddedLyrics
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricsRepository
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
+import dev.heyshaquib.melodrift.data.lyrics.OnlineLyricsCache
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.SearchHistory
 import dev.heyshaquib.melodrift.data.model.EntityType
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.heyshaquib.melodrift.playback.BoundedContextRequests
@@ -262,10 +264,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val artist: String,
         val durationMs: Long,
         val album: String?,
+        val localUri: String?,
+        val isrc: String?,
     )
 
     private var currentLyricsRequest: LyricsRequest? = null
     private var lyricsGeneration = 0L
+    private var lyricsRetryNonce = 0L
     private var selectedLyricsSource: LyricsSource? = null
 
     /**
@@ -279,12 +284,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Called as the playing track changes; cheap no-op when already loaded.
      *
-     * [localUri] is the file this track plays from when it is on the device,
-     * and it is tried before the network: a downloaded track had its lyrics
-     * fetched once already and written into its own file (see `LyricsTag`), so
-     * asking the same servers again is a round trip to arrive at a string that
-     * is on disk — and one that fails outright with the connection off, which
-     * is what made a downloaded song show nothing offline.
+     * Local embedded tags and sidecar `.lrc`/`.ttml` files (plus previously cached
+     * online hits in [OnlineLyricsCache]) resolve first so offline playback
+     * keeps lyrics instant. Enabled online providers only race when metadata is
+     * valid, duration is known, and a higher-priority or better-synced match is
+     * still possible.
      */
     fun loadLyrics(
         videoId: String,
@@ -302,13 +306,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val order = AppSettings.lyricsSourceOrder.value
         val prioritizeSyllable = AppSettings.prioritizeSyllableSync.value
-        val key = lyricsLookupKey(videoId, sources, order, prioritizeSyllable) + revision
+        val metadataSignature = "${title.trim()}\u0000${artist.trim()}\u0000${album?.trim().orEmpty()}\u0000${localUri.orEmpty()}"
+        val key = lyricsLookupKey(
+            videoId = videoId,
+            sources = sources,
+            order = order,
+            prioritizeSyllableSync = prioritizeSyllable,
+            durationReady = durationMs > 0L,
+            metadataSignature = metadataSignature,
+            retryNonce = lyricsRetryNonce,
+        ) + revision
         if (lyricsFor == key) return
         if (localUri == null && durationMs <= 0L) return
+
+        val sameTrack = currentLyricsRequest?.videoId == videoId
         lyricsFor = key
         lyricsGeneration += 1
-        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album)
-        if (selectedLyricsSource != LyricsSource.LOCAL_FILE) {
+        val generation = lyricsGeneration
+        currentLyricsRequest = LyricsRequest(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            durationMs = durationMs,
+            album = album,
+            localUri = localUri,
+            isrc = if (sameTrack) currentLyricsRequest?.isrc else null,
+        )
+        if (!sameTrack || selectedLyricsSource != LyricsSource.LOCAL_FILE) {
             selectedLyricsSource = null
         }
         manualLyricsJobs.values.forEach(Job::cancel)
@@ -326,38 +350,186 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _lyricsChecked.value = false
         lyricsJob = viewModelScope.launch {
-            if (localUri != null) {
+            val app = getApplication<Application>()
+            val ordered = (order + LyricsSource.offered).distinct().filter { it in sources }
+
+            val localOptions = if (localUri != null) {
                 val trackKey = localUri.ifBlank { videoId }
                 val localPathHint = LocalIndexStore.track(trackKey)?.localPath
                     ?: LocalIndexStore.track(videoId)?.localPath
-                val options = EmbeddedLyrics.resolveLocalOptions(getApplication(), localUri, localPathHint)
-                _hasImportedLyrics.value = options.imported != null
-                _lyricsProviderStates.value = LyricsSource.entries.associateWith { source ->
-                    val hit = options.forSource(source)
-                    if (hit != null) {
-                        lyricsProviderResults[source] = LyricsRepository.Result(source, hit.lines)
+                EmbeddedLyrics.resolveLocalOptions(app, localUri, localPathHint)
+            } else {
+                null
+            }
+            if (!isActive || generation != lyricsGeneration) return@launch
+
+            val isrc = if (localUri != null) {
+                withContext(Dispatchers.IO) {
+                    EmbeddedLyrics.readIsrc(app, localUri)
+                }
+            } else {
+                null
+            }
+            if (!isActive || generation != lyricsGeneration) return@launch
+            if (isrc != null) {
+                currentLyricsRequest = currentLyricsRequest?.copy(isrc = isrc)
+            }
+
+            _hasImportedLyrics.value = localOptions?.imported != null
+
+            val cachedOnline = if (durationMs > 0L) {
+                withContext(Dispatchers.IO) {
+                    OnlineLyricsCache.cachedResults(app, title, artist, durationMs, LyricsSource.entries.toSet())
+                }
+            } else {
+                emptyMap()
+            }
+            if (!isActive || generation != lyricsGeneration) return@launch
+
+            _lyricsProviderStates.value = LyricsSource.entries.associateWith { source ->
+                if (!OnlineLyricsCache.isOnlineSource(source)) {
+                    val localHit = localOptions?.forSource(source)
+                    if (localHit != null) {
+                        lyricsProviderResults[source] = LyricsRepository.Result(source, localHit.lines)
                         LyricsProviderState.FOUND
                     } else {
                         LyricsProviderState.NOT_FOUND
                     }
-                }
-                val picked = selectedLyricsSource?.let(lyricsProviderResults::get)
-                val selected = picked ?: options.best(sources, order, prioritizeSyllable)?.let {
-                    LyricsRepository.Result(it.source, it.lines)
-                }
-                if (selected != null) {
-                    showLyricsResult(selected)
                 } else {
-                    _lyrics.value = null
-                    _lyricsSource.value = null
+                    val cachedHit = cachedOnline[source]
+                    if (cachedHit != null) {
+                        lyricsProviderResults[source] = cachedHit
+                        LyricsProviderState.FOUND
+                    } else {
+                        LyricsProviderState.NOT_FETCHED
+                    }
+                }
+            }
+
+            val picked = selectedLyricsSource?.let(lyricsProviderResults::get)
+            val bestReady = picked ?: pickBestLyricsResult(
+                ordered = ordered,
+                prioritizeSyllableSync = prioritizeSyllable,
+                hasImportedOverride = localOptions?.imported != null && LyricsSource.LOCAL_FILE in sources,
+            )
+            if (bestReady != null) {
+                showLyricsResult(bestReady)
+            }
+
+            val hasImportedOverride = localOptions?.imported != null && LyricsSource.LOCAL_FILE in sources
+            val canQueryOnline = durationMs > 0L && OnlineLyricsCache.canLookup(title, artist)
+            val onlineTargets = if (!canQueryOnline || hasImportedOverride || picked != null) {
+                emptyList()
+            } else {
+                sourcesThatCanBeat(
+                    current = bestReady,
+                    ordered = ordered,
+                    prioritizeSyllableSync = prioritizeSyllable,
+                ).filter {
+                    OnlineLyricsCache.isOnlineSource(it) && !lyricsProviderResults.containsKey(it)
+                }
+            }
+
+            if (onlineTargets.isEmpty()) {
+                val waitingForDuration = durationMs <= 0L &&
+                    bestReady == null &&
+                    OnlineLyricsCache.canLookup(title, artist) &&
+                    ordered.any(OnlineLyricsCache::isOnlineSource)
+                if (!waitingForDuration) {
+                    if (bestReady == null) {
+                        _lyrics.value = null
+                        _lyricsSource.value = null
+                    }
                     _lyricsChecked.value = true
                 }
                 return@launch
             }
-            _lyricsProviderStates.value = LyricsSource.entries.associateWith { LyricsProviderState.NOT_FOUND }
-            _lyrics.value = null
-            _lyricsSource.value = null
+
+            val result = LyricsRepository.lyrics(
+                videoId = videoId,
+                title = title,
+                artist = artist,
+                durationMs = durationMs,
+                album = album,
+                sources = onlineTargets.toSet(),
+                order = onlineTargets,
+                prioritizeSyllableSync = prioritizeSyllable,
+                isrc = isrc,
+                onSourceStarted = { provider -> providerStarted(generation, provider) },
+                onSourceResult = { provider, hit -> providerFinished(generation, provider, hit) },
+                onSourceCancelled = { provider -> providerCancelled(generation, provider) },
+                onSourceError = { provider -> providerFailed(generation, provider) },
+            )
+            if (!isActive || generation != lyricsGeneration) return@launch
+
+            if (result != null && selectedLyricsSource == null) {
+                lyricsProviderResults[result.source] = result
+                val finalBest = pickBestLyricsResult(
+                    ordered = ordered,
+                    prioritizeSyllableSync = prioritizeSyllable,
+                    hasImportedOverride = false,
+                ) ?: result
+                showLyricsResult(finalBest)
+            } else if (selectedLyricsSource?.let(lyricsProviderResults::get) == null && bestReady == null) {
+                _lyrics.value = null
+                _lyricsSource.value = null
+            }
             _lyricsChecked.value = true
+        }
+    }
+
+    fun retryLyrics() {
+        val request = currentLyricsRequest ?: return
+        lyricsRetryNonce += 1
+        lyricsFor = null
+        loadLyrics(
+            videoId = request.videoId,
+            title = request.title,
+            artist = request.artist,
+            durationMs = request.durationMs,
+            album = request.album,
+            localUri = request.localUri,
+            revision = LocalIndexStore.lyricsRevision.value,
+        )
+    }
+
+    private fun pickBestLyricsResult(
+        ordered: List<LyricsSource>,
+        prioritizeSyllableSync: Boolean,
+        hasImportedOverride: Boolean,
+    ): LyricsRepository.Result? {
+        if (hasImportedOverride) {
+            lyricsProviderResults[LyricsSource.LOCAL_FILE]?.let { return it }
+        }
+        var lineSynced: LyricsRepository.Result? = null
+        var plain: LyricsRepository.Result? = null
+        for (source in ordered) {
+            val found = lyricsProviderResults[source] ?: continue
+            if (found.lines.any { it.isWordSynced }) return found
+            if (found.lines.any { it.timeMs > 0L }) {
+                if (!prioritizeSyllableSync) return found
+                if (lineSynced == null) lineSynced = found
+            } else if (plain == null) {
+                plain = found
+            }
+        }
+        return lineSynced ?: plain
+    }
+
+    private fun sourcesThatCanBeat(
+        current: LyricsRepository.Result?,
+        ordered: List<LyricsSource>,
+        prioritizeSyllableSync: Boolean,
+    ): List<LyricsSource> {
+        if (current == null) return ordered
+        val currentIdx = ordered.indexOf(current.source).takeIf { it >= 0 } ?: ordered.size
+        val currentWord = current.lines.any { it.isWordSynced }
+        val currentSynced = current.lines.any { it.timeMs > 0L }
+        return when {
+            currentWord -> ordered.take(currentIdx)
+            !currentSynced -> ordered.filter { it != current.source }
+            prioritizeSyllableSync -> ordered.filter { it != current.source }
+            else -> ordered.take(currentIdx)
         }
     }
 
@@ -429,7 +601,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Apply it as soon as the already-running automatic attempt completes.
                 selectedLyricsSource = source
             }
-            LyricsProviderState.NOT_FETCHED, null -> {
+            LyricsProviderState.NOT_FETCHED, LyricsProviderState.ERROR, null -> {
+                if (!OnlineLyricsCache.isOnlineSource(source)) return
                 selectedLyricsSource = source
                 fetchLyricsProvider(request, lyricsGeneration, source)
             }
@@ -442,6 +615,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         generation: Long,
         source: LyricsSource,
     ) {
+        if (!OnlineLyricsCache.isOnlineSource(source)) return
+        if (!OnlineLyricsCache.canLookup(request.title, request.artist) || request.durationMs <= 0L) {
+            if (selectedLyricsSource == source) selectedLyricsSource = null
+            _lyricsProviderStates.update { it + (source to LyricsProviderState.NOT_FOUND) }
+            return
+        }
         if (manualLyricsJobs[source]?.isActive == true) return
         manualLyricsJobs[source] = viewModelScope.launch {
             LyricsRepository.lyrics(
@@ -453,11 +632,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 sources = setOf(source),
                 order = listOf(source),
                 prioritizeSyllableSync = false,
+                isrc = request.isrc,
                 onSourceStarted = { provider -> providerStarted(generation, provider) },
                 onSourceResult = { provider, result ->
                     providerFinished(generation, provider, result)
                 },
                 onSourceCancelled = { provider -> providerCancelled(generation, provider) },
+                onSourceError = { provider -> providerFailed(generation, provider) },
             )
         }
     }
@@ -475,11 +656,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (generation != lyricsGeneration) return
         if (result == null) {
             _lyricsProviderStates.update { it + (source to LyricsProviderState.NOT_FOUND) }
+            if (selectedLyricsSource == source) selectedLyricsSource = null
             return
         }
         lyricsProviderResults[source] = result
         _lyricsProviderStates.update { it + (source to LyricsProviderState.FOUND) }
+        val request = currentLyricsRequest
+        if (request != null && OnlineLyricsCache.isOnlineSource(result.source)) {
+            viewModelScope.launch(Dispatchers.IO) {
+                OnlineLyricsCache.put(
+                    context = getApplication(),
+                    title = request.title,
+                    artist = request.artist,
+                    durationMs = request.durationMs,
+                    result = result,
+                )
+            }
+        }
         if (selectedLyricsSource == source) showLyricsResult(result)
+    }
+
+    private fun providerFailed(generation: Long, source: LyricsSource) {
+        if (generation != lyricsGeneration) return
+        _lyricsProviderStates.update { it + (source to LyricsProviderState.ERROR) }
+        if (selectedLyricsSource == source) selectedLyricsSource = null
     }
 
     private fun providerCancelled(generation: Long, source: LyricsSource) {
@@ -1617,4 +1817,15 @@ internal fun lyricsLookupKey(
     sources: Set<LyricsSource>,
     order: List<LyricsSource>,
     prioritizeSyllableSync: Boolean,
-): List<Any> = listOf(videoId, sources, order, prioritizeSyllableSync)
+    durationReady: Boolean = true,
+    metadataSignature: String = "",
+    retryNonce: Long = 0L,
+): List<Any> = listOf(
+    videoId,
+    sources,
+    order,
+    prioritizeSyllableSync,
+    durationReady,
+    metadataSignature,
+    retryNonce,
+)

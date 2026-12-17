@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">เบส</string>
     <string name="karaoke_stem_other">เครื่องดนตรี</string>
     <string name="karaoke_device_too_slow">คาราโอเกะต้องใช้โทรศัพท์ประสิทธิภาพสูง เครื่องนี้ยังเร็วไม่พอที่จะใช้งานได้อย่างลื่นไหล</string>
+    <string name="translate_lyrics">แปลเนื้อเพลง</string>
+    <string name="show_original_lyrics">แสดงเนื้อเพลงต้นฉบับ</string>
+    <string name="translating_lyrics_to">กำลังแปลเป็น %1$s…</string>
+    <string name="lyrics_translated_to">แปลเป็น %1$s แล้ว</string>
+    <string name="lyrics_already_in_language">เนื้อเพลงนี้เป็นภาษา %1$s อยู่แล้ว</string>
+    <string name="lyrics_translation_unavailable">ใช้งานการแปลไม่ได้ในขณะนี้</string>
+    <string name="romanize_lyrics">แสดงเนื้อเพลงเป็นอักษรโรมัน</string>
+    <string name="romanizing_lyrics">กำลังแปลงเนื้อเพลงเป็นอักษรโรมัน…</string>
+    <string name="lyrics_romanized">คำอ่านแบบอักษรโรมัน</string>
+    <string name="lyrics_already_romanized">เนื้อเพลงนี้ใช้อักษรละตินอยู่แล้ว</string>
+    <string name="lyrics_romanization_unavailable">ไม่สามารถแปลงเนื้อเพลงนี้เป็นอักษรโรมันได้</string>
+    <string name="lyrics_provider_error">เชื่อมต่อไม่สำเร็จ · แตะเพื่อลองอีกครั้ง</string>
 </resources>

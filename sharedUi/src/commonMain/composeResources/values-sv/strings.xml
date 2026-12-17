@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">Bas</string>
     <string name="karaoke_stem_other">Instrument</string>
     <string name="karaoke_device_too_slow">Karaoke kräver en högpresterande telefon. Den här är inte snabb nog för att köra det smidigt.</string>
+    <string name="translate_lyrics">Översätt låttext</string>
+    <string name="show_original_lyrics">Visa ursprunglig låttext</string>
+    <string name="translating_lyrics_to">Översätter till %1$s…</string>
+    <string name="lyrics_translated_to">Översatt till %1$s</string>
+    <string name="lyrics_already_in_language">Den här låttexten är redan på %1$s</string>
+    <string name="lyrics_translation_unavailable">Översättning är inte tillgänglig just nu</string>
+    <string name="romanize_lyrics">Romanisera låttext</string>
+    <string name="romanizing_lyrics">Romaniserar låttext…</string>
+    <string name="lyrics_romanized">Romaniserat uttal</string>
+    <string name="lyrics_already_romanized">Den här låttexten använder redan latinska tecken</string>
+    <string name="lyrics_romanization_unavailable">Romanisering är inte tillgänglig för den här låttexten</string>
+    <string name="lyrics_provider_error">Anslutningen misslyckades · Tryck för att försöka igen</string>
 </resources>

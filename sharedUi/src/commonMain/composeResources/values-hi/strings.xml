@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">बेस</string>
     <string name="karaoke_stem_other">वाद्य</string>
     <string name="karaoke_device_too_slow">कराओके के लिए हाई-परफ़ॉर्मेंस फ़ोन चाहिए। यह फ़ोन इसे आसानी से चलाने के लिए काफ़ी तेज़ नहीं है।</string>
+    <string name="translate_lyrics">लिरिक्स का अनुवाद करें</string>
+    <string name="show_original_lyrics">मूल लिरिक्स दिखाएँ</string>
+    <string name="translating_lyrics_to">%1$s में अनुवाद हो रहा है…</string>
+    <string name="lyrics_translated_to">%1$s में अनुवादित</string>
+    <string name="lyrics_already_in_language">ये लिरिक्स पहले से %1$s में हैं</string>
+    <string name="lyrics_translation_unavailable">अनुवाद अभी उपलब्ध नहीं है</string>
+    <string name="romanize_lyrics">लिरिक्स रोमन में दिखाएँ</string>
+    <string name="romanizing_lyrics">लिरिक्स रोमन में बदले जा रहे हैं…</string>
+    <string name="lyrics_romanized">रोमन उच्चारण</string>
+    <string name="lyrics_already_romanized">ये लिरिक्स पहले से लैटिन अक्षरों में हैं</string>
+    <string name="lyrics_romanization_unavailable">इन लिरिक्स के लिए रोमन रूप उपलब्ध नहीं है</string>
+    <string name="lyrics_provider_error">कनेक्शन विफल रहा · पुनः प्रयास के लिए टैप करें</string>
 </resources>

@@ -101,6 +101,12 @@ import dev.heyshaquib.melodrift.data.lyrics.EmbeddedLyrics
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricsRepository
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
+import dev.heyshaquib.melodrift.data.lyrics.OnlineLyricsCache
+import dev.heyshaquib.melodrift.data.model.durationMillis
+import dev.heyshaquib.melodrift.data.scrobbling.LibreFM
+import dev.heyshaquib.melodrift.data.scrobbling.ListenBrainzManager
+import dev.heyshaquib.melodrift.data.scrobbling.ScrobbleManager
+import dev.heyshaquib.melodrift.data.scrobbling.ScrobbleRetry
 import dev.heyshaquib.melodrift.data.model.NOTIFICATION_ART_PX
 import dev.heyshaquib.melodrift.data.model.PlaybackSourceType
 import dev.heyshaquib.melodrift.data.model.QueueEntryIdentity
@@ -633,8 +639,17 @@ class PlaybackService : MediaLibraryService() {
     private var serviceLyrics: List<LyricLine>? = null
     /** The song [serviceLyrics] belong to: the previous track's lines never time against the next one. */
     private var serviceLyricsFor: String? = null
+    private var serviceLyricsPendingDuration = false
     private var lastPublishedSubtitle: String? = null
     private var lyricsTickerJob: Job? = null
+
+    private var scrobbleManager: ScrobbleManager? = null
+    private var listenBrainzSong: Song? = null
+    private var listenBrainzStartMs: Long = 0L
+    private var listenBrainzDurationMs: Long? = null
+    private var listenBrainzAccumulatedPlayMs: Long = 0L
+    private var listenBrainzLastResumeElapsedMs: Long = 0L
+    private var listenBrainzSubmittedStartMs: Long = 0L
 
     /**
      * Everything the service books against the player it is currently on.
@@ -692,6 +707,32 @@ class PlaybackService : MediaLibraryService() {
             // ticks, and an unclosed one across a pause is an afternoon on the
             // lock screen arriving as an afternoon of listening.
             if (!isPlaying) ListeningRecorder.onStopped()
+
+            val currentSong = exoPlayer.currentMediaItem?.toSong()
+            val currentDurationMs = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+            scrobbleManager?.onPlayerStateChanged(isPlaying, currentSong, currentDurationMs)
+            if (isPlaying && currentSong != null) {
+                if (listenBrainzSong?.videoId != currentSong.videoId || listenBrainzStartMs == 0L) {
+                    listenBrainzSong = currentSong
+                    listenBrainzStartMs = System.currentTimeMillis()
+                    listenBrainzDurationMs = currentDurationMs
+                    listenBrainzAccumulatedPlayMs = 0L
+                    listenBrainzLastResumeElapsedMs = SystemClock.elapsedRealtime()
+                    listenBrainzSubmittedStartMs = 0L
+                } else {
+                    if (listenBrainzDurationMs == null) listenBrainzDurationMs = currentDurationMs
+                    if (listenBrainzLastResumeElapsedMs == 0L) {
+                        listenBrainzLastResumeElapsedMs = SystemClock.elapsedRealtime()
+                    }
+                }
+                submitListenBrainzPlayingNow(
+                    song = currentSong,
+                    positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                    durationMs = currentDurationMs,
+                )
+            } else {
+                pauseListenBrainzProgress()
+            }
 
             if (isPlaying) {
                 startLyricsTicker()
@@ -774,8 +815,6 @@ class PlaybackService : MediaLibraryService() {
             autoplayLoadJob = null
             autoplaySeed = null
             loadAutoplayForCurrentTrack()
-            loadLyricsForCurrentTrack()
-            if (exoPlayer.isPlaying) startLyricsTicker()
             refreshCustomLayouts()
         }
 
@@ -799,9 +838,28 @@ class PlaybackService : MediaLibraryService() {
         // pause on — the queue simply runs out and the timer is spent.
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_IDLE) crossfade?.cancelAutoMixVisual()
+            if (state == Player.STATE_READY) {
+                val readySong = player?.currentMediaItem?.toSong()
+                val readyDuration = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0L }
+                if (readyDuration != null && listenBrainzSong?.videoId == readySong?.videoId && listenBrainzDurationMs == null) {
+                    listenBrainzDurationMs = readyDuration
+                }
+                scrobbleManager?.onDurationKnown(readySong, readyDuration)
+                if (serviceLyricsPendingDuration) {
+                    serviceLyricsPendingDuration = false
+                    loadLyricsForCurrentTrack()
+                }
+            }
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             if (state == Player.STATE_ENDED) {
+                pauseListenBrainzProgress()
+                submitListenBrainzIfEligible(endedNaturally = true, targetScope = scope)
+                listenBrainzSong = null
+                listenBrainzStartMs = 0L
+                listenBrainzDurationMs = null
+                listenBrainzAccumulatedPlayMs = 0L
+                listenBrainzLastResumeElapsedMs = 0L
                 ListeningRecorder.onTrackTransition(previousEnded = true)
                 SleepTimer.cancel()
                 lastPositionSeconds = 0
@@ -1282,21 +1340,10 @@ class PlaybackService : MediaLibraryService() {
      * [LOOP_MIX_LYRICS_TIMEOUT_MS]: the mask stands in for whatever doesn't come.
      */
     private suspend fun loopMixLyrics(item: MediaItem, durationMs: Long): List<LyricLine>? {
-        if (!AppSettings.syncedLyrics.value) return null
+        if (!AppSettings.syncedLyrics.value || durationMs <= 0L) return null
         val song = item.toSong()
         return kotlinx.coroutines.withTimeoutOrNull(LOOP_MIX_LYRICS_TIMEOUT_MS) {
-            // Only timed lines say when a loop is sung; the file's plain words can't.
-            song.localUri?.let { EmbeddedLyrics.forUri(this@PlaybackService, it) }
-                ?.takeIf(EmbeddedLyrics::isSynced)
-                ?: LyricsRepository.lyrics(
-                    videoId = song.videoId,
-                    title = song.title,
-                    artist = song.artist,
-                    durationMs = durationMs,
-                    album = song.albumName,
-                    sources = AppSettings.lyricsSources.value,
-                    order = AppSettings.lyricsSourceOrder.value,
-                )?.lines
+            resolveServiceSyncedLyrics(song = song, durationMs = durationMs)
         }
     }
 
@@ -2594,6 +2641,35 @@ class PlaybackService : MediaLibraryService() {
         // never counted.
         ListeningRecorder.onTrackTransition(previousEnded = previousEnded)
         ListeningRecorder.onStopped()
+
+        scrobbleManager?.onSongStop()
+        pauseListenBrainzProgress()
+        submitListenBrainzIfEligible(endedNaturally = previousEnded, targetScope = scope)
+
+        val newSong = mediaItem?.toSong()
+        val durationMs = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+        val activeNow = exoPlayer.isPlaying || alreadyAudible
+        if (activeNow && newSong != null) {
+            scrobbleManager?.onSongStart(newSong, durationMs)
+            listenBrainzSong = newSong
+            listenBrainzStartMs = System.currentTimeMillis()
+            listenBrainzDurationMs = durationMs
+            listenBrainzAccumulatedPlayMs = 0L
+            listenBrainzLastResumeElapsedMs = SystemClock.elapsedRealtime()
+            listenBrainzSubmittedStartMs = 0L
+            submitListenBrainzPlayingNow(
+                song = newSong,
+                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                durationMs = durationMs,
+            )
+        } else {
+            listenBrainzSong = newSong
+            listenBrainzStartMs = 0L
+            listenBrainzDurationMs = durationMs
+            listenBrainzAccumulatedPlayMs = 0L
+            listenBrainzLastResumeElapsedMs = 0L
+            listenBrainzSubmittedStartMs = 0L
+        }
 
         NerdStats.current.value = null
 
@@ -3911,13 +3987,81 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.lyricsSourceOrder,
                 AppSettings.prioritizeSyllableSync,
             ).collect {
+                crossfade?.invalidateLyrics()
                 loadLyricsForCurrentTrack()
             }
         }
         scope.launch {
             LocalIndexStore.lyricsRevision.drop(1).collect {
+                crossfade?.invalidateLyrics()
                 loadLyricsForCurrentTrack()
                 updateLyricSubtitle()
+            }
+        }
+        scope.launch {
+            combine<Any, LibrefmScrobbleSnapshot>(
+                listOf(
+                    AppSettings.librefmEnabled,
+                    AppSettings.librefmScrobbleEnabled,
+                    AppSettings.librefmNowPlaying,
+                    AppSettings.librefmPrimaryArtistOnly,
+                    AppSettings.librefmSessionKey,
+                    AppSettings.librefmEndpoint,
+                    AppSettings.scrobbleMinDuration,
+                    AppSettings.scrobbleDelayPercent,
+                    AppSettings.scrobbleDelaySeconds,
+                ),
+            ) { values ->
+                LibrefmScrobbleSnapshot(
+                    librefmEnabled = values[0] as Boolean,
+                    scrobbleEnabled = values[1] as Boolean,
+                    nowPlaying = values[2] as Boolean,
+                    primaryArtistOnly = values[3] as Boolean,
+                    sessionKey = values[4] as String,
+                    endpoint = values[5] as String,
+                    minDuration = values[6] as Int,
+                    delayPercent = values[7] as Float,
+                    delaySeconds = values[8] as Int,
+                )
+            }.collectLatest { snapshot ->
+                val shouldEnable = AppSettings.scrobblingAvailable &&
+                    snapshot.librefmEnabled &&
+                    snapshot.scrobbleEnabled &&
+                    snapshot.sessionKey.isNotBlank()
+
+                if (!shouldEnable) {
+                    scrobbleManager?.destroy()
+                    scrobbleManager = null
+                    return@collectLatest
+                }
+
+                runCatching {
+                    LibreFM.configure(
+                        endpoint = snapshot.endpoint.ifBlank { LibreFM.DEFAULT_API_ENDPOINT },
+                        apiKey = AppSettings.librefmApiKey.value.ifBlank { LibreFM.DEFAULT_CLIENT_KEY },
+                        secret = AppSettings.librefmSecret.value.ifBlank { LibreFM.DEFAULT_CLIENT_SECRET },
+                        sessionKey = snapshot.sessionKey,
+                    )
+                }
+                val manager = scrobbleManager ?: ScrobbleManager(scope).also {
+                    scrobbleManager = it
+                }
+                manager.minSongDuration = snapshot.minDuration
+                manager.scrobbleDelayPercent = snapshot.delayPercent
+                manager.scrobbleDelaySeconds = snapshot.delaySeconds
+                manager.useNowPlaying = snapshot.nowPlaying
+                manager.usePrimaryArtistOnly = snapshot.primaryArtistOnly
+
+                player?.let { exoPlayer ->
+                    if (exoPlayer.isPlaying) {
+                        manager.onPlayerStateChanged(
+                            isPlaying = true,
+                            song = exoPlayer.currentMediaItem?.toSong(),
+                            durationMs = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L },
+                        )
+                    }
+                }
+                ScrobbleRetry.flushAsync()
             }
         }
         scope.launch {
@@ -4106,6 +4250,19 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob = null
         serviceLyrics = null
         serviceLyricsFor = null
+        serviceLyricsPendingDuration = false
+        pauseListenBrainzProgress()
+        submitListenBrainzIfEligible(
+            endedNaturally = false,
+            targetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
+        scrobbleManager?.destroy()
+        scrobbleManager = null
+        listenBrainzSong = null
+        listenBrainzStartMs = 0L
+        listenBrainzDurationMs = null
+        listenBrainzAccumulatedPlayMs = 0L
+        listenBrainzLastResumeElapsedMs = 0L
         trackAnalyzer.release()
         karaokeMasks.stop()
         ListeningRecorder.resetSession()
@@ -4134,6 +4291,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun loadLyricsForCurrentTrack() {
         val currentSong = player?.currentMediaItem?.toSong() ?: run {
+            serviceLyricsPendingDuration = false
             serviceLyrics = null
             serviceLyricsFor = null
             stopLyricsTicker()
@@ -4141,31 +4299,162 @@ class PlaybackService : MediaLibraryService() {
         }
 
         if (!AppSettings.syncedLyrics.value) {
+            serviceLyricsPendingDuration = false
             serviceLyrics = null
             serviceLyricsFor = null
             stopLyricsTicker()
             return
         }
 
+        val initialDurationMs = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0L }
+            ?: currentSong.durationMillis()
+        serviceLyricsPendingDuration = false
         serviceLyricsJob?.cancel()
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
-            val localUri = currentSong.localUri
-            val localPathHint = LocalIndexStore.track(currentSong.videoId)?.localPath
-            val options = localUri?.let {
-                EmbeddedLyrics.resolveLocalOptions(this@PlaybackService, it, localPathHint)
-            }
-            val lines = options?.best(
-                allowed = AppSettings.lyricsSources.value,
-                order = AppSettings.lyricsSourceOrder.value,
-                prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
-            )?.lines?.takeIf(EmbeddedLyrics::isSynced)
+            val lines = resolveServiceSyncedLyrics(
+                song = currentSong,
+                durationMs = initialDurationMs,
+                onProvisional = { provisional ->
+                    withContext(Dispatchers.Main) {
+                        if (!isActive || player?.currentMediaItem?.mediaId != currentSong.videoId) {
+                            return@withContext
+                        }
+                        serviceLyrics = provisional
+                        serviceLyricsFor = currentSong.videoId
+                        updateLyricSubtitle()
+                    }
+                },
+                onWaitingForDuration = {
+                    withContext(Dispatchers.Main) {
+                        if (isActive && player?.currentMediaItem?.mediaId == currentSong.videoId) {
+                            serviceLyricsPendingDuration = true
+                        }
+                    }
+                },
+            )
             withContext(Dispatchers.Main) {
+                if (!isActive || player?.currentMediaItem?.mediaId != currentSong.videoId) {
+                    return@withContext
+                }
                 serviceLyrics = lines
                 serviceLyricsFor = currentSong.videoId
                 // Paused too: a track chosen while paused shows its own first line now, not on Play.
                 updateLyricSubtitle()
             }
         }
+    }
+
+    private suspend fun resolveServiceSyncedLyrics(
+        song: Song,
+        durationMs: Long,
+        onProvisional: (suspend (List<LyricLine>) -> Unit)? = null,
+        onWaitingForDuration: (suspend () -> Unit)? = null,
+    ): List<LyricLine>? {
+        val allowed = AppSettings.lyricsSources.value
+        val ordered = (AppSettings.lyricsSourceOrder.value + LyricsSource.offered)
+            .distinct()
+            .filter { it in allowed && it != LyricsSource.GENIUS }
+        if (ordered.isEmpty()) return null
+        val prioritizeSyllable = AppSettings.prioritizeSyllableSync.value
+
+        val localUri = song.localUri
+        val trackKey = localUri?.ifBlank { song.videoId } ?: song.videoId
+        val localPathHint = LocalIndexStore.track(trackKey)?.localPath
+            ?: LocalIndexStore.track(song.videoId)?.localPath
+        val localOptions = localUri?.let {
+            EmbeddedLyrics.resolveLocalOptions(this@PlaybackService, it, localPathHint)
+        }
+        if (localOptions?.imported != null && LyricsSource.LOCAL_FILE in allowed) {
+            return localOptions.imported.lines.takeIf(EmbeddedLyrics::isSynced)
+        }
+
+        val cachedOnline = if (durationMs > 0L) {
+            OnlineLyricsCache.cachedResults(
+                context = this@PlaybackService,
+                title = song.title,
+                artist = song.artist,
+                durationMs = durationMs,
+                allowed = ordered.toSet(),
+            )
+        } else {
+            emptyMap()
+        }
+
+        val readyResults = LinkedHashMap<LyricsSource, LyricsRepository.Result>()
+        for (source in ordered) {
+            val hit = if (!OnlineLyricsCache.isOnlineSource(source)) {
+                localOptions?.forSource(source)?.let { LyricsRepository.Result(source, it.lines) }
+            } else {
+                cachedOnline[source]
+            }
+            if (hit != null && EmbeddedLyrics.isSynced(hit.lines)) {
+                readyResults[source] = hit
+            }
+        }
+
+        fun bestSyncedIn(map: Map<LyricsSource, LyricsRepository.Result>): LyricsRepository.Result? {
+            var lineSynced: LyricsRepository.Result? = null
+            for (source in ordered) {
+                val found = map[source] ?: continue
+                if (!prioritizeSyllable || found.lines.any { it.isWordSynced }) return found
+                if (lineSynced == null) lineSynced = found
+            }
+            return lineSynced
+        }
+
+        val bestReady = bestSyncedIn(readyResults)
+        if (bestReady != null) {
+            onProvisional?.invoke(bestReady.lines)
+        }
+
+        val beatCandidates = if (bestReady == null) {
+            ordered
+        } else {
+            val bestIdx = ordered.indexOf(bestReady.source).takeIf { it >= 0 } ?: ordered.size
+            val bestWord = bestReady.lines.any { it.isWordSynced }
+            if (prioritizeSyllable && !bestWord) {
+                ordered.filter { it != bestReady.source }
+            } else {
+                ordered.take(bestIdx)
+            }
+        }.filter { OnlineLyricsCache.isOnlineSource(it) && it !in cachedOnline }
+
+        if (beatCandidates.isEmpty()) return bestReady?.lines
+        if (!OnlineLyricsCache.canLookup(song.title, song.artist)) return bestReady?.lines
+        if (durationMs <= 0L) {
+            if (bestReady == null) onWaitingForDuration?.invoke()
+            return bestReady?.lines
+        }
+
+        val isrc = localUri?.let {
+            EmbeddedLyrics.readIsrc(this@PlaybackService, it)
+        }
+        val fetched = LyricsRepository.lyrics(
+            videoId = song.videoId,
+            title = song.title,
+            artist = song.artist,
+            durationMs = durationMs,
+            album = song.albumName,
+            sources = beatCandidates.toSet(),
+            order = beatCandidates,
+            prioritizeSyllableSync = prioritizeSyllable,
+            isrc = isrc,
+            onSourceResult = { _, hit ->
+                if (hit != null && OnlineLyricsCache.isOnlineSource(hit.source)) {
+                    OnlineLyricsCache.put(
+                        context = this@PlaybackService,
+                        title = song.title,
+                        artist = song.artist,
+                        durationMs = durationMs,
+                        result = hit,
+                    )
+                }
+            },
+        )
+        if (fetched != null && EmbeddedLyrics.isSynced(fetched.lines)) {
+            readyResults[fetched.source] = fetched
+        }
+        return bestSyncedIn(readyResults)?.lines
     }
 
     private fun startLyricsTicker() {
@@ -5461,6 +5750,82 @@ class PlaybackService : MediaLibraryService() {
                     .build(),
             )
             .build()
+
+    private fun pauseListenBrainzProgress() {
+        val started = listenBrainzLastResumeElapsedMs
+        if (started > 0L) {
+            listenBrainzAccumulatedPlayMs += (SystemClock.elapsedRealtime() - started).coerceAtLeast(0L)
+            listenBrainzLastResumeElapsedMs = 0L
+        }
+    }
+
+    private fun submitListenBrainzPlayingNow(song: Song, positionMs: Long, durationMs: Long?) {
+        val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
+        val lbToken = AppSettings.listenBrainzToken.value
+        if (!lbEnabled || lbToken.isBlank()) return
+        if (!ListenBrainzManager.isScrobbleableTrack(song.title, song.artist)) return
+        val primaryOnly = AppSettings.listenBrainzPrimaryArtistOnly.value
+        scope.launch {
+            ListenBrainzManager.submitPlayingNow(lbToken, song, positionMs, durationMs, primaryOnly)
+        }
+    }
+
+    private fun submitListenBrainzIfEligible(
+        endedNaturally: Boolean,
+        targetScope: CoroutineScope,
+    ) {
+        val song = listenBrainzSong ?: return
+        val startMs = listenBrainzStartMs
+        if (startMs <= 0L || listenBrainzSubmittedStartMs == startMs) return
+        val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
+        val lbToken = AppSettings.listenBrainzToken.value
+        if (!lbEnabled || lbToken.isBlank()) return
+        if (!ListenBrainzManager.isScrobbleableTrack(song.title, song.artist)) return
+
+        val resolvedDurationMs = listenBrainzDurationMs?.takeIf { it > 0L } ?: song.durationMillis()
+        val minDurationMs = AppSettings.scrobbleMinDuration.value * 1000L
+        if (resolvedDurationMs in 1L..minDurationMs) return
+
+        val playedMs = listenBrainzAccumulatedPlayMs
+        val thresholdMs = if (resolvedDurationMs > 0L) {
+            minOf(resolvedDurationMs / 2L, 240_000L)
+        } else {
+            240_000L
+        }
+        val eligible = if (endedNaturally) {
+            val naturalFloorMs = if (resolvedDurationMs > 0L) minOf(10_000L, resolvedDurationMs / 2L) else 10_000L
+            playedMs >= naturalFloorMs
+        } else {
+            playedMs >= thresholdMs
+        }
+        if (!eligible) return
+
+        listenBrainzSubmittedStartMs = startMs
+        val endMs = System.currentTimeMillis()
+        val durationForSubmit = resolvedDurationMs.takeIf { it > 0L }
+        val primaryOnly = AppSettings.listenBrainzPrimaryArtistOnly.value
+        targetScope.launch {
+            ScrobbleRetry.submitListenBrainz(
+                song = song,
+                startMs = startMs,
+                endMs = endMs,
+                durationMs = durationForSubmit,
+                primaryArtistOnly = primaryOnly,
+            )
+        }
+    }
+
+    private data class LibrefmScrobbleSnapshot(
+        val librefmEnabled: Boolean,
+        val scrobbleEnabled: Boolean,
+        val nowPlaying: Boolean,
+        val primaryArtistOnly: Boolean,
+        val sessionKey: String,
+        val endpoint: String,
+        val minDuration: Int,
+        val delayPercent: Float,
+        val delaySeconds: Int,
+    )
 
     private companion object {
         /** How often Karaoke's masks hear the playhead and its button its status. */

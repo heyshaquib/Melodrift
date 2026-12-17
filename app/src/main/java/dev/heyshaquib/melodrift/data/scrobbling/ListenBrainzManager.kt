@@ -1,0 +1,168 @@
+package dev.heyshaquib.melodrift.data.scrobbling
+
+import dev.heyshaquib.melodrift.data.DebugLog as Log
+import dev.heyshaquib.melodrift.data.Http
+import dev.heyshaquib.melodrift.data.model.Song
+import dev.heyshaquib.melodrift.data.model.durationMillis
+import dev.heyshaquib.melodrift.data.primaryArtist
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * ListenBrainz submit endpoint (`https://api.listenbrainz.org/1/submit-listens`).
+ *
+ * Returns the raw HTTP status from [submitListen] so [ScrobbleRetry] can
+ * distinguish a rejected token (401/403) from a transient server or network error.
+ */
+object ListenBrainzManager {
+    private const val TAG = "ListenBrainzManager"
+    private const val API_URL = "https://api.listenbrainz.org/1/submit-listens"
+
+    /** No HTTP answer at all: connection refused, timeout, DNS failure. */
+    const val HTTP_TRANSPORT_FAILURE = -1
+
+    private const val MIN_LISTEN_TIMESTAMP = 1_033_430_400L
+
+    suspend fun submitPlayingNow(
+        token: String,
+        song: Song?,
+        positionMs: Long,
+        durationMsOverride: Long? = null,
+        primaryArtistOnly: Boolean = false,
+    ): Boolean {
+        if (token.isBlank() || song == null) return false
+        if (!isScrobbleableTrack(song.title, song.artist)) return false
+        val durationMs = durationMsOverride?.takeIf { it > 0L } ?: song.durationMillis()
+        val artist = if (primaryArtistOnly) song.artist.primaryArtist() else song.artist
+        val metadata = trackMetadata(artist, song.title, song.albumName, durationMs, "\"position_ms\":$positionMs,")
+        val bodyJson = "{\"listen_type\":\"playing_now\",\"payload\":[{$metadata}]}"
+        return post(token, bodyJson, "playing_now") in 200..299
+    }
+
+    suspend fun submitFinished(
+        token: String,
+        song: Song?,
+        startMs: Long,
+        endMs: Long,
+        durationMsOverride: Long? = null,
+        primaryArtistOnly: Boolean = false,
+    ): Boolean {
+        if (token.isBlank() || song == null) return false
+        if (!isScrobbleableTrack(song.title, song.artist)) return false
+        val durationMs = durationMsOverride?.takeIf { it > 0L } ?: song.durationMillis()
+        val artist = if (primaryArtistOnly) song.artist.primaryArtist() else song.artist
+        return submitListen(
+            token = token,
+            artist = artist,
+            track = song.title,
+            album = song.albumName,
+            durationSeconds = durationMs.takeIf { it > 0 }?.div(1000)?.toInt(),
+            startMs = startMs,
+            endMs = endMs,
+            listenedAtSeconds = startMs / 1000L,
+        ) in 200..299
+    }
+
+    suspend fun submitListen(
+        token: String,
+        artist: String,
+        track: String,
+        album: String?,
+        durationSeconds: Int?,
+        startMs: Long,
+        endMs: Long,
+        listenedAtSeconds: Long,
+    ): Int {
+        if (token.isBlank()) return 401
+        val durationMs = (durationSeconds ?: 0).coerceAtLeast(0) * 1000L
+        var listenedAt = listenedAtSeconds
+        if (listenedAt < MIN_LISTEN_TIMESTAMP) {
+            listenedAt = System.currentTimeMillis() / 1000L
+        }
+        val metadata = trackMetadata(
+            artist = artist,
+            track = track,
+            album = album,
+            durationMs = durationMs,
+            extra = "\"start_ms\":$startMs,\"end_ms\":$endMs,",
+        )
+        val bodyJson = "{\"listen_type\":\"single\",\"payload\":[{\"listened_at\":$listenedAt,$metadata}]}"
+        return post(token, bodyJson, "finished")
+    }
+
+    internal fun isScrobbleableTrack(title: String, artist: String): Boolean =
+        !isPlaceholderTag(title) && !isPlaceholderTag(artist)
+
+    private fun isPlaceholderTag(value: String): Boolean {
+        val trimmed = value.trim()
+        return trimmed.isEmpty() ||
+            trimmed.equals("Unknown Artist", ignoreCase = true) ||
+            trimmed.equals("<unknown>", ignoreCase = true) ||
+            trimmed.equals("Unknown", ignoreCase = true)
+    }
+
+    private fun trackMetadata(
+        artist: String,
+        track: String,
+        album: String?,
+        durationMs: Long,
+        extra: String,
+    ): String {
+        val durationPart = if (durationMs > 0) "\"duration_ms\":$durationMs," else ""
+        val releasePart = album
+            ?.takeIf { it.isNotBlank() }
+            ?.let { "\"release_name\":\"${escapeJson(it)}\"," }
+            .orEmpty()
+        return "\"track_metadata\":{\"artist_name\":\"${escapeJson(artist)}\"," +
+            "\"track_name\":\"${escapeJson(track)}\",$releasePart\"additional_info\":{" +
+            "$durationPart$extra\"submission_client\":\"Melodrift\"}}"
+    }
+
+    private suspend fun post(
+        token: String,
+        bodyJson: String,
+        label: String,
+    ): Int = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "$label: $bodyJson")
+            val body = bodyJson.toRequestBody("application/json".toMediaType())
+            val request = Request.Builder()
+                .url(API_URL)
+                .post(body)
+                .addHeader("Content-Type", "application/json")
+                .addHeader("Authorization", "Token $token")
+                .build()
+
+            Http.client.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    Log.d(TAG, "$label submitted")
+                } else {
+                    val bodyText = try { resp.body.string() } catch (_: Exception) { "" }
+                    Log.w(TAG, "$label submit failed: ${resp.code} - $bodyText")
+                }
+                resp.code
+            }
+        } catch (ex: Exception) {
+            Log.e(TAG, "$label submit failed", ex)
+            HTTP_TRANSPORT_FAILURE
+        }
+    }
+
+    internal fun escapeJson(s: String): String = buildString {
+        for (c in s) {
+            when (c) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
+            }
+        }
+    }
+}

@@ -82,6 +82,9 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
+import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
+import dev.heyshaquib.melodrift.data.lyrics.LyricsTranslation
+import dev.heyshaquib.melodrift.data.lyrics.OnlineLyricsCache
 import dev.heyshaquib.melodrift.data.lyrics.translationLanguageName
 import dev.heyshaquib.melodrift.data.profile.LocalProfile
 import dev.heyshaquib.melodrift.data.profile.ProfileSnapshot
@@ -197,6 +200,13 @@ fun SettingsScreen(
     onAppLanguage: () -> Unit,
     /** Opens the dedicated About & Licenses sub-page. */
     onOpenAbout: () -> Unit = {},
+    /** Opens the lyrics source chooser and priority order sheet. */
+    onLyricsSources: () -> Unit = {},
+    /** Opens the target translation language picker. */
+    onTranslationLanguage: () -> Unit = {},
+    onOpenLibrefmLogin: () -> Unit = {},
+    onOpenLibrefmEndpoint: () -> Unit = {},
+    onOpenListenBrainzLogin: () -> Unit = {},
     /**
      * Asks before [mode] is turned on: it hands volume to the DAC at full
      * scale. Shown in the app's frosted alert, which needs the app's blur.
@@ -253,7 +263,23 @@ fun SettingsScreen(
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
+    val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
+    val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
+    val librefmEnabled by AppSettings.librefmEnabled.collectAsStateWithLifecycle()
+    val librefmUsername by AppSettings.librefmUsername.collectAsStateWithLifecycle()
+    val librefmSessionKey by AppSettings.librefmSessionKey.collectAsStateWithLifecycle()
+    val librefmEndpoint by AppSettings.librefmEndpoint.collectAsStateWithLifecycle()
+    val librefmScrobbleEnabled by AppSettings.librefmScrobbleEnabled.collectAsStateWithLifecycle()
+    val librefmNowPlayingEnabled by AppSettings.librefmNowPlaying.collectAsStateWithLifecycle()
+    val librefmPrimaryArtistOnly by AppSettings.librefmPrimaryArtistOnly.collectAsStateWithLifecycle()
+    val scrobbleMinDuration by AppSettings.scrobbleMinDuration.collectAsStateWithLifecycle()
+    val scrobbleDelayPercent by AppSettings.scrobbleDelayPercent.collectAsStateWithLifecycle()
+    val scrobbleDelaySeconds by AppSettings.scrobbleDelaySeconds.collectAsStateWithLifecycle()
+    val listenBrainzEnabled by AppSettings.listenBrainzEnabled.collectAsStateWithLifecycle()
+    val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
+    val listenBrainzPrimaryArtistOnly by AppSettings.listenBrainzPrimaryArtistOnly.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val accentColor by AppSettings.accentColor.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -921,8 +947,199 @@ fun SettingsScreen(
             }
         }
 
-            // Local-only: hide online content preferences category rows
-            if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+        if (shows(SettingsCategory.SCROBBLING)) {
+            SearchableSettingsGroup(
+                search = search,
+                header = stringResource(R.string.scrobbling),
+                footer = stringResource(R.string.scrobbling_footer),
+            ) {
+                val listenBrainzTitle = stringResource(R.string.listenbrainz)
+                row(listenBrainzTitle, "listenbrainz", "scrobble", "scrobbling", "token") {
+                    SettingsRow(
+                        icon = SfIcons.Cloud,
+                        title = listenBrainzTitle,
+                        subtitle = if (listenBrainzEnabled && listenBrainzToken.isNotBlank()) {
+                            stringResource(R.string.connected)
+                        } else {
+                            stringResource(R.string.enter_token_to_enable)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = listenBrainzEnabled,
+                                onCheckedChange = { checked ->
+                                    if (checked && listenBrainzToken.isBlank()) {
+                                        onOpenListenBrainzLogin()
+                                    } else {
+                                        AppSettings.setListenBrainzEnabled(checked)
+                                    }
+                                },
+                            )
+                        },
+                        onClick = onOpenListenBrainzLogin,
+                    )
+                }
+                if (listenBrainzEnabled && listenBrainzToken.isNotBlank()) {
+                    val lbPrimaryArtistTitle = stringResource(R.string.scrobble_primary_artist_only)
+                    row(lbPrimaryArtistTitle, "listenbrainz", "primary artist") {
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = lbPrimaryArtistTitle,
+                            subtitle = stringResource(R.string.scrobble_primary_artist_only_subtitle),
+                            trailing = {
+                                IosSwitch(
+                                    checked = listenBrainzPrimaryArtistOnly,
+                                    onCheckedChange = AppSettings::setListenBrainzPrimaryArtistOnly,
+                                )
+                            },
+                            onClick = { AppSettings.setListenBrainzPrimaryArtistOnly(!listenBrainzPrimaryArtistOnly) },
+                        )
+                    }
+                }
+                val librefmTitle = stringResource(R.string.librefm)
+                row(librefmTitle, "libre.fm", "librefm", "gnu fm", "scrobble", "scrobbling") {
+                    SettingsRow(
+                        icon = SfIcons.History,
+                        title = librefmTitle,
+                        subtitle = if (librefmSessionKey.isNotBlank()) {
+                            stringResource(R.string.signed_in_as, librefmUsername)
+                        } else {
+                            stringResource(R.string.tap_to_sign_in)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = librefmEnabled,
+                                onCheckedChange = { checked ->
+                                    if (checked && librefmSessionKey.isBlank()) {
+                                        onOpenLibrefmLogin()
+                                    } else {
+                                        AppSettings.setLibrefmEnabled(checked)
+                                    }
+                                },
+                            )
+                        },
+                        onClick = {
+                            if (librefmSessionKey.isNotBlank()) {
+                                AppSettings.setLibrefmSessionKey("")
+                                AppSettings.setLibrefmUsername("")
+                                AppSettings.setLibrefmEnabled(false)
+                                AppSettings.setLibrefmScrobbleEnabled(false)
+                                AppSettings.setLibrefmNowPlaying(false)
+                            } else {
+                                onOpenLibrefmLogin()
+                            }
+                        },
+                    )
+                }
+                if (librefmEnabled && librefmSessionKey.isNotBlank()) {
+                    val scrobbleTracksTitle = stringResource(R.string.scrobble_tracks)
+                    row(scrobbleTracksTitle, "librefm", "libre.fm", "scrobble") {
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = scrobbleTracksTitle,
+                            subtitle = stringResource(R.string.scrobble_tracks_subtitle),
+                            trailing = {
+                                IosSwitch(
+                                    checked = librefmScrobbleEnabled,
+                                    onCheckedChange = AppSettings::setLibrefmScrobbleEnabled,
+                                )
+                            },
+                            onClick = { AppSettings.setLibrefmScrobbleEnabled(!librefmScrobbleEnabled) },
+                        )
+                    }
+                    val librefmPrimaryArtistTitle = stringResource(R.string.scrobble_primary_artist_only)
+                    row(librefmPrimaryArtistTitle, "librefm", "primary artist") {
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = librefmPrimaryArtistTitle,
+                            subtitle = stringResource(R.string.scrobble_primary_artist_only_subtitle),
+                            trailing = {
+                                IosSwitch(
+                                    checked = librefmPrimaryArtistOnly,
+                                    onCheckedChange = AppSettings::setLibrefmPrimaryArtistOnly,
+                                )
+                            },
+                            onClick = { AppSettings.setLibrefmPrimaryArtistOnly(!librefmPrimaryArtistOnly) },
+                        )
+                    }
+                    val nowPlayingTitle = stringResource(R.string.now_playing)
+                    row(nowPlayingTitle, "librefm", "libre.fm", "now playing") {
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = nowPlayingTitle,
+                            subtitle = stringResource(R.string.librefm_now_playing_subtitle),
+                            enabled = librefmScrobbleEnabled,
+                            trailing = {
+                                IosSwitch(
+                                    checked = librefmNowPlayingEnabled,
+                                    enabled = librefmScrobbleEnabled,
+                                    onCheckedChange = AppSettings::setLibrefmNowPlaying,
+                                )
+                            },
+                            onClick = { AppSettings.setLibrefmNowPlaying(!librefmNowPlayingEnabled) },
+                        )
+                    }
+                }
+                val librefmServerTitle = stringResource(R.string.librefm_server)
+                row(librefmServerTitle, "gnu fm", "librefm", "libre.fm", "server", "endpoint") {
+                    SettingsRow(
+                        icon = SfIcons.Dns,
+                        title = librefmServerTitle,
+                        subtitle = librefmEndpoint.ifBlank { stringResource(R.string.librefm_server_default) },
+                        onClick = onOpenLibrefmEndpoint,
+                    )
+                }
+            }
+
+            val librefmActive = librefmEnabled && librefmSessionKey.isNotBlank()
+            val listenBrainzActive = listenBrainzEnabled && listenBrainzToken.isNotBlank()
+            if (librefmActive || listenBrainzActive) {
+                SearchableSettingsGroup(search = search, header = stringResource(R.string.scrobble_timing)) {
+                    val minDurationTitle = stringResource(R.string.min_song_duration)
+                    row(minDurationTitle, "scrobble", "duration", "timing") {
+                        SliderRow(
+                            icon = SfIcons.Tune,
+                            title = minDurationTitle,
+                            subtitle = stringResource(R.string.min_song_duration_subtitle),
+                            value = "${scrobbleMinDuration}s",
+                            sliderValue = scrobbleMinDuration.toFloat(),
+                            onSliderValue = { AppSettings.setScrobbleMinDuration(it.roundToInt()) },
+                            valueRange = 15f..120f,
+                            steps = 20,
+                        )
+                    }
+                    if (librefmActive) {
+                        val scrobbleDelayTitle = stringResource(R.string.scrobble_delay)
+                        row(scrobbleDelayTitle, "scrobble", "delay", "timing", "librefm") {
+                            SliderRow(
+                                icon = SfIcons.Tune,
+                                title = scrobbleDelayTitle,
+                                subtitle = stringResource(R.string.scrobble_delay_subtitle),
+                                value = "${(scrobbleDelayPercent * 100).roundToInt()}%",
+                                sliderValue = scrobbleDelayPercent,
+                                onSliderValue = AppSettings::setScrobbleDelayPercent,
+                                valueRange = 0.1f..1.0f,
+                                steps = 8,
+                            )
+                        }
+                        val maxDelayTitle = stringResource(R.string.max_delay)
+                        row(maxDelayTitle, "scrobble", "max delay", "timing", "librefm") {
+                            SliderRow(
+                                icon = SfIcons.Tune,
+                                title = maxDelayTitle,
+                                subtitle = stringResource(R.string.max_delay_subtitle),
+                                value = "${scrobbleDelaySeconds}s",
+                                sliderValue = scrobbleDelaySeconds.toFloat(),
+                                onSliderValue = { AppSettings.setScrobbleDelaySeconds(it.roundToInt()) },
+                                valueRange = 30f..300f,
+                                steps = 26,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = SfIcons.Thin.Theme, title = themeTitle)
@@ -1185,6 +1402,36 @@ fun SettingsScreen(
                         onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
                     )
                 }
+                val lyricsSourcesTitle = stringResource(R.string.lyrics_sources)
+                val orderedSources = (lyricsSourceOrder + LyricsSource.offered)
+                    .distinct()
+                    .filter { it in lyricsSources }
+                row(lyricsSourcesTitle, "lyrics", "lrclib", "genius", "sources") {
+                    SettingsRow(
+                        icon = SfIcons.Language,
+                        title = lyricsSourcesTitle,
+                        subtitle = orderedSources
+                            .joinToString(", ") { it.label }
+                            .ifEmpty { stringResource(R.string.no_lyrics_sources_enabled) },
+                        onClick = onLyricsSources,
+                    )
+                }
+                val translationLanguageTitle = stringResource(R.string.translation_language)
+                row(translationLanguageTitle, "lyrics", "translate", "translation", "romanize") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Translate,
+                        title = translationLanguageTitle,
+                        subtitle = if (translationLanguage.isBlank()) {
+                            stringResource(R.string.translation_language_subtitle)
+                        } else {
+                            translationLanguageName(
+                                translationLanguage,
+                                AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault(),
+                            )
+                        },
+                        onClick = onTranslationLanguage,
+                    )
+                }
             }
             val customizeHomeTitle = stringResource(R.string.customize_home)
             row(customizeHomeTitle, "home", "shelves", "sections", "layout", "reorder", "order", "hide") {
@@ -1363,10 +1610,39 @@ fun SettingsScreen(
                     title = clearImageCacheTitle,
                     subtitle = stringResource(R.string.clear_image_cache_subtitle),
                     onClick = {
-                        val loader = SingletonImageLoader.get(context)
-                        loader.memoryCache?.clear()
-                        loader.diskCache?.clear()
-                        Toast.makeText(context, context.getString(R.string.image_cache_cleared), Toast.LENGTH_SHORT).show()
+                        backupScope.launch {
+                            val loader = SingletonImageLoader.get(context)
+                            loader.memoryCache?.clear()
+                            withContext(Dispatchers.IO) {
+                                loader.diskCache?.clear()
+                            }
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.image_cache_cleared),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                )
+            }
+            val clearLyricsCacheTitle = stringResource(R.string.clear_lyrics_cache)
+            row(clearLyricsCacheTitle, "cache", "lyrics", "free space") {
+                SettingsRow(
+                    icon = SfIcons.DeleteSweep,
+                    title = clearLyricsCacheTitle,
+                    subtitle = stringResource(R.string.clear_lyrics_cache_subtitle),
+                    onClick = {
+                        backupScope.launch {
+                            withContext(Dispatchers.IO) {
+                                OnlineLyricsCache.clear(context)
+                            }
+                            LyricsTranslation.clearCache()
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.lyrics_cache_cleared),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                     },
                 )
             }
@@ -1651,7 +1927,7 @@ fun SettingsScreen(
         if (searching) SearchableSettingsGroup(search = search) {
             val aboutLicensesTitle = stringResource(R.string.about_and_licenses)
             val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            row(aboutLicensesTitle, "about", "licenses", "credits", "open source", "gpl", "bitchord", "version", "offline") {
+            row(aboutLicensesTitle, "about", "licenses", "credits", "open source", "gpl", "bitchord", "version", "local", "privacy") {
                 SettingsRow(
                     icon = SfIcons.Thin.Info,
                     iconTint = if (dark) Color(0xFFE0E0E0) else Color(0xFF424242),
@@ -2580,6 +2856,7 @@ internal fun SegmentedControl(
 enum class SettingsCategory(@param:StringRes val title: Int) {
     PLAYBACK(R.string.playback),
     APPEARANCE(R.string.appearance),
+    SCROBBLING(R.string.scrobbling),
     PERFORMANCE(R.string.performance),
     LOCAL_MUSIC(R.string.local_music),
     STORAGE(R.string.storage),
@@ -2591,6 +2868,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
         get() = when (this) {
             PLAYBACK -> SfIcons.Thin.PlayCircle
             APPEARANCE -> SfIcons.Thin.Appearance
+            SCROBBLING -> SfIcons.Thin.History
             PERFORMANCE -> SfIcons.Thin.Performance
             LOCAL_MUSIC -> SfIcons.Thin.LibraryMusic
             STORAGE -> SfIcons.Thin.Storage
@@ -2602,6 +2880,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     fun iconTint(darkTheme: Boolean): Color = when (this) {
         APPEARANCE -> if (darkTheme) Color(0xFFCE93D8) else Color(0xFF6A1B9A)
         PLAYBACK -> if (darkTheme) Color(0xFF9FA8DA) else Color(0xFF283593)
+        SCROBBLING -> if (darkTheme) Color(0xFFF48FB1) else Color(0xFFC2185B)
         LOCAL_MUSIC -> if (darkTheme) Color(0xFF90CAF9) else Color(0xFF1565C0)
         PERFORMANCE -> if (darkTheme) Color(0xFFFFCC80) else Color(0xFFEF6C00)
         STORAGE -> if (darkTheme) Color(0xFFB39DDB) else Color(0xFF4527A0)
@@ -2612,7 +2891,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 
 private val RootCategoryCards: List<List<SettingsCategory>> = listOf(
     listOf(SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK),
-    listOf(SettingsCategory.LOCAL_MUSIC),
+    listOf(SettingsCategory.LOCAL_MUSIC, SettingsCategory.SCROBBLING),
     listOf(SettingsCategory.PERFORMANCE, SettingsCategory.STORAGE, SettingsCategory.YOUR_DATA),
 )
 

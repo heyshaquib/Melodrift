@@ -151,11 +151,9 @@ object TtmlLyrics {
         }
 
         if (words.isEmpty()) {
-            // Line-synced TTML: a <p> with a stamp and bare text, no spans.
-            // textContent is the whole paragraph, backing vocal included, so
-            // there is nothing here to hang underneath — the bracket in the
-            // text is all the separation the document gave.
-            val text = paragraph.textContent?.trim().orEmpty()
+            // Line-synced TTML: walk the paragraph skipping translation/romanization
+            // spans so x-translation / x-roman alternates are never concatenated.
+            val text = collectUntimedText(paragraph).trim()
             val begin = time(paragraph.getAttribute("begin")) ?: return null
             if (text.isEmpty()) return null
             // The paragraph's own end is the only thing that says when the
@@ -210,6 +208,26 @@ object TtmlLyrics {
                 }
             }
         }
+    }
+
+    private fun collectUntimedText(node: Node): String {
+        val sb = StringBuilder()
+        fun appendChildren(current: Node) {
+            val children = current.childNodes
+            for (i in 0 until children.length) {
+                when (val child = children.item(i)) {
+                    is Element -> {
+                        if (child.qualified("ttm:role") in SKIPPED_ROLES) continue
+                        appendChildren(child)
+                    }
+                    else -> if (child.nodeType == Node.TEXT_NODE || child.nodeType == Node.CDATA_SECTION_NODE) {
+                        sb.append(child.textContent.orEmpty())
+                    }
+                }
+            }
+        }
+        appendChildren(node)
+        return sb.toString()
     }
 
     private fun hasTimedChild(element: Element): Boolean {

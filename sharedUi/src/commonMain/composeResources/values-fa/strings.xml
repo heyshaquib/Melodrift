@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">باس</string>
     <string name="karaoke_stem_other">سازها</string>
     <string name="karaoke_device_too_slow">کارائوکه به یک گوشی پرقدرت نیاز دارد. این گوشی برای اجرای روان آن به اندازهٔ کافی سریع نیست.</string>
+    <string name="translate_lyrics">ترجمهٔ متن آهنگ</string>
+    <string name="show_original_lyrics">نمایش متن اصلی</string>
+    <string name="translating_lyrics_to">در حال ترجمه به %1$s…</string>
+    <string name="lyrics_translated_to">ترجمه‌شده به %1$s</string>
+    <string name="lyrics_already_in_language">این متن آهنگ از قبل به زبان %1$s است</string>
+    <string name="lyrics_translation_unavailable">ترجمه در حال حاضر در دسترس نیست</string>
+    <string name="romanize_lyrics">آوانویسی لاتین متن</string>
+    <string name="romanizing_lyrics">در حال آوانویسی لاتین…</string>
+    <string name="lyrics_romanized">تلفظ با حروف لاتین</string>
+    <string name="lyrics_already_romanized">این متن آهنگ از قبل با حروف لاتین نوشته شده است</string>
+    <string name="lyrics_romanization_unavailable">آوانویسی لاتین برای این متن آهنگ در دسترس نیست</string>
+    <string name="lyrics_provider_error">اتصال ناموفق بود · برای تلاش دوباره ضربه بزنید</string>
 </resources>

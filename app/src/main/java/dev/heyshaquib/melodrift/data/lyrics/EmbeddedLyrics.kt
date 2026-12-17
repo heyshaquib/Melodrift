@@ -11,7 +11,9 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.util.Locale
@@ -80,6 +82,7 @@ object EmbeddedLyrics {
         fun forSource(source: LyricsSource): LocalLyricsHit? = when (source) {
             LyricsSource.LOCAL_FILE -> imported ?: sidecar
             LyricsSource.EMBEDDED -> embedded
+            else -> null
         }
 
         fun best(
@@ -161,6 +164,25 @@ object EmbeddedLyrics {
         resolveLocalOptions(context, uriString, LocalIndexStore.track(uriString)?.localPath)
             .best()
             ?.lines
+
+    /** Extracts and validates a 12-character ISRC tag from a local audio file URI, if present. */
+    suspend fun readIsrc(context: Context, uriString: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val uri = Uri.parse(uriString)
+            val head = open(context, uri)?.use { it.readAtMost(MAX_TAG_BYTES) } ?: return@runCatching null
+            isrcFromBytes(head)?.let { return@runCatching it }
+            if (head.isMp4() && topLevelBox(head, "moov") == null) {
+                readMp4MoovBoxSeekable(context, uri)?.let { moov ->
+                    return@runCatching mp4IsrcFromMoov(moov, 0, moov.size)?.let(::normalizeIsrc)
+                }
+            } else if (head.startsWith(MATROSKA_MAGIC)) {
+                readMatroskaTailSeekable(context, uri)?.let { tail ->
+                    return@runCatching normalizeIsrc(matroskaIsrc(tail))
+                }
+            }
+            null
+        }.getOrNull()
+    }
 
     /**
      * Decodes [bytes] using BOM detection and strict UTF-8 validation, falling
@@ -400,6 +422,24 @@ object EmbeddedLyrics {
         return found?.takeIf { it.isNotBlank() }
     }
 
+    internal fun isrcFromBytes(head: ByteArray): String? {
+        val raw = when {
+            head.startsWith(FLAC_MAGIC) -> flacIsrc(head)
+            head.startsWith(MATROSKA_MAGIC) -> matroskaIsrc(head)
+            head.isMp4() -> mp4Isrc(head)
+            head.startsWith(ID3_MAGIC) -> id3Isrc(head)
+            else -> null
+        }
+        return normalizeIsrc(raw)
+    }
+
+    internal fun normalizeIsrc(raw: String?): String? = raw
+        ?.replace("-", "")
+        ?.replace(" ", "")
+        ?.trim()
+        ?.uppercase(Locale.ROOT)
+        ?.takeIf { ISRC_PATTERN.matches(it) }
+
     private fun open(context: Context, uri: Uri): InputStream? =
         if (uri.scheme == "file") {
             uri.path?.let { File(it).takeIf(File::exists)?.inputStream() }
@@ -425,6 +465,122 @@ object EmbeddedLyrics {
         val end = moov.last + 1
         return ilstText(bytes, moov.first, end, freeform = true)
             ?: ilstText(bytes, moov.first, end, freeform = false)
+    }
+
+    private fun mp4Isrc(bytes: ByteArray): String? {
+        val moov = topLevelBox(bytes, "moov") ?: return null
+        return mp4IsrcFromMoov(bytes, moov.first, moov.last + 1)
+    }
+
+    private fun mp4IsrcFromMoov(bytes: ByteArray, from: Int, endExclusive: Int): String? {
+        var at = from
+        while (true) {
+            val found = bytes.indexOf(FREEFORM_ATOM, at, endExclusive) ?: return null
+            val boxStart = found - 4
+            if (boxStart >= from) {
+                val boxSize = readU32(bytes, boxStart)
+                val boxEnd = (boxStart + boxSize).coerceAtMost(endExclusive.toLong()).toInt()
+                if (boxSize >= 16 && boxEnd > boxStart + 8) {
+                    parseMp4FreeformIsrc(bytes, boxStart + 8, boxEnd)?.let { return it }
+                }
+            }
+            at = found + FREEFORM_ATOM.size
+        }
+    }
+
+    private fun parseMp4FreeformIsrc(bytes: ByteArray, start: Int, endExclusive: Int): String? {
+        var pos = start
+        var atomName: String? = null
+        var value: String? = null
+        while (pos + 8 <= endExclusive) {
+            val declared = readU32(bytes, pos)
+            if (declared < 8 || pos + declared > endExclusive) break
+            val childSize = declared.toInt()
+            val childType = String(bytes, pos + 4, 4, Charsets.ISO_8859_1)
+            when (childType) {
+                "name" -> if (childSize >= 12) {
+                    atomName = String(bytes, pos + 12, childSize - 12, Charsets.UTF_8).trim()
+                }
+                "data" -> {
+                    value = dataText(bytes, pos + 4, pos + childSize)
+                }
+            }
+            pos += childSize
+        }
+        return if (atomName.equals("ISRC", ignoreCase = true)) value else null
+    }
+
+    private fun readMp4MoovBoxSeekable(context: Context, uri: Uri): ByteArray? =
+        withSeekableChannel(context, uri) { channel ->
+            val fileSize = channel.size()
+            val header = ByteBuffer.allocate(16)
+            var pos = 0L
+            while (pos + 8 <= fileSize) {
+                header.clear()
+                header.limit(8)
+                channel.position(pos)
+                if (readFully(channel, header) < 8) return@withSeekableChannel null
+                val headerArr = header.array()
+                val declared = readU32(headerArr, 0)
+                val type = String(headerArr, 4, 4, Charsets.ISO_8859_1)
+                var headerLen = 8L
+                var size = declared
+                if (declared == 1L) {
+                    if (pos + 16 > fileSize) return@withSeekableChannel null
+                    header.clear()
+                    channel.position(pos)
+                    if (readFully(channel, header) < 16) return@withSeekableChannel null
+                    size = readU64(headerArr, 8)
+                    headerLen = 16L
+                } else if (declared == 0L) {
+                    size = fileSize - pos
+                }
+                if (size < headerLen) return@withSeekableChannel null
+                if (type == "moov") {
+                    val toRead = size.coerceAtMost(MAX_TAG_BYTES.toLong()).toInt()
+                    val buf = ByteBuffer.allocate(toRead)
+                    channel.position(pos)
+                    readFully(channel, buf)
+                    return@withSeekableChannel buf.array()
+                }
+                pos += size
+            }
+            null
+        }
+
+    private fun readMatroskaTailSeekable(context: Context, uri: Uri): ByteArray? =
+        withSeekableChannel(context, uri) { channel ->
+            val fileSize = channel.size()
+            if (fileSize <= MAX_TAG_BYTES.toLong()) return@withSeekableChannel null
+            val tailSize = minOf(MATROSKA_TAIL_BYTES.toLong(), fileSize).toInt()
+            val buf = ByteBuffer.allocate(tailSize)
+            channel.position(fileSize - tailSize)
+            readFully(channel, buf)
+            buf.array()
+        }
+
+    private fun <T> withSeekableChannel(context: Context, uri: Uri, block: (FileChannel) -> T?): T? {
+        if (uri.scheme == "file") {
+            val file = uri.path?.let(::File)?.takeIf { it.isFile } ?: return null
+            return runCatching {
+                RandomAccessFile(file, "r").use { raf -> block(raf.channel) }
+            }.getOrNull()
+        }
+        return runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                afd.createInputStream().use { stream -> block(stream.channel) }
+            }
+        }.getOrNull()
+    }
+
+    private fun readFully(channel: FileChannel, buffer: ByteBuffer): Int {
+        var total = 0
+        while (buffer.hasRemaining()) {
+            val n = channel.read(buffer)
+            if (n <= 0) break
+            total += n
+        }
+        return total
     }
 
     /**
@@ -502,7 +658,15 @@ object EmbeddedLyrics {
      * Every length in the block is **little-endian** — it reuses Ogg Vorbis'
      * layout, which is the one part of FLAC that isn't big-endian.
      */
-    private fun flac(bytes: ByteArray): String? {
+    private fun flac(bytes: ByteArray): String? = flacBlock(bytes) { start, end ->
+        vorbisComment(bytes, start, end)
+    }
+
+    private fun flacIsrc(bytes: ByteArray): String? = flacBlock(bytes) { start, end ->
+        vorbisCommentIsrc(bytes, start, end)
+    }
+
+    private fun flacBlock(bytes: ByteArray, onVorbis: (Int, Int) -> String?): String? {
         var pos = FLAC_MAGIC.size
         while (pos + 4 <= bytes.size) {
             val flags = bytes[pos].toInt() and 0xFF
@@ -512,7 +676,7 @@ object EmbeddedLyrics {
             val start = pos + 4
             if (start + length > bytes.size) return null
             if (flags and 0x7F == FLAC_VORBIS_COMMENT) {
-                return vorbisComment(bytes, start, start + length)
+                return onVorbis(start, start + length)
             }
             if (flags and 0x80 != 0) return null
             pos = start + length
@@ -520,7 +684,12 @@ object EmbeddedLyrics {
         return null
     }
 
-    private fun vorbisComment(bytes: ByteArray, start: Int, end: Int): String? {
+    private fun walkVorbisComments(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+        onEntry: (nameUpper: String, value: String) -> Unit,
+    ): Boolean {
         var pos = start
         fun u32(): Int? {
             if (pos + 4 > end) return null
@@ -529,60 +698,69 @@ object EmbeddedLyrics {
             pos += 4
             return v
         }
-        val vendor = u32() ?: return null
+        val vendor = u32() ?: return false
+        if (vendor < 0 || pos + vendor > end) return false
         pos += vendor
-        val count = u32() ?: return null
-        var plain: String? = null
+        val count = u32() ?: return false
         repeat(count.coerceAtMost(4_096)) {
-            val length = u32() ?: return plain
-            if (length < 0 || pos + length > end) return plain
+            val length = u32() ?: return true
+            if (length < 0 || pos + length > end) return true
             val entry = String(bytes, pos, length, Charsets.UTF_8)
             pos += length
-            val name = entry.substringBefore('=').uppercase()
-            val value = entry.substringAfter('=', "")
-            // This app's own field wins outright; the standard one is held in
-            // case it turns out to be the only one there.
-            if (name == WORD_LYRICS_FIELD && value.isNotBlank()) return value
-            if (name == "LYRICS" && plain == null && value.isNotBlank()) plain = value
+            onEntry(entry.substringBefore('=').uppercase(Locale.ROOT), entry.substringAfter('=', ""))
         }
-        return plain
+        return true
+    }
+
+    private fun vorbisComment(bytes: ByteArray, start: Int, end: Int): String? {
+        var wordSynced: String? = null
+        var plain: String? = null
+        if (!walkVorbisComments(bytes, start, end) { name, value ->
+                if (name == WORD_LYRICS_FIELD && value.isNotBlank() && wordSynced == null) wordSynced = value
+                if (name == "LYRICS" && plain == null && value.isNotBlank()) plain = value
+            }
+        ) return null
+        return wordSynced ?: plain
+    }
+
+    private fun vorbisCommentIsrc(bytes: ByteArray, start: Int, end: Int): String? {
+        var found: String? = null
+        walkVorbisComments(bytes, start, end) { name, value ->
+            if (name == "ISRC" && found == null && value.isNotBlank()) found = value
+        }
+        return found
     }
 
     // ---- Matroska / WebM ----------------------------------------------------
 
-    /**
-     * The `LYRICS` SimpleTag's string.
-     *
-     * Scanned for rather than walked down to: the tags a download writes are
-     * appended after everything else (see `WebmTagger`), so reaching them
-     * properly would mean parsing the whole Segment — every cluster of audio —
-     * to arrive at the last few hundred bytes. The name is matched inside a
-     * `TagName` element and the value read out of the `TagString` that follows,
-     * so this is looking at tag structure rather than guessing at loose bytes.
-     */
     private fun matroska(bytes: ByteArray): String? {
-        var plain: String? = null
-        for (name in listOf(WORD_LYRICS_FIELD, "LYRICS")) {
-            val needle = name.toByteArray(Charsets.US_ASCII)
-            var from = 0
-            while (true) {
-                val at = bytes.indexOf(needle, from, bytes.size) ?: break
-                from = at + needle.size
-                // The name element's own header sits immediately in front of it:
-                // id(2) + a one-byte length for a name this short.
-                if (at < 3 || bytes[at - 3] != ID_TAGNAME[0] || bytes[at - 2] != ID_TAGNAME[1]) continue
-                if ((bytes[at - 1].toInt() and 0x7F) != needle.size) continue
-                val string = bytes.indexOf(ID_TAGSTRING, from, bytes.size) ?: continue
-                val size = readVint(bytes, string + 2) ?: continue
-                val valueAt = string + 2 + size.width
-                if (size.value <= 0 || valueAt + size.value > bytes.size) continue
-                val value = String(bytes, valueAt, size.value.toInt(), Charsets.UTF_8)
-                if (value.isBlank()) continue
-                if (name == WORD_LYRICS_FIELD) return value
-                if (plain == null) plain = value
-            }
+        matroskaTagValue(bytes, WORD_LYRICS_FIELD)?.let { return it }
+        return matroskaTagValue(bytes, "LYRICS")
+    }
+
+    private fun matroskaIsrc(bytes: ByteArray): String? =
+        matroskaTagValue(bytes, "ISRC") ?: matroskaTagValue(bytes, "isrc")
+
+    private fun matroskaTagValue(bytes: ByteArray, name: String): String? {
+        val needle = name.toByteArray(Charsets.US_ASCII)
+        var from = 0
+        while (true) {
+            val at = bytes.indexOf(needle, from, bytes.size) ?: break
+            from = at + needle.size
+            // The name element's own header sits immediately in front of it:
+            // id(2) + a one-byte length for a name this short.
+            if (at < 3 || bytes[at - 3] != ID_TAGNAME[0] || bytes[at - 2] != ID_TAGNAME[1]) continue
+            if ((bytes[at - 1].toInt() and 0x7F) != needle.size) continue
+            val nextTagName = bytes.indexOf(ID_TAGNAME, from, bytes.size) ?: bytes.size
+            val nextSimpleTag = bytes.indexOf(ID_SIMPLETAG, from, nextTagName) ?: nextTagName
+            val string = bytes.indexOf(ID_TAGSTRING, from, nextSimpleTag) ?: continue
+            val size = readVint(bytes, string + 2) ?: continue
+            val valueAt = string + 2 + size.width
+            if (size.value <= 0 || valueAt + size.value > nextSimpleTag) continue
+            val value = String(bytes, valueAt, size.value.toInt(), Charsets.UTF_8)
+            if (value.isNotBlank()) return value
         }
-        return plain
+        return null
     }
 
     private class Vint(val value: Long, val width: Int)
@@ -642,7 +820,9 @@ object EmbeddedLyrics {
         val bytes = if (flags and 0x80 != 0 && major < 4) deUnsync(head, 10, tagEnd) else head.copyOfRange(10, tagEnd)
         var at = 0
         if (flags and 0x40 != 0 && major >= 3 && bytes.size >= 4) {
-            at += if (major == 4) syncsafe(bytes, 0) else readU32(bytes, 0).toInt() + 4
+            val extSize = if (major == 4) syncsafe(bytes, 0) else readU32(bytes, 0).toInt() + 4
+            if (extSize < 0 || extSize > bytes.size) return null
+            at += extSize
         }
         val idLength = if (major == 2) 3 else 4
         val headerLength = if (major == 2) 6 else 10
@@ -680,6 +860,94 @@ object EmbeddedLyrics {
             at = body + size
         }
         return bestWordSynced ?: bestSylt ?: bestUsltSynced ?: bestPlain
+    }
+
+    private fun id3Isrc(head: ByteArray): String? {
+        if (head.size < 10) return null
+        val major = head[3].toInt()
+        if (major !in 2..4) return null
+        val flags = head[5].toInt()
+        val tagEnd = minOf(head.size, 10 + syncsafe(head, 6))
+        val bytes = if (flags and 0x80 != 0 && major < 4) deUnsync(head, 10, tagEnd) else head.copyOfRange(10, tagEnd)
+        var at = 0
+        if (flags and 0x40 != 0 && major >= 3 && bytes.size >= 4) {
+            val extSize = if (major == 4) syncsafe(bytes, 0) else readU32(bytes, 0).toInt() + 4
+            if (extSize < 0 || extSize > bytes.size) return null
+            at += extSize
+        }
+        val idLength = if (major == 2) 3 else 4
+        val headerLength = if (major == 2) 6 else 10
+        val tsrcId = if (major == 2) "TRC" else "TSRC"
+        val txxxId = if (major == 2) "TXX" else "TXXX"
+        while (at in 0..bytes.size - headerLength) {
+            if (bytes[at] == 0.toByte()) break
+            val id = String(bytes, at, idLength, Charsets.ISO_8859_1)
+            val size = when (major) {
+                2 -> ((bytes[at + 3].toInt() and 0xFF) shl 16) or ((bytes[at + 4].toInt() and 0xFF) shl 8) or
+                    (bytes[at + 5].toInt() and 0xFF)
+                4 -> syncsafe(bytes, at + 4)
+                else -> readU32(bytes, at + 4).toInt()
+            }
+            val body = at + headerLength
+            if (size <= 0 || body + size > bytes.size) break
+            if (id == tsrcId) {
+                textFrameString(bytes, body, body + size)?.let { raw ->
+                    normalizeIsrc(raw)?.let { return it }
+                }
+            } else if (id == txxxId) {
+                txxxFrameValue(bytes, body, body + size, "ISRC")?.let { raw ->
+                    normalizeIsrc(raw)?.let { return it }
+                }
+            }
+            at = body + size
+        }
+        return null
+    }
+
+    private fun textFrameString(bytes: ByteArray, from: Int, until: Int): String? {
+        if (until - from < 2) return null
+        val charset = when (bytes[from].toInt() and 0xFF) {
+            0 -> Charsets.ISO_8859_1
+            1 -> Charsets.UTF_16
+            2 -> Charsets.UTF_16BE
+            3 -> Charsets.UTF_8
+            else -> return null
+        }
+        return String(bytes, from + 1, until - (from + 1), charset)
+            .split('\u0000')
+            .firstOrNull { it.isNotBlank() }
+            ?.trim()
+    }
+
+    private fun txxxFrameValue(bytes: ByteArray, from: Int, until: Int, targetDesc: String): String? {
+        if (until - from < 3) return null
+        val charset = when (bytes[from].toInt() and 0xFF) {
+            0 -> Charsets.ISO_8859_1
+            1 -> Charsets.UTF_16
+            2 -> Charsets.UTF_16BE
+            3 -> Charsets.UTF_8
+            else -> return null
+        }
+        val wide = charset == Charsets.UTF_16 || charset == Charsets.UTF_16BE
+        var at = from + 1
+        var descEnd = -1
+        while (at < until) {
+            if (!wide && bytes[at] == 0.toByte()) {
+                descEnd = at
+                at += 1
+                break
+            }
+            if (wide && at + 1 < until && bytes[at] == 0.toByte() && bytes[at + 1] == 0.toByte()) {
+                descEnd = at
+                at += 2
+                break
+            }
+            at += if (wide) 2 else 1
+        }
+        if (descEnd < 0 || at >= until) return null
+        val desc = String(bytes, from + 1, descEnd - (from + 1), charset).trim()
+        if (!desc.equals(targetDesc, ignoreCase = true)) return null
+        return String(bytes, at, until - at, charset).trimEnd('\u0000').trim().takeIf { it.isNotBlank() }
     }
 
     /** encoding, 3-char language, 1-byte time format (2 = ms), 1-byte content type, terminated desc, then entries. */
@@ -875,6 +1143,9 @@ object EmbeddedLyrics {
     }
 
     private const val FLAC_VORBIS_COMMENT = 4
+    private const val MATROSKA_TAIL_BYTES = 1024 * 1024
+    private val ISRC_PATTERN = Regex("""^[A-Z]{2}[A-Z0-9]{3}\d{7}$""")
+    private val FREEFORM_ATOM = "----".toByteArray(Charsets.ISO_8859_1)
     private val FLAC_MAGIC = "fLaC".toByteArray(Charsets.US_ASCII)
     private val ID3_MAGIC = "ID3".toByteArray(Charsets.US_ASCII)
     private val LRC_ID_TAG = Regex("""\[[A-Za-z#]+:[^\]]*]""")
@@ -882,6 +1153,7 @@ object EmbeddedLyrics {
     private val MATROSKA_MAGIC = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
     private val DATA_ATOM = "data".toByteArray(Charsets.ISO_8859_1)
     private val LYR_ATOM = byteArrayOf(0xA9.toByte()) + "lyr".toByteArray(Charsets.ISO_8859_1)
+    private val ID_SIMPLETAG = byteArrayOf(0x67, 0xC8.toByte())
     private val ID_TAGNAME = byteArrayOf(0x45, 0xA3.toByte())
     private val ID_TAGSTRING = byteArrayOf(0x44, 0x87.toByte())
 }

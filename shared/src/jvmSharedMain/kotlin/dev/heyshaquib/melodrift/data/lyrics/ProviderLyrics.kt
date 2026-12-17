@@ -1,13 +1,10 @@
 package dev.heyshaquib.melodrift.data.lyrics
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-
-private val lyricsJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /** Turns lyric payloads (TTML, Karaoke LRC, Enhanced LRC, LRC, plain) into Melodrift lyrics. */
 object ProviderLyrics {
@@ -26,7 +23,8 @@ object ProviderLyrics {
     }
 
     private fun plain(content: String): List<LyricLine> {
-        if (content.contains(Regex("""(?i)\b(?:lyrics? (?:not found|unavailable)|error)\b"""))) return emptyList()
+        val trimmed = content.trim()
+        if (PLAIN_MISS.containsMatchIn(trimmed) || PLAIN_ERROR_BODY.matches(trimmed)) return emptyList()
         return content.lineSequence().map(String::trim).filter(String::isNotEmpty)
             .filterNot { it.matches(Regex("""\[[A-Za-z]+:.*]""")) }
             .map { LyricLine(0L, it) }.toList()
@@ -65,12 +63,19 @@ object ProviderLyrics {
 
     private fun unescapeTtml(value: String): String = if (value.contains("&lt;tt", ignoreCase = true)) {
         value.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-            .replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&")
+            .replace("&#39;", "'").replace("&apos;", "'")
+            .replace(DOUBLE_ESCAPED_ENTITY, "&$1;")
     } else value
+
+    private val PLAIN_MISS = Regex("""(?i)\blyrics?\s+(?:not\s+found|unavailable)\b""")
+    private val PLAIN_ERROR_BODY = Regex(
+        """(?is)^\s*(?:(?:internal\s+server\s+)?error(?::[^\r\n]*)?|not\s+found|404(?:\s+not\s+found)?)\s*$""",
+    )
+    private val DOUBLE_ESCAPED_ENTITY = Regex("""&amp;(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);""")
 
     private val CONTENT_KEYS = listOf(
         "ttml", "ttmlContent", "lyrics", "lrc", "content", "text",
-        "plainLyrics", "syncedLyrics", "line", "lines", "lyric",
+        "syncedLyrics", "plainLyrics", "line", "lines", "lyric",
         "data", "result", "response",
     )
 }

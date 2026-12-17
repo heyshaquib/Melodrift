@@ -41,8 +41,25 @@ class Phase4UiContractTest {
     }
 
     @Test
-    fun lyricsSourcesRemainLocalOnly() {
-        assertEquals(listOf(LyricsSource.EMBEDDED, LyricsSource.LOCAL_FILE), LyricsSource.entries)
+    fun lyricsSourcesExposeLocalAndAllowlistedOnlineOnly() {
+        assertEquals(
+            listOf(
+                LyricsSource.EMBEDDED,
+                LyricsSource.LOCAL_FILE,
+                LyricsSource.LRC_RED,
+                LyricsSource.BINI_LYRICS,
+                LyricsSource.BETTER_LYRICS,
+                LyricsSource.BETTER_LYRICS_PORTATO,
+                LyricsSource.LYRICS_PLUS,
+                LyricsSource.UNISON,
+                LyricsSource.KUGOU,
+                LyricsSource.LRCLIB,
+                LyricsSource.GENIUS,
+            ),
+            LyricsSource.entries,
+        )
+        val names = LyricsSource.entries.map { it.name }
+        assertFalse(names.any { "YOUTUBE" in it || "SIMP_MUSIC" in it || "MEGALOBIZ" in it })
     }
 
     @Test

@@ -161,7 +161,7 @@ if (appSubproject != null) {
 
 val verifyOffline by tasks.registering {
     group = "verification"
-    description = "Verifies Melodrift has zero network permissions, dependencies, or network calls."
+    description = "Verifies Melodrift enforces the allowlisted HTTPS network boundary (no streaming, scraping, ads/telemetry, or unauthorized hosts)."
 
     val manifestTasks = listOf("processDebugMainManifest", "processReleaseMainManifest", "processBenchmarkMainManifest")
     if (appSubproject != null) {
@@ -183,7 +183,7 @@ val verifyOffline by tasks.registering {
     doLast {
         val violations = mutableListOf<String>()
 
-        // 1. Merged manifests check (permissions, cleartext, background downloaders)
+        // 1. Merged manifests check (disallow unauthorized network permissions, cleartext, auto WorkManager init, or downloaders)
         if (appSubproject != null) {
             val manifestFiles = listOf(
                 appSubproject.layout.buildDirectory.file("intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml").get().asFile,
@@ -191,14 +191,12 @@ val verifyOffline by tasks.registering {
                 appSubproject.layout.buildDirectory.file("intermediates/merged_manifest/benchmark/processBenchmarkMainManifest/AndroidManifest.xml").get().asFile,
             )
             val bannedManifestPatterns = listOf(
-                "android.permission.INTERNET",
-                "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.CHANGE_NETWORK_STATE",
                 "android.permission.ACCESS_WIFI_STATE",
                 "android.permission.CHANGE_WIFI_STATE",
                 "android:usesCleartextTraffic=\"true\"",
                 ".download.DownloadService",
-                "androidx.work.impl",
+                "androidx.work.WorkManagerInitializer",
                 "DownloadTestReceiver",
             )
             manifestFiles.forEach { manifest ->
@@ -215,25 +213,25 @@ val verifyOffline by tasks.registering {
             }
         }
 
-        // 2. Resolved runtime classpaths check
+        // 2. Resolved runtime classpaths check (ban streaming/scraping/SMB/Cast/PlayAuth/Coil-network deps)
         val bannedDependencyMarkers = listOf(
-            "com.squareup.okhttp3",
             "com.squareup.retrofit2",
-            "io.ktor:",
+            "io.ktor:ktor-client-websockets",
+            "io.ktor:ktor-server-",
             "com.hierynomus:smbj",
             "NewPipeExtractor",
             "TeamNewPipe",
             "innertubex",
             "nanojson",
-            "org.jsoup",
             "quickjs",
             "org.mozilla:rhino",
-            "androidx.work:work-",
-            "androidx.security:security-crypto",
             "media3-datasource-okhttp",
             "media3-exoplayer-hls",
             "media3-exoplayer-dash",
             "coil-network-",
+            "play-services-cast",
+            "play-services-auth",
+            "androidx.webkit",
         )
         classpathConfigs.forEach { (projPath, cfg) ->
             val resolvedIds = cfg.incoming.resolutionResult.allComponents
@@ -266,31 +264,75 @@ val verifyOffline by tasks.registering {
             "sharedUi/src/jvmMain",
         ).map { File(repoRoot, it) }.filter { it.isDirectory }
 
-        val bannedApiRegex = Regex(
-            """\b(?:okhttp3|retrofit2|io\.ktor|com\.hierynomus|org\.schabi\.newpipe|com\.metrolist|com\.dokar\.quickjs|org\.mozilla\.javascript|HttpURLConnection|HttpsURLConnection|javax\.net|java\.net|android\.webkit\.WebView|android\.net\.ConnectivityManager|android\.net\.NetworkCapabilities)\b|\bWebView\b"""
+        val alwaysBannedApiRegex = Regex(
+            """\b(?:retrofit2|io\.ktor\.websocket|io\.ktor\.server|com\.hierynomus|org\.schabi\.newpipe|com\.metrolist|com\.dokar\.quickjs|org\.mozilla\.javascript|HttpURLConnection|HttpsURLConnection|java\.net\.Socket|java\.net\.ServerSocket|java\.net\.DatagramSocket|javax\.net\.ssl\.SSLSocket|android\.webkit\.WebView|android\.net\.ConnectivityManager|android\.net\.NetworkCapabilities)\b|\bWebView\b"""
+        )
+        val scopedNetworkApiRegex = Regex(
+            """\b(?:okhttp3|io\.ktor|org\.jsoup|javax\.net|java\.net)\b"""
         )
         val urlRegex = Regex("""https?://[^\s"'`<>)]+""")
-        val allowedUrls = setOf(
-            "https://github.com/heyshaquib/melodrift",
+
+        val xmlNamespaces = setOf(
             "http://www.w3.org/ns/ttml",
             "http://schemas.android.com/apk/res/android",
         )
+        val repoUrl = "https://github.com/heyshaquib/melodrift"
+        val lyricsHosts = setOf(
+            "https://lrc.red",
+            "https://lyrics-api.binimum.org",
+            "https://lyrics-api.boidu.dev",
+            "https://lyricsplus.prjktla.my.id",
+            "https://lyricsplus.atomix.one",
+            "https://lyricsplus.binimum.org",
+            "https://lyricsplus.prjktla.workers.dev",
+            "https://lyricsplus-seven.vercel.app",
+            "https://lyrics-plus-backend.vercel.app",
+            "https://unison.boidu.dev",
+            "https://mobileservice.kugou.com",
+            "https://lyrics.kugou.com",
+            "https://lrclib.net",
+            "https://genius.com",
+            "https://translate.googleapis.com",
+            "https://inputtools.google.com",
+        )
+        val scrobbleHosts = setOf(
+            "https://libre.fm",
+            "https://api.listenbrainz.org",
+        )
+
+        fun matchesOriginPrefix(url: String, origin: String): Boolean =
+            url == origin || url.startsWith("$origin/") || url.startsWith("$origin?") || url.startsWith("$origin#")
 
         sourceRoots.forEach { root ->
             root.walkTopDown()
                 .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
                 .forEach { file ->
                     val relPath = file.relativeTo(repoRoot).path.replace('\\', '/')
+                    val isHttpFile = relPath.endsWith("/data/Http.kt")
+                    val isLyricsFile = relPath.contains("/data/lyrics/")
+                    val isScrobbleFile = relPath.contains("/data/scrobbling/")
+                    val isScopedNetworkFile = isHttpFile || isLyricsFile || isScrobbleFile
                     val stripped = stripCommentsForOfflineCheck(file.readText())
                     stripped.lines().forEachIndexed { idx, line ->
                         val lineNo = idx + 1
-                        bannedApiRegex.find(line)?.let { match ->
+                        alwaysBannedApiRegex.find(line)?.let { match ->
                             violations += "Source violation in $relPath:$lineNo: banned reference `${match.value}`"
+                        }
+                        if (!isScopedNetworkFile) {
+                            scopedNetworkApiRegex.find(line)?.let { match ->
+                                violations += "Source violation in $relPath:$lineNo: network API `${match.value}` outside data/Http.kt, data/lyrics/*, or data/scrobbling/*"
+                            }
                         }
                         urlRegex.findAll(line).forEach { match ->
                             val url = match.value.trimEnd('.', ',', ';')
-                            val allowed = allowedUrls.any { url == it || url.startsWith("$it#") } &&
-                                (url != "https://github.com/heyshaquib/melodrift" || relPath.endsWith("/ExternalLinks.kt"))
+                            val allowed = when {
+                                xmlNamespaces.any { matchesOriginPrefix(url, it) } -> true
+                                matchesOriginPrefix(url, repoUrl) ->
+                                    relPath.endsWith("/ExternalLinks.kt") || isScopedNetworkFile
+                                isLyricsFile && lyricsHosts.any { matchesOriginPrefix(url, it) } -> true
+                                isScrobbleFile && scrobbleHosts.any { matchesOriginPrefix(url, it) } -> true
+                                else -> false
+                            }
                             if (!allowed) {
                                 violations += "Source violation in $relPath:$lineNo: unexpected URL `$url`"
                             }
@@ -305,7 +347,7 @@ val verifyOffline by tasks.registering {
                     violations.joinToString(separator = "\n") { " - $it" }
             )
         }
-        logger.lifecycle("verifyOffline PASSED: manifests, runtime classpaths, and production sources are strictly offline.")
+        logger.lifecycle("verifyOffline PASSED: manifests, runtime classpaths, and production sources comply with the allowlisted HTTPS network boundary.")
     }
 }
 

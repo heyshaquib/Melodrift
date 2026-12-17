@@ -352,4 +352,46 @@ class EmbeddedLyricsTest {
             byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, tagsPayload.size.toByte()) + tagsPayload
         return header + segment
     }
+
+    @Test
+    fun `reads normalized ISRC from FLAC, MP4, ID3, and Matroska containers`() {
+        fun u32(v: Int) = byteArrayOf(
+            (v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte(),
+        )
+        fun u32le(v: Int) = byteArrayOf(
+            v.toByte(), (v ushr 8).toByte(), (v ushr 16).toByte(), (v ushr 24).toByte(),
+        )
+
+        // 1. FLAC Vorbis Comment with hyphenated ISRC
+        val vendor = "melodrift".toByteArray(Charsets.UTF_8)
+        val entry = "ISRC=us-rc1-23-45678".toByteArray(Charsets.UTF_8)
+        val vc = u32le(vendor.size) + vendor + u32le(1) + u32le(entry.size) + entry
+        val flac = "fLaC".toByteArray() +
+            byteArrayOf(0x00, 0, 0, 34) + ByteArray(34) +
+            byteArrayOf(0x84.toByte(), (vc.size ushr 16).toByte(), (vc.size ushr 8).toByte(), vc.size.toByte()) + vc
+        assertEquals("USRC12345678", EmbeddedLyrics.isrcFromBytes(flac))
+
+        // 2. MP4 freeform ISRC atom
+        val nameAtom = box("name", ByteArray(4) + "ISRC".toByteArray(Charsets.UTF_8))
+        val dataAtom = box("data", u32(1) + ByteArray(4) + "gbum71029604".toByteArray(Charsets.UTF_8))
+        val mp4 = box("ftyp", "isom".toByteArray()) + box("moov", box("ilst", box("----", nameAtom + dataAtom)))
+        assertEquals("GBUM71029604", EmbeddedLyrics.isrcFromBytes(mp4))
+
+        // 3. ID3v2.3 TSRC frame
+        val tsrcBody = byteArrayOf(3) + "USUG11904206".toByteArray(Charsets.UTF_8)
+        val tsrcFrame = "TSRC".toByteArray() + u32(tsrcBody.size) + byteArrayOf(0, 0) + tsrcBody
+        val mp3 = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0) +
+            syncsafe(tsrcFrame.size) + tsrcFrame
+        assertEquals("USUG11904206", EmbeddedLyrics.isrcFromBytes(mp3))
+
+        // 4. ID3v2.4 TXXX ISRC frame
+        val txxxBody = byteArrayOf(3) + "ISRC\u0000INS181303031".toByteArray(Charsets.UTF_8)
+        val txxxFrame = "TXXX".toByteArray() + syncsafe(txxxBody.size) + byteArrayOf(0, 0) + txxxBody
+        val mp3Txxx = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 4, 0, 0) +
+            syncsafe(txxxFrame.size) + txxxFrame
+        assertEquals("INS181303031", EmbeddedLyrics.isrcFromBytes(mp3Txxx))
+
+        // 5. Invalid ISRC rejected
+        assertNull(EmbeddedLyrics.normalizeIsrc("not-an-isrc"))
+    }
 }

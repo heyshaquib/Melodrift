@@ -94,6 +94,18 @@ interface PlayerHost {
     /** The negotiated output format, as the pipeline row and the hi-res shine read it. */
     val outputFormat: StateFlow<OutputFormatUi>
 
+    suspend fun translateLyrics(
+        trackId: String,
+        lines: List<LyricLine>,
+        targetLanguageTag: String,
+    ): LyricsTranslationResult = LyricsTranslationResult.Unavailable
+
+    suspend fun romanizeLyrics(
+        trackId: String,
+        lines: List<LyricLine>,
+        targetLanguageTag: String,
+    ): LyricsRomanizationResult = LyricsRomanizationResult.Unavailable
+
     /** A short, non-blocking notice — a Toast on the phone. */
     fun showMessage(message: String)
 
@@ -121,6 +133,18 @@ interface PlayerHost {
      */
     @Composable
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
+}
+
+sealed interface LyricsTranslationResult {
+    data class Translated(val lines: List<LyricLine>) : LyricsTranslationResult
+    data class SameLanguage(val language: String) : LyricsTranslationResult
+    data object Unavailable : LyricsTranslationResult
+}
+
+sealed interface LyricsRomanizationResult {
+    data class Romanized(val lines: List<LyricLine>) : LyricsRomanizationResult
+    data object AlreadyRomanized : LyricsRomanizationResult
+    data object Unavailable : LyricsRomanizationResult
 }
 
 /** Where the installed [PlayerHost] lives. */

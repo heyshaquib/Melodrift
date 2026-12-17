@@ -36,6 +36,23 @@
     private java.nio.ByteBuffer growOutputBuffer(androidx.media3.decoder.SimpleDecoderOutputBuffer, int);
 }
 
+# ---- Networking, HTML parsing & background scrobble workers ----------------
+# Ktor resolves serializers, OkHttp engines, and service loaders reflectively.
+-keep class io.ktor.** { *; }
+-keep class org.jsoup.** { *; }
+-keep class * extends androidx.work.ListenableWorker { *; }
+
+# JVM-only / desktop reflection & logger bridges referenced by Ktor/OkHttp/Jsoup.
+-dontwarn com.sun.nio.file.SensitivityWatchEventModifier
+-dontwarn java.beans.**
+-dontwarn java.lang.management.**
+-dontwarn javax.el.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**
+-dontwarn org.ietf.jgss.**
+-dontwarn org.slf4j.**
+-dontwarn org.jspecify.annotations.**
+
 # ---- Serialization --------------------------------------------------------------
 # Our own @Serializable models, whole: kotlinx.serialization's bundled rules
 # cover the generated serializers, and keeping the classes too costs little.

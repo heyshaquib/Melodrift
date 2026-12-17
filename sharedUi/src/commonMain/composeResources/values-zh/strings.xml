@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">贝斯</string>
     <string name="karaoke_stem_other">乐器</string>
     <string name="karaoke_device_too_slow">卡拉 OK 需要高性能手机。这台手机速度不够，无法流畅运行。</string>
+    <string name="translate_lyrics">翻译歌词</string>
+    <string name="show_original_lyrics">显示原歌词</string>
+    <string name="translating_lyrics_to">正在翻译为%1$s…</string>
+    <string name="lyrics_translated_to">已翻译为%1$s</string>
+    <string name="lyrics_already_in_language">歌词已经是%1$s</string>
+    <string name="lyrics_translation_unavailable">翻译目前不可用</string>
+    <string name="romanize_lyrics">罗马音歌词</string>
+    <string name="romanizing_lyrics">正在转换为罗马音…</string>
+    <string name="lyrics_romanized">罗马音发音</string>
+    <string name="lyrics_already_romanized">这些歌词已经是拉丁字母</string>
+    <string name="lyrics_romanization_unavailable">这些歌词无法转换为罗马音</string>
+    <string name="lyrics_provider_error">连接失败 · 轻触重试</string>
 </resources>

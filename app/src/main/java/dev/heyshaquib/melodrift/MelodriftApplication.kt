@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.media3.common.util.UnstableApi
+import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -16,7 +17,11 @@ import coil3.memory.MemoryCache
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import dev.heyshaquib.melodrift.auth.AuthStore
 import dev.heyshaquib.melodrift.data.DebugLog
+import dev.heyshaquib.melodrift.data.lyrics.LyricsTranslation
+import dev.heyshaquib.melodrift.data.scrobbling.LibreFM
+import dev.heyshaquib.melodrift.data.scrobbling.ScrobbleRetry
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.SearchHistory
 import dev.heyshaquib.melodrift.data.stats.ListeningStats
@@ -27,7 +32,10 @@ import dev.heyshaquib.melodrift.playback.smart.AutomixModels
 import dev.heyshaquib.melodrift.ui.player.AndroidPlayerHost
 import dev.heyshaquib.melodrift.ui.player.PlayerPlatform
 
-class MelodriftApplication : Application(), SingletonImageLoader.Factory {
+class MelodriftApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
 
     @OptIn(UnstableApi::class)
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
@@ -65,8 +73,12 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
         PlayerPlatform.install(AndroidPlayerHost(this))
         dev.heyshaquib.melodrift.ui.AppUi.install(dev.heyshaquib.melodrift.ui.AndroidAppUiHost)
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
+        LyricsTranslation.cacheDir = cacheDir
         migrateScriptOnlyAppLocale()
-        AppSettings.init(this)
+        val authStore = AuthStore.open(this)
+        AppSettings.init(this, authStore)
+        ScrobbleRetry.install(this)
+        initLibreFm()
         dev.heyshaquib.melodrift.data.profile.LocalProfileStore.init(this)
         dev.heyshaquib.melodrift.data.HomeSnapshotStore.init(this)
         dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.init(this)
@@ -84,6 +96,22 @@ class MelodriftApplication : Application(), SingletonImageLoader.Factory {
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
             }
+        }
+        ScrobbleRetry.flushAsync()
+    }
+
+    private fun initLibreFm() {
+        val sessionKey = AppSettings.librefmSessionKey.value
+        val endpoint = AppSettings.librefmEndpoint.value.ifBlank { LibreFM.DEFAULT_API_ENDPOINT }
+        val apiKey = AppSettings.librefmApiKey.value.ifBlank { LibreFM.DEFAULT_CLIENT_KEY }
+        val secret = AppSettings.librefmSecret.value.ifBlank { LibreFM.DEFAULT_CLIENT_SECRET }
+        runCatching {
+            LibreFM.configure(
+                endpoint = endpoint,
+                apiKey = apiKey,
+                secret = secret,
+                sessionKey = sessionKey.ifBlank { null },
+            )
         }
     }
 

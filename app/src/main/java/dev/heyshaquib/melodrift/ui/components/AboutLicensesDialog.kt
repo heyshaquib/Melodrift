@@ -67,6 +67,14 @@ internal val OPEN_SOURCE_CREDITS = listOf(
         detail = "Jetpack Compose, Media3 playback & transformer, Room, and SVG artwork · Apache-2.0",
     ),
     CreditEntry(
+        title = "WorkManager 2.10.1 & Security Crypto 1.1.0",
+        detail = "Constrained scrobble outbox retry & EncryptedSharedPreferences storage · Apache-2.0",
+    ),
+    CreditEntry(
+        title = "OkHttp, Ktor 3.5.2 & Jsoup 1.22.2",
+        detail = "Bounded HTTPS transport & HTML lyrics extraction (Apache-2.0 / MIT)",
+    ),
+    CreditEntry(
         title = "Glass UI, Icons & Motion Components",
         detail = "Kyant0/backdrop v2.0.0, Haze 1.3.1 & FloatingTabBar v1.0.1 (Apache-2.0); liquid_glass_easy (MIT); Echo-Music & Convx (GPL-3.0); Jetpack SF Symbols 1.1.1",
     ),
@@ -76,7 +84,7 @@ internal val OPEN_SOURCE_CREDITS = listOf(
     ),
 )
 
-/** Displays Melodrift's offline fork notice, GPL-3.0 license, and open-source attributions. */
+/** Displays Melodrift's notice, GPL-3.0 license, and open-source attributions. */
 @Composable
 internal fun AboutLicensesDialog(version: String, onDismiss: () -> Unit) {
     val scrollState = rememberScrollState()

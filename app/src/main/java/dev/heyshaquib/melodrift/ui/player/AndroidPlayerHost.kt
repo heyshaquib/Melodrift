@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.canvas.CanvasArtwork
 import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
+import dev.heyshaquib.melodrift.data.lyrics.LyricsTranslation
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.LastPlayerScreen
@@ -193,6 +194,30 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun showMessage(message: String) {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
+    }
+
+    override suspend fun translateLyrics(
+        trackId: String,
+        lines: List<LyricLine>,
+        targetLanguageTag: String,
+    ): LyricsTranslationResult = when (
+        val result = LyricsTranslation.translate(trackId, lines, targetLanguageTag)
+    ) {
+        is LyricsTranslation.Result.Translated -> LyricsTranslationResult.Translated(result.lines)
+        is LyricsTranslation.Result.SameLanguage -> LyricsTranslationResult.SameLanguage(result.language)
+        LyricsTranslation.Result.Unavailable -> LyricsTranslationResult.Unavailable
+    }
+
+    override suspend fun romanizeLyrics(
+        trackId: String,
+        lines: List<LyricLine>,
+        targetLanguageTag: String,
+    ): LyricsRomanizationResult = when (
+        val result = LyricsTranslation.romanize(trackId, lines, targetLanguageTag)
+    ) {
+        is LyricsTranslation.RomanizationResult.Romanized -> LyricsRomanizationResult.Romanized(result.lines)
+        LyricsTranslation.RomanizationResult.AlreadyRomanized -> LyricsRomanizationResult.AlreadyRomanized
+        LyricsTranslation.RomanizationResult.Unavailable -> LyricsRomanizationResult.Unavailable
     }
 
     @Composable

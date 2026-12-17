@@ -1180,12 +1180,13 @@ fun NowPlayingScreen(
     }
     val lyricsLoadingLines = stringArrayResource(Res.array.lyrics_loading_lines)
     val lyricsLoadingText = remember(song.videoId) { lyricsLoadingLines.random() }
-    val displayedLyrics = lyrics.orEmpty()
-    val lyricsStatus = rememberLyricsStatus(
+    val lyricsTranslation = rememberLyricsTranslation(
+        trackId = song.videoId,
         lyrics = lyrics,
         lyricsSource = lyricsSource,
         lyricsUnavailable = lyricsUnavailable,
         loadingText = lyricsLoadingText,
+        haptics = haptics,
     )
     // The drawer holding the finished card, set the moment Share is confirmed.
     // Nothing is drawn here: the picture is a bitmap and a canvas, which is the
@@ -1215,7 +1216,7 @@ fun NowPlayingScreen(
     val lyricPicker = rememberLyricsPicker(
         song = song,
         lines = lyrics,
-        subLines = null,
+        subLines = lyricsTranslation.subLines,
         artworkUrl = remoteArt,
         haptics = haptics,
         onCard = { request ->
@@ -1856,6 +1857,7 @@ fun NowPlayingScreen(
                 hazeState = playerHaze,
                 currentSource = lyricsSource,
                 states = lyricsProviderStates,
+                trackKey = lyricsTrackKey,
                 onSelect = onSelectLyricsProvider,
                 onDismiss = { showLyricsProviders = false },
                 hasImportedLyrics = hasImportedLyrics,
@@ -2382,7 +2384,7 @@ fun NowPlayingScreen(
                             lyricStrip = if (syncedLyricsEnabled && !hideLyricsPreview) {
                                 {
                                     CurrentLyricStrip(
-                                        lines = displayedLyrics,
+                                        lines = lyricsTranslation.displayedLyrics,
                                         trackKey = song.videoId,
                                         playhead = lyricsPlayhead,
                                         isPlaying = isPlaying && position.advancing,
@@ -2444,13 +2446,14 @@ fun NowPlayingScreen(
                     },
                     lyricsPane = {
                         LandscapeLyricsPane(
-                            hasLyrics = displayedLyrics.isNotEmpty(),
+                            hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
+                            lyricsUnavailable = lyricsUnavailable,
                             placeholder = if (lyricsUnavailable) {
                                 stringResource(Res.string.lyrics_not_available)
                             } else {
                                 lyricsLoadingText
                             },
-                            status = lyricsStatus,
+                            status = lyricsTranslation.status,
                             onStatusClick = { showLyricsProviders = true },
                             picking = lyricPicker.picking,
                             pickBar = {
@@ -2462,33 +2465,46 @@ fun NowPlayingScreen(
                                     hazeState = queueHaze,
                                 )
                             },
-                            karaokeToggle = { if (karaokeFeature) KaraokeControl() },
+                            romanizationToggle = {
+                                LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = true)
+                            },
+                            translationToggle = {
+                                LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = false)
+                            },
                             onImportLyricsFile = onImportLyricsFile,
                         ) { panelModifier ->
-                            // [controlsOpen] is a constant `true`: that flag
-                            // exists because the portrait player hides its
-                            // transport behind the lyrics and needs a tap to
-                            // bring it back. Here there is nothing hidden for
-                            // a tap to reveal, and leaving the reveal gesture
-                            // armed would only eat taps meant for the lines.
-                            LyricsPanel(
-                                lines = displayedLyrics,
-                                trackKey = song.videoId,
-                                playhead = lyricsPlayhead,
-                                looking = !lyricsUnavailable,
-                                isPlaying = isPlaying && position.advancing,
-                                onSeekToLine = seekToLyric,
-                                controlsOpen = true,
-                                onRevealControls = {},
-                                onHideControls = {},
-                                canPick = lyricsShareEnabled,
-                                picking = lyricPicker.picking,
-                                picked = lyricPicker.picks,
-                                onPickLine = lyricPicker.pick,
-                                onTogglePick = lyricPicker.toggle,
-                                centerFocus = true,
-                                modifier = panelModifier.fillMaxSize(),
-                            )
+                            LyricsTranslationMotion(
+                                trigger = lyricsTranslation.transition,
+                                reduceMotion = lyricsTranslation.reduceMotion,
+                                modifier = panelModifier,
+                            ) { particleProgress ->
+                                // [controlsOpen] is a constant `true`: that flag
+                                // exists because the portrait player hides its
+                                // transport behind the lyrics and needs a tap to
+                                // bring it back. Here there is nothing hidden for
+                                // a tap to reveal, and leaving the reveal gesture
+                                // armed would only eat taps meant for the lines.
+                                LyricsPanel(
+                                    lines = lyrics.orEmpty(),
+                                    subLines = lyricsTranslation.subLines,
+                                    trackKey = song.videoId,
+                                    playhead = lyricsPlayhead,
+                                    looking = !lyricsUnavailable,
+                                    isPlaying = isPlaying && position.advancing,
+                                    onSeekToLine = seekToLyric,
+                                    controlsOpen = true,
+                                    onRevealControls = {},
+                                    onHideControls = {},
+                                    translationProgress = particleProgress,
+                                    canPick = lyricsShareEnabled,
+                                    picking = lyricPicker.picking,
+                                    picked = lyricPicker.picks,
+                                    onPickLine = lyricPicker.pick,
+                                    onTogglePick = lyricPicker.toggle,
+                                    centerFocus = true,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     },
                     queuePane = {
@@ -4060,24 +4076,9 @@ fun NowPlayingScreen(
                         // header — which is its first frame of moving.
                         val lyricsPanelVisible = lyricsOpen && collapseDone
                         if (lyricsPanelVisible || playerPrewarmStage >= 2) {
-                            LyricsPanel(
-                                lines = displayedLyrics,
-                                trackKey = song.videoId,
-                                playhead = lyricsPlayhead,
-                                looking = !lyricsUnavailable,
-                                isPlaying = isPlaying && position.advancing,
-                                active = lyricsPanelVisible,
-                                onSeekToLine = seekToLyric,
-                                controlsOpen = lyricsControlsOpen,
-                                onRevealControls = { lyricsControlsOpen = true },
-                                onHideControls = { lyricsControlsOpen = false },
-                                onScrollingChange = { lyricsScrolling = it },
-                                canPick = lyricsShareEnabled,
-                                picking = lyricPicker.picking,
-                                picked = lyricPicker.picks,
-                                onPickLine = lyricPicker.pick,
-                                onTogglePick = lyricPicker.toggle,
-                                onImportLyricsFile = onImportLyricsFile,
+                            LyricsTranslationMotion(
+                                trigger = lyricsTranslation.transition,
+                                reduceMotion = lyricsTranslation.reduceMotion,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(top = HEADER_HEIGHT)
@@ -4096,22 +4097,63 @@ fun NowPlayingScreen(
                                     // Above the mesh, so the share bar frosts the words
                                     // under it and not just the backdrop.
                                     .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = 1f) else Modifier),
-                            )
+                            ) { particleProgress ->
+                                LyricsPanel(
+                                    lines = lyrics.orEmpty(),
+                                    subLines = lyricsTranslation.subLines,
+                                    trackKey = song.videoId,
+                                    playhead = lyricsPlayhead,
+                                    looking = !lyricsUnavailable,
+                                    isPlaying = isPlaying && position.advancing,
+                                    active = lyricsPanelVisible,
+                                    onSeekToLine = seekToLyric,
+                                    controlsOpen = lyricsControlsOpen,
+                                    onRevealControls = { lyricsControlsOpen = true },
+                                    onHideControls = { lyricsControlsOpen = false },
+                                    translationProgress = particleProgress,
+                                    onScrollingChange = { lyricsScrolling = it },
+                                    canPick = lyricsShareEnabled,
+                                    picking = lyricPicker.picking,
+                                    picked = lyricPicker.picks,
+                                    onPickLine = lyricPicker.pick,
+                                    onTogglePick = lyricPicker.toggle,
+                                    onImportLyricsFile = onImportLyricsFile,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
 
-                            val karaokeShown = karaokeFeature && lyricsPanelVisible && lyricsControlsOpen
-                            val karaokeFade by animateFloatAsState(
-                                targetValue = if (karaokeShown) 1f else 0f,
-                                animationSpec = tween(if (karaokeShown) 220 else 160),
-                                label = "karaokeFade",
+                            val togglesShown = lyricsPanelVisible && lyricsControlsOpen
+                            val toggleFade by animateFloatAsState(
+                                targetValue = if (togglesShown) 1f else 0f,
+                                animationSpec = tween(if (togglesShown) 220 else 160),
+                                label = "lyricsTogglesFade",
                             )
-                            if (karaokeFade > 0.01f && !lyricPicker.picking) {
+                            if (toggleFade > 0.01f && !lyricPicker.picking) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .graphicsLayer { alpha = toggleFade },
+                                ) {
+                                    LyricsToggles(
+                                        translation = lyricsTranslation,
+                                        lyrics = lyrics,
+                                        karaoke = karaokeFeature,
+                                        left = true,
+                                        enabled = togglesShown,
+                                        onTouch = { lyricsControlsTouches++ },
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .graphicsLayer { alpha = karaokeFade },
+                                        .graphicsLayer { alpha = toggleFade },
                                 ) {
-                                    KaraokeControl(
-                                        enabled = karaokeShown,
+                                    LyricsToggles(
+                                        translation = lyricsTranslation,
+                                        lyrics = lyrics,
+                                        karaoke = karaokeFeature,
+                                        left = false,
+                                        enabled = togglesShown,
                                         onTouch = { lyricsControlsTouches++ },
                                     )
                                 }
@@ -4294,7 +4336,7 @@ fun NowPlayingScreen(
                     ) {
                     if (!lyricsOpen && !lyricsPreviewHidden) {
                         CurrentLyricStrip(
-                            lines = displayedLyrics,
+                            lines = lyricsTranslation.displayedLyrics,
                             trackKey = song.videoId,
                             playhead = lyricsPlayhead,
                             isPlaying = isPlaying && position.advancing,
@@ -4310,7 +4352,7 @@ fun NowPlayingScreen(
                     }
                     if (lyricsOpen) {
                         LyricsStatusWithChange(
-                            status = lyricsStatus,
+                            status = lyricsTranslation.status,
                             onStatusClick = { showLyricsProviders = true },
                             modifier = Modifier
                                 .fillMaxWidth()

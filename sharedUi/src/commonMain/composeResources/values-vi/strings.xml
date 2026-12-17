@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">Bass</string>
     <string name="karaoke_stem_other">Nhạc cụ</string>
     <string name="karaoke_device_too_slow">Karaoke cần một điện thoại hiệu năng cao. Điện thoại này không đủ nhanh để chạy mượt mà.</string>
+    <string name="translate_lyrics">Translate lyrics</string>
+    <string name="show_original_lyrics">Show original lyrics</string>
+    <string name="translating_lyrics_to">Translating to %1$s…</string>
+    <string name="lyrics_translated_to">Translated to %1$s</string>
+    <string name="lyrics_already_in_language">These lyrics are already in %1$s</string>
+    <string name="lyrics_translation_unavailable">Translation is unavailable right now</string>
+    <string name="romanize_lyrics">Chuyển lời bài hát sang chữ Latinh</string>
+    <string name="romanizing_lyrics">Đang chuyển lời bài hát sang chữ Latinh…</string>
+    <string name="lyrics_romanized">Phiên âm Latinh</string>
+    <string name="lyrics_already_romanized">Lời bài hát này đã dùng ký tự Latinh</string>
+    <string name="lyrics_romanization_unavailable">Không thể chuyển lời bài hát này sang chữ Latinh</string>
+    <string name="lyrics_provider_error">Kết nối thất bại · Nhấn để thử lại</string>
 </resources>

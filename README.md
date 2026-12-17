@@ -4,10 +4,10 @@
 
 <img src="assets/Logo.png" alt="Melodrift" width="320" />
 
-### Offline, Local-Only Android Music Player
+### Local-First Android Music Player
 
 <p>
-  Forked from BitChord — featuring frosted &amp; liquid glass UI, artwork-driven theming, and a hi-res native audio engine, built exclusively for audio stored on your device.
+  Forked from BitChord — featuring frosted &amp; liquid glass UI, artwork-driven theming, and a hi-res native audio engine, built for local audio on your device with optional online lyrics, live translation, and Libre.fm / ListenBrainz scrobbling.
 </p>
 
 <br/>
@@ -65,15 +65,16 @@
 - **Grouped Settings UI & About page** — Mornye-inspired grouped Settings in pure-black Dark and Light themes with instant in-app search and a dedicated **About & Licenses** sub-page.
 - **Red & Monochrome accents** — selectable Mornye-style **Red** and **Monochrome** accent colors alongside dynamic artwork palettes, mesh backgrounds, and optional **4:3 cover art**.
 - **Player chrome controls** — expandable controls with synced lyrics marquee strip, configurable `Hide player handle` / volume bar / status bar toggles, and **Keep screen on** while Now Playing is open.
-- **Synced local lyrics & 60fps share cards** — word/syllable-level highlighting, embedded tag / `.lrc` / `.ttml` / `v1:` duet & HTML entity parsing, timing offset, and exportable **60fps video or image Lyrics Share Cards**.
-- **Offline JSON backup & restore** — export and restore playlists, starred tracks, settings, and your local Listener Profile via Android's Storage Access Framework (SAF).
+- **Synced lyrics, online lookup & 60fps share cards** — embedded tag / `.lrc` / `.ttml` / `v1:` duet parsing alongside ISRC-matched & metadata online lyrics (including Genius fallback) with bounded offline caching, live translation & romanization, timing offset, and exportable **60fps video or image Lyrics Share Cards**.
+- **Libre.fm & ListenBrainz scrobbling** — opt-in secret-free scrobbling with encrypted local token storage (`EncryptedSharedPreferences`) and durable offline outbox delivery via `WorkManager`.
+- **Local JSON backup & restore** — export and restore playlists, starred tracks, settings (excluding credentials), and your local Listener Profile via Android's Storage Access Framework (SAF).
 - **Custom app icons & 20 languages** — selectable monochrome, neon, and liquid-glass launcher icons alongside **20 app localizations** including **Swedish** and full **RTL** layouts (**Persian** with bundled **Vazirmatn** font, and **Hebrew**).
 
-#### Offline by Design
-- **No network permissions** — `INTERNET` and `ACCESS_NETWORK_STATE` permissions are completely stripped and cleartext traffic is disabled.
-- **Zero accounts or telemetry** — no analytics, crash reporters, remote endpoints, cloud sync, or external accounts.
-- **Automated offline verification** — Gradle's `:verifyOffline` task checks manifests, dependencies, runtime classpaths, and production sources.
-- **100% on-device processing** — artwork palette extraction, EBU R128 loudness scans, Replay analytics, listener traits, Automix, and 4-stem Karaoke models unpack from bundled assets and run strictly on-device.
+#### Privacy & Allowlisted Network Boundary
+- **Local-only playback & artwork** — media playback and Coil image loading remain strictly offline; cleartext HTTP traffic is disabled (`usesCleartextTraffic="false"`).
+- **Allowlisted HTTPS only** — network calls are confined strictly to configurable online lyrics providers, live translation/romanization, and Libre.fm / ListenBrainz scrobbling (with zero telemetry or ads).
+- **Automated boundary verification** — Gradle's `:verifyOffline` task checks manifests, dependencies, runtime classpaths, and production sources against the strict host and package allowlist.
+- **100% on-device audio processing** — artwork palette extraction, EBU R128 loudness scans, Replay analytics, listener traits, Automix, and 4-stem Karaoke models unpack from bundled assets and run strictly on-device.
 
     </td>
   </tr>
@@ -103,10 +104,10 @@ Sideloading outside an app store requires enabling **Install unknown apps** for 
 - **Android SDK** (`compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`)
 - **Android NDK** and **CMake `3.22.1+`**
 
-### Offline Verification & Tests
+### Boundary Verification & Tests
 
 ```bash
-# Verify zero network permissions, banned dependencies, or external endpoints
+# Verify manifests, classpaths, and sources comply with the allowlisted HTTPS network boundary
 ./gradlew :verifyOffline
 
 # Run shared KMP, UI, and Android unit tests (including locale completeness across all languages)
@@ -140,7 +141,7 @@ Then fill `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keysto
 
 <h1><a id="contributing"></a>Contributing</h1>
 
-Contributions that keep Melodrift strictly **offline and local-only** are welcome — pull requests that add network permissions, online streaming, or telemetry are out of scope.
+Contributions that keep Melodrift's audio playback strictly **local-only** and free of telemetry or streaming scrapers are welcome — pull requests that add streaming backends, ads, or analytics are out of scope.
 
 [**Contributing Guide**](CONTRIBUTING.md) · [**Code of Conduct**](CODE_OF_CONDUCT.md) · [**Maintainers**](MAINTAINERS.md) · [**Security Policy**](SECURITY.md)
 
@@ -152,7 +153,7 @@ Contributions that keep Melodrift strictly **offline and local-only** are welcom
 
 <h1><a id="credits"></a>Credits</h1>
 
-**Melodrift** is an offline, local-only fork of **[BitChord](https://github.com/kushagrasinghx/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
+**Melodrift** is a local-first fork of **[BitChord](https://github.com/kushagrasinghx/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
 
 Full credit goes to **kushagrasinghx** and the **BitChord** contributors for designing the UI, frosted/liquid glass system, and hi-res audio architecture that this fork builds upon.  
 Additional open-source inspirations and third-party components include **[Mornye](https://github.com/mornyeapp/Mornye)**, **[Orchard](https://github.com/SFG5453/Orchard)**, librempeg/FFmpeg, DST Decoder (DSD-Nexus), Google Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, SCNet, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, Jetpack SF Symbols, and Vazirmatn — see [NOTICE](NOTICE) for full copyright and license notices.
@@ -165,7 +166,7 @@ Additional open-source inspirations and third-party components include **[Mornye
 
 <h1><a id="disclaimer"></a>Disclaimer &amp; Legal Notice</h1>
 
-**Melodrift** is an independent, open-source **offline local media player**. It does **not** stream media, connect to any online music service, or support any third-party streaming platform.
+**Melodrift** is an independent, open-source **local media player**. It does **not** stream music, download audio, or support any third-party audio streaming platform.
 
 - **Local Playback Only:** Melodrift only indexes and plays audio files already present on your device's local storage. It does not host, download, distribute, or fetch audio from remote servers.
 - **No Third-Party Affiliation:** Melodrift is not affiliated with, endorsed by, or connected to YouTube, Google, any music streaming service, device manufacturer, or third-party platform.

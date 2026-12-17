@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.playback
 
+import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -28,7 +29,7 @@ class QueueOrderTimelineTest {
             )
 
         override fun getPeriod(periodIndex: Int, period: Period, setIds: Boolean): Period =
-            period.set(periodIndex, periodIndex, periodIndex, C.TIME_UNSET, 0L)
+            period.set(periodIndex, periodIndex, periodIndex, C.TIME_UNSET, 0L, AdPlaybackState.NONE, false)
 
         override fun getIndexOfPeriod(uid: Any) = (uid as? Int) ?: C.INDEX_UNSET
         override fun getUidOfPeriod(periodIndex: Int): Any = periodIndex

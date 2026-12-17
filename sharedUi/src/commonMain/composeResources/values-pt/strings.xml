@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">Baixo</string>
     <string name="karaoke_stem_other">Instrumentos</string>
     <string name="karaoke_device_too_slow">O karaokê precisa de um celular de alto desempenho. Este não é rápido o suficiente para rodá-lo sem travar.</string>
+    <string name="translate_lyrics">Traduzir letra</string>
+    <string name="show_original_lyrics">Mostrar letra original</string>
+    <string name="translating_lyrics_to">Traduzindo para %1$s…</string>
+    <string name="lyrics_translated_to">Traduzida para %1$s</string>
+    <string name="lyrics_already_in_language">Esta letra já está em %1$s</string>
+    <string name="lyrics_translation_unavailable">A tradução não está disponível agora</string>
+    <string name="romanize_lyrics">Romanizar letra</string>
+    <string name="romanizing_lyrics">Romanizando letra…</string>
+    <string name="lyrics_romanized">Pronúncia romanizada</string>
+    <string name="lyrics_already_romanized">Esta letra já usa caracteres latinos</string>
+    <string name="lyrics_romanization_unavailable">A romanização não está disponível para esta letra</string>
+    <string name="lyrics_provider_error">Falha na conexão · Toque para tentar novamente</string>
 </resources>

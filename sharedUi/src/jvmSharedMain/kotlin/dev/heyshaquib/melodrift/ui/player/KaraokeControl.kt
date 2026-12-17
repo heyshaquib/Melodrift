@@ -60,6 +60,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.sharedui.resources.Res
 import dev.heyshaquib.melodrift.sharedui.resources.karaoke_device_too_slow
 import dev.heyshaquib.melodrift.sharedui.resources.karaoke_failed
@@ -75,6 +76,54 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+
+/**
+ * Lyrics controls laid out on the left and right edges of the lyrics footer.
+ *
+ * When Karaoke is disabled in Settings, Romanization sits on the left and Translation on the right.
+ * When Karaoke is enabled, both reading-aid toggles share the left edge and the Karaoke mic sits on the right.
+ */
+@Composable
+internal fun LyricsToggles(
+    translation: LyricsTranslationUi,
+    lyrics: List<LyricLine>?,
+    karaoke: Boolean,
+    left: Boolean,
+    enabled: Boolean = true,
+    onTouch: () -> Unit = {},
+) {
+    val hasLyrics = enabled && !lyrics.isNullOrEmpty()
+    val translate = @Composable {
+        TranslationToggleButton(
+            state = translation.translationState,
+            showingTranslation = translation.showingTranslation,
+            enabled = hasLyrics,
+            onClick = {
+                onTouch()
+                translation.toggleTranslation()
+            },
+        )
+    }
+    when {
+        left -> Row(verticalAlignment = Alignment.Top) {
+            RomanizationToggleButton(
+                state = translation.romanizationState,
+                showingRomanization = translation.showingRomanization,
+                enabled = hasLyrics,
+                onClick = {
+                    onTouch()
+                    translation.toggleRomanization()
+                },
+            )
+            if (karaoke) {
+                Spacer(Modifier.width(8.dp))
+                translate()
+            }
+        }
+        karaoke -> KaraokeControl(enabled = enabled, onTouch = onTouch)
+        else -> translate()
+    }
+}
 
 /**
  * Karaoke's mic. Tapping it turns Karaoke on and off; while it is on, a column of four

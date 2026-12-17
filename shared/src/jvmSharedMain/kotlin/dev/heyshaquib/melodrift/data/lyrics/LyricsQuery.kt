@@ -1,14 +1,12 @@
 package dev.heyshaquib.melodrift.data.lyrics
 
 /**
- * A YouTube title, as a lyrics database would have indexed it.
+ * A track title normalized as a lyrics database indexes it.
  *
- * Every source here but [SimpMusicLyrics] is asked for a name, and the name
- * this app has is YouTube's, which is not the name anyone catalogued. "Dracula
- * (feat. JENNIE)" is filed by Apple, LRCLIB and everyone else as "Dracula", and
- * asked for verbatim it misses all of them — which is exactly how a track ends
- * up answered by whichever source happened to clean the title on its own
- * regardless of the order the user put their sources in.
+ * Online databases file recordings without upload packaging or featured-artist
+ * suffixes. "Dracula (feat. JENNIE)" is indexed as "Dracula", so cleaning
+ * credit tags once lets every provider answer for the same recording rather than
+ * falling through to whichever source happens to strip them on its own.
  *
  * ### What is taken off, and what is deliberately left on
  *

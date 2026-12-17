@@ -686,6 +686,8 @@ object LocalIndexStore {
         metadataHash = metadataHash,
     )
 
+    internal fun notifyLyricsRevision() = bumpLyricsRevision()
+
     private fun bumpRevision() {
         _indexRevision.value = _indexRevision.value + 1L
     }

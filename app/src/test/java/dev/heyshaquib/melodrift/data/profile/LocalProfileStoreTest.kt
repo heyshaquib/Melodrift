@@ -91,7 +91,7 @@ class LocalProfileStoreTest {
             nowMs = 1_700_000_200_000L,
         )
         assertNotEquals(saved1.photoFileName, saved3.photoFileName)
-        assertFalse(saved1.photoFile!!.exists())
+        assertFalse(saved1.photoFile.exists())
         assertTrue(saved3.photoFile!!.exists())
         // Name unchanged -> previous nameEditedMs preserved.
         assertEquals(1_700_000_100_000L, saved3.nameEditedMs)
@@ -106,7 +106,7 @@ class LocalProfileStoreTest {
         )
         assertNull(saved4.photoFileName)
         assertNull(saved4.photoFile)
-        assertFalse(saved3.photoFile!!.exists())
+        assertFalse(saved3.photoFile.exists())
     }
 
     @Test

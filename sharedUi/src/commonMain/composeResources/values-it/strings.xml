@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">Basso</string>
     <string name="karaoke_stem_other">Strumenti</string>
     <string name="karaoke_device_too_slow">Il karaoke richiede un telefono ad alte prestazioni. Questo non è abbastanza veloce per farlo funzionare in modo fluido.</string>
+    <string name="translate_lyrics">Traduci testo</string>
+    <string name="show_original_lyrics">Mostra testo originale</string>
+    <string name="translating_lyrics_to">Traduzione in %1$s…</string>
+    <string name="lyrics_translated_to">Tradotto in %1$s</string>
+    <string name="lyrics_already_in_language">Questo testo è già in %1$s</string>
+    <string name="lyrics_translation_unavailable">La traduzione non è disponibile al momento</string>
+    <string name="romanize_lyrics">Traslittera il testo</string>
+    <string name="romanizing_lyrics">Traslitterazione del testo…</string>
+    <string name="lyrics_romanized">Pronuncia traslitterata</string>
+    <string name="lyrics_already_romanized">Questo testo usa già caratteri latini</string>
+    <string name="lyrics_romanization_unavailable">La traslitterazione non è disponibile per questo testo</string>
+    <string name="lyrics_provider_error">Connessione non riuscita · Tocca per riprovare</string>
 </resources>

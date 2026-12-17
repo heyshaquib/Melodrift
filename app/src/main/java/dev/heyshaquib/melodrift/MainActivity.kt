@@ -286,6 +286,11 @@ import dev.heyshaquib.melodrift.ui.components.topBarContentPadding
 import dev.heyshaquib.melodrift.ui.components.topBarHeight
 import dev.heyshaquib.melodrift.ui.components.AppLanguageDialog
 import dev.heyshaquib.melodrift.ui.components.HomeLayoutDialog
+import dev.heyshaquib.melodrift.ui.components.LibrefmEndpointHost
+import dev.heyshaquib.melodrift.ui.components.LibrefmSignInHost
+import dev.heyshaquib.melodrift.ui.components.ListenBrainzTokenHost
+import dev.heyshaquib.melodrift.ui.components.LyricsSourcesDialog
+import dev.heyshaquib.melodrift.ui.components.TranslationLanguageDialog
 import dev.heyshaquib.melodrift.ui.icons.MelodriftIcons
 import androidx.media3.common.Player
 import dev.heyshaquib.melodrift.data.OfflinePlaylists
@@ -560,6 +565,7 @@ private fun MelodriftApp(
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val hazeState = remember { HazeState() }
+    val settingsHazeState = remember { HazeState() }
     // Recording the backdrop layer costs a draw pass, so it only runs when a
     // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
     val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -684,6 +690,11 @@ private fun MelodriftApp(
     var librarySortMenuOpen by remember { mutableStateOf(false) }
     var showHomeLayoutEditor by remember { mutableStateOf(false) }
     var showAppLanguage by remember { mutableStateOf(false) }
+    var showLyricsSources by remember { mutableStateOf(false) }
+    var showTranslationLanguage by remember { mutableStateOf(false) }
+    var showLibrefmLogin by remember { mutableStateOf(false) }
+    var showLibrefmEndpoint by remember { mutableStateOf(false) }
+    var showListenBrainzToken by remember { mutableStateOf(false) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     var pendingLyricsImportTrackKey by remember { mutableStateOf<String?>(null) }
@@ -1073,8 +1084,17 @@ private fun MelodriftApp(
     val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     LaunchedEffect(
-        player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
-        lyricsSourceOrder, prioritizeSyllableSync, lyricsRevision,
+        player.song?.videoId,
+        player.song?.title,
+        player.song?.artist,
+        player.song?.albumName,
+        player.song?.localUri,
+        player.durationMs,
+        syncedLyricsEnabled,
+        lyricsSources,
+        lyricsSourceOrder,
+        prioritizeSyllableSync,
+        lyricsRevision,
     ) {
         player.song?.let {
             viewModel.loadLyrics(
@@ -2181,6 +2201,11 @@ private fun MelodriftApp(
             onShareProfile = { showProfileShare = true },
             onOpenAbout = { navigator.push(AppRoute.SettingsAbout) },
             onAppLanguage = { showAppLanguage = true },
+            onLyricsSources = { showLyricsSources = true },
+            onTranslationLanguage = { showTranslationLanguage = true },
+            onOpenLibrefmLogin = { showLibrefmLogin = true },
+            onOpenLibrefmEndpoint = { showLibrefmEndpoint = true },
+            onOpenListenBrainzLogin = { showListenBrainzToken = true },
             onCustomizeHome = { showHomeLayoutEditor = true },
             onConfirmBitPerfect = { confirmBitPerfect = it },
             onConfirmFixedVolume = { confirmFixedVolume = true },
@@ -3258,7 +3283,7 @@ private fun MelodriftApp(
                 val useSettingsTopFade = isSettingsRoot || isSettingsCenterTitlePage
                 val settingsCanvasBg = settingsCanvasColor(MaterialTheme.colorScheme)
                 val barDetailPalette = if (isDetailVisible) {
-                    rememberArtworkPalette(imageUrl = detail?.thumbnailUrl)
+                    rememberArtworkPalette(imageUrl = detail.thumbnailUrl)
                 } else {
                     detailPalette
                 }
@@ -3912,13 +3937,20 @@ private fun MelodriftApp(
         }
 
         // Option 1B iOS-style Settings Modal Sheet hovering above the scaled underlay.
+        val settingsOverlayHazeState = if (settingsPartition.isOpen) settingsHazeState else hazeState
         SettingsSheetHost(
             partition = settingsPartition,
             pageStates = pageStates,
             hasBlockingChildOverlay = showHomeLayoutEditor ||
                 showAppLanguage ||
+                showLyricsSources ||
+                showTranslationLanguage ||
+                showLibrefmLogin ||
+                showLibrefmEndpoint ||
+                showListenBrainzToken ||
                 confirmBitPerfect != null ||
                 confirmFixedVolume ||
+                dev.heyshaquib.melodrift.ui.screens.KaraokeAlert.asking ||
                 (replayDrawable && replayStory != null) ||
                 showReplayShare ||
                 showProfileShare ||
@@ -3931,6 +3963,7 @@ private fun MelodriftApp(
             renderRoute = { targetRoute, sheetContentPadding ->
                 renderSettingsFamilyRoute(targetRoute, sheetContentPadding, false)
             },
+            hazeState = settingsHazeState,
         )
 
         val playerRaised = showNowPlaying && playerSong != null
@@ -4420,12 +4453,12 @@ private fun MelodriftApp(
             HomeLayoutEditorHost(
                 state = visibleHomeState,
                 includeTopPicks = !hideTopPicks,
-                hazeState = hazeState,
+                hazeState = settingsOverlayHazeState,
                 onDismiss = { showHomeLayoutEditor = false },
             )
         }
 
-        dev.heyshaquib.melodrift.ui.screens.KaraokeAlertHost(hazeState)
+        dev.heyshaquib.melodrift.ui.screens.KaraokeAlertHost(settingsOverlayHazeState)
 
         // ---- Pick which credited artist to open ----
         artistPickerTarget?.let { target ->
@@ -5037,14 +5070,54 @@ private fun MelodriftApp(
         if (showAppLanguage) {
             BackHandler { showAppLanguage = false }
             AppLanguageDialog(
-                hazeState = hazeState,
+                hazeState = settingsOverlayHazeState,
                 onDismiss = { showAppLanguage = false },
+            )
+        }
+
+        if (showLyricsSources) {
+            BackHandler { showLyricsSources = false }
+            LyricsSourcesDialog(
+                hazeState = settingsOverlayHazeState,
+                onDismiss = { showLyricsSources = false },
+            )
+        }
+
+        if (showTranslationLanguage) {
+            BackHandler { showTranslationLanguage = false }
+            TranslationLanguageDialog(
+                hazeState = settingsOverlayHazeState,
+                onDismiss = { showTranslationLanguage = false },
+            )
+        }
+
+        if (showLibrefmLogin) {
+            BackHandler { showLibrefmLogin = false }
+            LibrefmSignInHost(
+                hazeState = settingsOverlayHazeState,
+                onClose = { showLibrefmLogin = false },
+            )
+        }
+
+        if (showLibrefmEndpoint) {
+            BackHandler { showLibrefmEndpoint = false }
+            LibrefmEndpointHost(
+                hazeState = settingsOverlayHazeState,
+                onClose = { showLibrefmEndpoint = false },
+            )
+        }
+
+        if (showListenBrainzToken) {
+            BackHandler { showListenBrainzToken = false }
+            ListenBrainzTokenHost(
+                hazeState = settingsOverlayHazeState,
+                onClose = { showListenBrainzToken = false },
             )
         }
 
         confirmBitPerfect?.let { mode ->
             ConfirmationAlert(
-                hazeState = hazeState,
+                hazeState = settingsOverlayHazeState,
                 title = stringResource(R.string.bit_perfect_confirm_title),
                 description = stringResource(R.string.bit_perfect_confirm_message),
                 confirmLabel = stringResource(R.string.enable),
@@ -5058,7 +5131,7 @@ private fun MelodriftApp(
 
         if (confirmFixedVolume) {
             ConfirmationAlert(
-                hazeState = hazeState,
+                hazeState = settingsOverlayHazeState,
                 title = stringResource(R.string.usb_allow_fixed_volume_confirm_title),
                 description = stringResource(R.string.usb_allow_fixed_volume_confirm_message),
                 confirmLabel = stringResource(R.string.enable),
@@ -5071,7 +5144,7 @@ private fun MelodriftApp(
         }
 
         // Over the page and its frosted bars, under nothing but the alerts.
-        DacVolumeHud(hazeState)
+        DacVolumeHud(settingsOverlayHazeState)
     }
     }
 }

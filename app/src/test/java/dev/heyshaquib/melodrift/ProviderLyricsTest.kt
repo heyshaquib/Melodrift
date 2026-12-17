@@ -16,16 +16,39 @@ import org.junit.Test
 class ProviderLyricsTest {
 
     @Test
-    fun `only offline local lyrics sources are exposed`() {
-        assertEquals(listOf(LyricsSource.EMBEDDED, LyricsSource.LOCAL_FILE), LyricsSource.entries)
-        assertEquals(listOf(LyricsSource.EMBEDDED, LyricsSource.LOCAL_FILE), LyricsSource.offered)
+    fun `local and allowlisted online lyrics sources are exposed in priority order`() {
+        val expected = listOf(
+            LyricsSource.EMBEDDED,
+            LyricsSource.LOCAL_FILE,
+            LyricsSource.LRC_RED,
+            LyricsSource.BINI_LYRICS,
+            LyricsSource.BETTER_LYRICS,
+            LyricsSource.BETTER_LYRICS_PORTATO,
+            LyricsSource.LYRICS_PLUS,
+            LyricsSource.UNISON,
+            LyricsSource.KUGOU,
+            LyricsSource.LRCLIB,
+            LyricsSource.GENIUS,
+        )
+        assertEquals(expected, LyricsSource.entries)
+        assertEquals(expected, LyricsSource.offered)
     }
 
     @Test
-    fun `ordered merges saved offline priority cleanly`() {
-        val customOrder = LyricsSource.ordered(listOf(LyricsSource.LOCAL_FILE, LyricsSource.EMBEDDED))
-        assertEquals(listOf(LyricsSource.LOCAL_FILE, LyricsSource.EMBEDDED), customOrder)
-        assertEquals(LyricsSource.offered, LyricsSource.ordered(listOf(LyricsSource.LOCAL_FILE)))
+    fun `ordered merges saved priority cleanly and enables upgraded online sources`() {
+        val upgraded = LyricsSource.ordered(listOf(LyricsSource.LOCAL_FILE, LyricsSource.EMBEDDED))
+        assertEquals(LyricsSource.LOCAL_FILE, upgraded[0])
+        assertEquals(LyricsSource.EMBEDDED, upgraded[1])
+        assertEquals(LyricsSource.offered.size, upgraded.size)
+        assertEquals(LyricsSource.offered.drop(2), upgraded.drop(2))
+
+        val custom = LyricsSource.ordered(
+            listOf(LyricsSource.EMBEDDED, LyricsSource.LOCAL_FILE, LyricsSource.GENIUS, LyricsSource.LRCLIB),
+        )
+        assertEquals(LyricsSource.EMBEDDED, custom.first())
+        assertEquals(LyricsSource.LOCAL_FILE, custom[1])
+        assertEquals(LyricsSource.offered.size, custom.size)
+        assertTrue(custom.indexOf(LyricsSource.GENIUS) < custom.indexOf(LyricsSource.LRCLIB))
         assertEquals(LyricsSource.offered, LyricsSource.ordered(emptyList()))
     }
 

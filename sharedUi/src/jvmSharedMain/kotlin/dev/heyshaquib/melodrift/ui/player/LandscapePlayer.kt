@@ -547,6 +547,7 @@ internal fun LandscapeCredits(
 @Composable
 internal fun LandscapeLyricsPane(
     hasLyrics: Boolean,
+    lyricsUnavailable: Boolean = false,
     /** Shown in place of the sheet while there are no lines to draw. */
     placeholder: String,
     status: String,
@@ -555,7 +556,8 @@ internal fun LandscapeLyricsPane(
     picking: Boolean = false,
     /** The pick bar itself, drawn in place of the row below. */
     pickBar: @Composable () -> Unit = {},
-    karaokeToggle: @Composable () -> Unit = {},
+    romanizationToggle: @Composable () -> Unit = {},
+    translationToggle: @Composable () -> Unit = {},
     onImportLyricsFile: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     panel: @Composable (Modifier) -> Unit,
@@ -583,7 +585,7 @@ internal fun LandscapeLyricsPane(
                         color = Color.White.copy(alpha = 0.6f),
                         textAlign = TextAlign.Center,
                     )
-                    if (onImportLyricsFile != null && placeholder == stringResource(Res.string.lyrics_not_available)) {
+                    if (onImportLyricsFile != null && lyricsUnavailable) {
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = stringResource(Res.string.import_lyrics_file),
@@ -612,7 +614,9 @@ internal fun LandscapeLyricsPane(
                     .padding(top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(34.dp))
+                Box(Modifier.height(34.dp).widthIn(min = LYRICS_TOGGLE_SLOT), contentAlignment = Alignment.CenterStart) {
+                    if (hasLyrics) romanizationToggle()
+                }
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -624,10 +628,13 @@ internal fun LandscapeLyricsPane(
                         onStatusClick = onStatusClick,
                     )
                 }
-                Box(Modifier.size(34.dp), contentAlignment = Alignment.CenterEnd) {
-                    karaokeToggle()
+                Box(Modifier.height(34.dp).widthIn(min = LYRICS_TOGGLE_SLOT), contentAlignment = Alignment.CenterEnd) {
+                    translationToggle()
                 }
             }
         }
     }
 }
+
+/** Two 34dp lyrics toggles and the gap between them: romanization and translation on the left. */
+private val LYRICS_TOGGLE_SLOT = 76.dp

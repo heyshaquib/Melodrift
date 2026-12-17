@@ -225,6 +225,11 @@ internal fun SettingsFamilyRouteContent(
     onShareProfile: () -> Unit,
     onOpenAbout: () -> Unit,
     onAppLanguage: () -> Unit,
+    onLyricsSources: () -> Unit = {},
+    onTranslationLanguage: () -> Unit = {},
+    onOpenLibrefmLogin: () -> Unit = {},
+    onOpenLibrefmEndpoint: () -> Unit = {},
+    onOpenListenBrainzLogin: () -> Unit = {},
     onCustomizeHome: () -> Unit,
     onConfirmBitPerfect: (BitPerfectMode) -> Unit,
     onConfirmFixedVolume: () -> Unit,
@@ -248,6 +253,11 @@ internal fun SettingsFamilyRouteContent(
                 onEqualizer = onOpenEqualizer,
                 onOpenReplay = onOpenReplay,
                 onAppLanguage = onAppLanguage,
+                onLyricsSources = onLyricsSources,
+                onTranslationLanguage = onTranslationLanguage,
+                onOpenLibrefmLogin = onOpenLibrefmLogin,
+                onOpenLibrefmEndpoint = onOpenLibrefmEndpoint,
+                onOpenListenBrainzLogin = onOpenListenBrainzLogin,
                 onOpenAbout = onOpenAbout,
                 onCustomizeHome = onCustomizeHome,
                 onConfirmBitPerfect = onConfirmBitPerfect,
@@ -352,6 +362,7 @@ fun SettingsSheetHost(
     onPopWithinSheet: () -> Unit,
     onBackPressedOverride: (() -> Unit)?,
     renderRoute: @Composable (route: AppRoute, sheetContentPadding: PaddingValues) -> Unit,
+    hazeState: HazeState = remember { HazeState() },
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -584,7 +595,6 @@ fun SettingsSheetHost(
         DisposableEffect(sheetBackdrop) {
             onDispose { sheetBackdrop.release() }
         }
-        val sheetHazeState = remember { HazeState() }
 
         SettingsSurfaceTheme {
             val canvasColor = settingsCanvasColor(MaterialTheme.colorScheme)
@@ -619,7 +629,8 @@ fun SettingsSheetHost(
                     modifier = Modifier
                         .fillMaxSize()
                         .snapshotBackdropSource(sheetBackdrop, floor = canvasColor)
-                        .hazeSource(sheetHazeState),
+                        .hazeSource(hazeState)
+                        .background(canvasColor),
                 ) {
                     CupertinoSlideNavHost(
                         stack = mountedStack,
@@ -644,7 +655,7 @@ fun SettingsSheetHost(
                         activeRoute = activeEntry.route,
                         isRoot = activeEntry.route == AppRoute.Settings && activeEntry.id == mountedStack.firstOrNull()?.id,
                         canvasColor = canvasColor,
-                        hazeState = sheetHazeState,
+                        hazeState = hazeState,
                         reduceMotion = reduceMotion,
                         pace = pace,
                         onBack = handleSubpageBack,

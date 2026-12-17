@@ -51,7 +51,7 @@ private class LocalOnlyDataSource(private val context: Context) : DataSource {
             null, "", "file" -> fileSource
             "content" -> contentSource
             "android.resource", "rawresource" -> rawSource
-            else -> throw IOException("Offline-only build blocked non-local URI scheme: ${uri.scheme}")
+            else -> throw IOException("Local playback blocked non-local URI scheme: ${uri.scheme}")
         }
         active = chosen
         return chosen.open(dataSpec)

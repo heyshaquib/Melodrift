@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">Бас</string>
     <string name="karaoke_stem_other">Инструменты</string>
     <string name="karaoke_device_too_slow">Для караоке нужен производительный телефон. Этот недостаточно быстрый, чтобы караоке работало плавно.</string>
+    <string name="translate_lyrics">Перевести текст</string>
+    <string name="show_original_lyrics">Показать оригинал</string>
+    <string name="translating_lyrics_to">Перевод на %1$s…</string>
+    <string name="lyrics_translated_to">Переведено на %1$s</string>
+    <string name="lyrics_already_in_language">Текст уже на языке %1$s</string>
+    <string name="lyrics_translation_unavailable">Перевод сейчас недоступен</string>
+    <string name="romanize_lyrics">Транслитерировать текст</string>
+    <string name="romanizing_lyrics">Транслитерация текста…</string>
+    <string name="lyrics_romanized">Произношение латиницей</string>
+    <string name="lyrics_already_romanized">Этот текст уже написан латиницей</string>
+    <string name="lyrics_romanization_unavailable">Транслитерация недоступна для этого текста</string>
+    <string name="lyrics_provider_error">Ошибка подключения · Нажмите для повтора</string>
 </resources>

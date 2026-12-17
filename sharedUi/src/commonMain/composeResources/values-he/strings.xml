@@ -281,4 +281,16 @@
     <string name="karaoke_stem_bass">בס</string>
     <string name="karaoke_stem_other">כלים</string>
     <string name="karaoke_device_too_slow">קריוקי דורש טלפון בעל ביצועים גבוהים. הטלפון הזה לא מהיר מספיק כדי להפעיל אותו בצורה חלקה.</string>
+    <string name="translate_lyrics">תרגם מילים</string>
+    <string name="show_original_lyrics">הצג מילים מקוריות</string>
+    <string name="translating_lyrics_to">מתרגם ל%1$s…</string>
+    <string name="lyrics_translated_to">תורגם ל%1$s</string>
+    <string name="lyrics_already_in_language">המילים כבר ב%1$s</string>
+    <string name="lyrics_translation_unavailable">התרגום אינו זמין כרגע</string>
+    <string name="romanize_lyrics">תעתיק לטיני למילים</string>
+    <string name="romanizing_lyrics">מתעתק את המילים…</string>
+    <string name="lyrics_romanized">הגייה בתעתיק לטיני</string>
+    <string name="lyrics_already_romanized">המילים האלה כבר כתובות באותיות לטיניות</string>
+    <string name="lyrics_romanization_unavailable">תעתיק לטיני לא זמין למילים האלה</string>
+    <string name="lyrics_provider_error">החיבור נכשל · הקישו כדי לנסות שוב</string>
 </resources>

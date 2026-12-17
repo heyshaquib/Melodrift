@@ -31,7 +31,7 @@ In scope:
 
 - The Melodrift Android application (`app/`, `shared/`, `sharedUi/`)
 - Native C/C++ audio decoders, DSD/DST, USB transport, and analysis components (`app/src/main/cpp/`, `native/`)
-- Local URI (`ACTION_VIEW`, `content://`, `file://`), MediaStore, and local storage handling, as well as any violation of Melodrift's zero-network offline boundary
+- Local URI (`ACTION_VIEW`, `content://`, `file://`), MediaStore, encrypted `melodrift_auth` storage, and any violation of Melodrift's allowlisted HTTPS-only network boundary (local-only audio playback and image loading, no streaming or telemetry)
 - The build and release workflows in `.github/workflows`
 - Official release artifacts published on this repository's Releases page
 

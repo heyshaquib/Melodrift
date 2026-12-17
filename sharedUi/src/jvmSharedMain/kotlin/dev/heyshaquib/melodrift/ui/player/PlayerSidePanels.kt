@@ -9,13 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
 import dev.heyshaquib.melodrift.data.model.Song
 import dev.heyshaquib.melodrift.playback.PlaybackPosition
 import dev.heyshaquib.melodrift.sharedui.resources.*
 import dev.heyshaquib.melodrift.ui.LyricsProviderState
+import dev.heyshaquib.melodrift.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import org.jetbrains.compose.resources.stringArrayResource
@@ -51,6 +51,7 @@ fun LyricsSidePanel(
     modifier: Modifier = Modifier,
 ) {
     val lyricsTrackKey = song.localUri ?: song.videoId
+    val haptics = rememberHaptics()
     val lyricsOffsetMs by rememberLyricsOffsetMs(lyricsTrackKey)
     val lyricsPlayhead = rememberLyricPlayhead(position, lyricsTrackKey)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
@@ -60,12 +61,13 @@ fun LyricsSidePanel(
     val lyricsLoadingText = remember(song.videoId, lyricsLoadingLines) {
         lyricsLoadingLines.randomOrNull().orEmpty()
     }
-    val displayedLyrics = lyrics.orEmpty()
-    val lyricsStatus = rememberLyricsStatus(
+    val lyricsTranslation = rememberLyricsTranslation(
+        trackId = song.videoId,
         lyrics = lyrics,
         lyricsSource = lyricsSource,
         lyricsUnavailable = lyricsUnavailable,
         loadingText = lyricsLoadingText,
+        haptics = haptics,
     )
     // The provider drawer frosts this column, not the page beside it.
     val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
@@ -75,33 +77,47 @@ fun LyricsSidePanel(
     Box(modifier) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             LandscapeLyricsPane(
-                hasLyrics = displayedLyrics.isNotEmpty(),
+                hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
+                lyricsUnavailable = lyricsUnavailable,
                 placeholder = if (lyricsUnavailable) {
                     stringResource(Res.string.lyrics_not_available)
                 } else {
                     lyricsLoadingText
                 },
-                status = lyricsStatus,
+                status = lyricsTranslation.status,
                 onStatusClick = { showLyricsProviders = true },
-                karaokeToggle = { if (karaokeFeature) KaraokeControl() },
+                romanizationToggle = {
+                    LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = true)
+                },
+                translationToggle = {
+                    LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = false)
+                },
                 onImportLyricsFile = onImportLyricsFile,
             ) { panelModifier ->
-                // Controls always open, as in the landscape player: there
-                // is no transport hidden behind these lines for a tap to
-                // bring back.
-                LyricsPanel(
-                    lines = displayedLyrics,
-                    trackKey = song.videoId,
-                    playhead = lyricsPlayhead,
-                    looking = !lyricsUnavailable,
-                    isPlaying = isPlaying && position.advancing,
-                    onSeekToLine = seekToLyric,
-                    controlsOpen = true,
-                    onRevealControls = {},
-                    onHideControls = {},
-                    centerFocus = true,
-                    modifier = panelModifier.fillMaxSize(),
-                )
+                LyricsTranslationMotion(
+                    trigger = lyricsTranslation.transition,
+                    reduceMotion = lyricsTranslation.reduceMotion,
+                    modifier = panelModifier,
+                ) { particleProgress ->
+                    // Controls always open, as in the landscape player: there
+                    // is no transport hidden behind these lines for a tap to
+                    // bring back.
+                    LyricsPanel(
+                        lines = lyrics.orEmpty(),
+                        subLines = lyricsTranslation.subLines,
+                        trackKey = song.videoId,
+                        playhead = lyricsPlayhead,
+                        looking = !lyricsUnavailable,
+                        isPlaying = isPlaying && position.advancing,
+                        onSeekToLine = seekToLyric,
+                        controlsOpen = true,
+                        onRevealControls = {},
+                        onHideControls = {},
+                        translationProgress = particleProgress,
+                        centerFocus = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
         if (showLyricsProviders) {
@@ -109,6 +125,7 @@ fun LyricsSidePanel(
                 hazeState = haze,
                 currentSource = lyricsSource,
                 states = lyricsProviderStates,
+                trackKey = lyricsTrackKey,
                 onSelect = onSelectLyricsProvider,
                 onDismiss = { showLyricsProviders = false },
                 hasImportedLyrics = hasImportedLyrics,
