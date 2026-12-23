@@ -3,9 +3,9 @@ package dev.heyshaquib.melodrift
 import android.Manifest
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,16 +20,16 @@ import org.junit.runner.RunWith
 import java.io.IOException
 
 /**
- * Runtime on-device verification of Melodrift's offline guarantee:
- * no network permissions in the installed package, cleartext traffic disabled,
- * and remote schemes blocked before any socket is created.
+ * Runtime on-device verification of Melodrift's local-playback and
+ * allowlisted-HTTPS boundary: no Wi-Fi/network-control permissions, cleartext
+ * traffic disabled, and remote schemes rejected before any media socket opens.
  */
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class OfflineGuaranteeInstrumentedTest {
 
     @Test
-    fun packageHoldsNoNetworkPermissions() {
+    fun packageHoldsNoForbiddenNetworkPermissions() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val pm = context.packageManager
         val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -43,9 +43,9 @@ class OfflineGuaranteeInstrumentedTest {
         }
 
         val requested = pkgInfo.requestedPermissions?.toSet().orEmpty()
+        // INTERNET and ACCESS_NETWORK_STATE are allowlisted for lyrics/translation/scrobbling;
+        // network-control and Wi-Fi inspection permissions remain forbidden.
         val forbidden = listOf(
-            Manifest.permission.INTERNET,
-            Manifest.permission.ACCESS_NETWORK_STATE,
             Manifest.permission.ACCESS_WIFI_STATE,
             Manifest.permission.CHANGE_NETWORK_STATE,
             Manifest.permission.CHANGE_WIFI_STATE,
@@ -75,12 +75,12 @@ class OfflineGuaranteeInstrumentedTest {
         for (url in listOf("https://example.com/audio.mp3", "http://127.0.0.1:8080/test.flac")) {
             val source = factory.createDataSource()
             try {
-                source.open(DataSpec(Uri.parse(url)))
+                source.open(DataSpec(url.toUri()))
                 fail("Expected LocalOnlyDataSourceFactory to reject $url")
             } catch (expected: IOException) {
                 assertTrue(
                     "Unexpected rejection message for $url: ${expected.message}",
-                    expected.message?.contains("Offline-only build blocked") == true,
+                    expected.message?.contains("Local playback blocked non-local URI scheme:") == true,
                 )
             } finally {
                 runCatching { source.close() }

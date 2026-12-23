@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
  * SessionPlayer gives next/previous/scrub/play their own party, Cast and
  * crossfade handling.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class StableSessionDispatchTest {
 
