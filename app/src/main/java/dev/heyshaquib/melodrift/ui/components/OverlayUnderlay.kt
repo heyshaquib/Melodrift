@@ -1,6 +1,5 @@
 package dev.heyshaquib.melodrift.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +14,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
@@ -70,9 +70,11 @@ class OverlayUnderlayController {
     private data class OverlayEntry(
         val depth: Float,
         val transitionActive: Boolean,
+        val depthProvider: (() -> Float)? = null,
     )
 
     private val entries = LinkedHashMap<Any, OverlayEntry>()
+    private var hasLiveProviders by mutableStateOf(false)
 
     var depthProgress by mutableFloatStateOf(0f)
         private set
@@ -87,13 +89,37 @@ class OverlayUnderlayController {
     val pauseBars: Boolean
         get() = isTransitionActive && !userTouchedUnderlay
 
-    fun update(key: Any, depth: Float = 0f, transitionActive: Boolean = false) {
+    /**
+     * Reads current underlay depth (`0f..1f`), consulting any live [depthProvider] lambdas
+     * so layer/draw modifiers track animations without per-frame composition invalidation.
+     */
+    fun liveDepthProgress(): Float {
+        if (!hasLiveProviders) return depthProgress
+        var maxDepth = depthProgress
+        for (entry in entries.values) {
+            val raw = entry.depthProvider?.invoke() ?: continue
+            val normalized = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
+            if (normalized > maxDepth) maxDepth = normalized
+        }
+        return maxDepth
+    }
+
+    fun update(
+        key: Any,
+        depth: Float = 0f,
+        transitionActive: Boolean = false,
+        depthProvider: (() -> Float)? = null,
+    ) {
         val normalizedDepth = if (depth.isFinite()) depth.coerceIn(0f, 1f) else 0f
-        if (normalizedDepth <= 0f && !transitionActive) {
+        if (depthProvider == null && normalizedDepth <= 0f && !transitionActive) {
             remove(key)
             return
         }
-        val next = OverlayEntry(depth = normalizedDepth, transitionActive = transitionActive)
+        val next = OverlayEntry(
+            depth = normalizedDepth,
+            transitionActive = transitionActive,
+            depthProvider = depthProvider,
+        )
         if (entries[key] != next) {
             entries[key] = next
             recompute()
@@ -115,10 +141,13 @@ class OverlayUnderlayController {
     private fun recompute() {
         var maxDepth = 0f
         var active = false
+        var live = false
         for (entry in entries.values) {
             if (entry.depth > maxDepth) maxDepth = entry.depth
             if (entry.transitionActive) active = true
+            if (entry.depthProvider != null) live = true
         }
+        hasLiveProviders = live
         depthProgress = maxDepth
         isTransitionActive = active
         if (!active) {
@@ -159,13 +188,6 @@ fun OverlayUnderlayContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val visual = computeUnderlayVisualState(
-        depth = controller.depthProgress,
-        reduceMotion = reduceMotion,
-    )
-    // Only allocate an offscreen GPU layer when rounded depth clipping is actually visible (Option 1B),
-    // avoiding wasted full-screen offscreen FBO allocations during nav slide/zoom transitions.
-    val useOffscreen = visual.cornerDp > 0.01f
     val density = LocalDensity.current
     val statusBarPx = stableStatusBarInsets().getTop(density).toFloat()
 
@@ -182,6 +204,10 @@ fun OverlayUnderlayContainer(
                 }
             }
             .graphicsLayer {
+                val visual = computeUnderlayVisualState(
+                    depth = controller.liveDepthProgress(),
+                    reduceMotion = reduceMotion,
+                )
                 scaleX = visual.scale
                 scaleY = visual.scale
                 transformOrigin = TransformOrigin.Center
@@ -199,23 +225,26 @@ fun OverlayUnderlayContainer(
                 if (visual.cornerDp > 0.01f) {
                     shape = RoundedCornerShape(visual.cornerDp.dp)
                     clip = true
+                    compositingStrategy = CompositingStrategy.Offscreen
                 } else {
                     clip = false
-                }
-                compositingStrategy = if (useOffscreen) {
-                    CompositingStrategy.Offscreen
-                } else {
-                    CompositingStrategy.Auto
+                    compositingStrategy = CompositingStrategy.Auto
                 }
             },
     ) {
         content()
-        if (visual.scrimAlpha > 0.001f) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = visual.scrimAlpha)),
-            )
-        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val alpha = computeUnderlayVisualState(
+                        depth = controller.liveDepthProgress(),
+                        reduceMotion = reduceMotion,
+                    ).scrimAlpha
+                    if (alpha > 0.001f) {
+                        drawRect(Color.Black.copy(alpha = alpha))
+                    }
+                },
+        )
     }
 }

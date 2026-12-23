@@ -120,4 +120,29 @@ class SettingsSheetHostTest {
         assertEquals(1, result.sheetStack.size)
         assertEquals(AppRoute.Settings, result.sheetStack.last().route)
     }
+
+    @Test
+    fun dismissInitialVelocity_preservesDownwardFlingAndPreventsOffscreenOvershoot() {
+        assertEquals(0f, computeDismissInitialVelocity(0f, 2000f, 1f, 1f), 0.0001f)
+        assertEquals(0f, computeDismissInitialVelocity(-1200f, 2000f, 1f, 1f), 0.0001f)
+
+        // Moderate downward fling: exact unit velocity (-3000 / 2000 = -1.5 /s).
+        val moderate = computeDismissInitialVelocity(
+            velocityYPxPerSec = 3000f,
+            availableTravelPx = 2000f,
+            startOpenFraction = 0.8f,
+            pace = 1f,
+        )
+        assertEquals(-1.5f, moderate, 0.0001f)
+
+        // Fast flick near bottom: clamped cleanly to -omega * startOpenFraction so spring never overshoots < 0.
+        val nearBottomFast = computeDismissInitialVelocity(
+            velocityYPxPerSec = 9000f,
+            availableTravelPx = 2000f,
+            startOpenFraction = 0.1f,
+            pace = 1f,
+        )
+        val omega = (2.0 * Math.PI / 0.35).toFloat()
+        assertEquals(-omega * 0.1f, nearBottomFast, 0.0001f)
+    }
 }

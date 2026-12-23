@@ -855,7 +855,7 @@ private fun MelodriftApp(
             visibleEntry = visibleEntry,
         )
     }
-    var settingsSheetDepth by remember { mutableFloatStateOf(0f) }
+    var settingsSheetCoversStatusBar by remember { mutableStateOf(false) }
 
     /** The route on screen, or null when a release page or a tab is. */
     val route = visibleEntry?.route
@@ -882,7 +882,7 @@ private fun MelodriftApp(
     SystemBarIcons(
         dark = !darkTheme &&
             !showNowPlaying &&
-            settingsSheetDepth <= 0.2f &&
+            !settingsSheetCoversStatusBar &&
             route != AppRoute.Replay &&
             replayStory == null &&
             !onboardingVisible,
@@ -2271,11 +2271,14 @@ private fun MelodriftApp(
     val reduceMotion = rememberReduceMotion()
     CompositionLocalProvider(LocalOverlayUnderlayController provides underlayController) {
     val themeBackground = MaterialTheme.colorScheme.background
-    val modalStageColor = if (underlayController.depthProgress > 0.001f) Color.Black else themeBackground
     Box(
         Modifier
             .fillMaxSize()
-            .background(modalStageColor)
+            .drawBehind {
+                drawRect(
+                    if (underlayController.liveDepthProgress() > 0.001f) Color.Black else themeBackground,
+                )
+            }
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the
@@ -3956,7 +3959,12 @@ private fun MelodriftApp(
                 showProfileShare ||
                 (showNowPlaying && playerSong != null),
             bottomPadding = settingsBottomPadding,
-            onDepthChanged = { settingsSheetDepth = it },
+            onDepthChanged = { depth ->
+                val covers = depth > 0.2f
+                if (settingsSheetCoversStatusBar != covers) {
+                    settingsSheetCoversStatusBar = covers
+                }
+            },
             onDismissAll = { rootEntryId -> navigator.popFrom(rootEntryId) },
             onPopWithinSheet = { navigator.pop() },
             onBackPressedOverride = if (route == AppRoute.ProfileEdit) profileEditCloseHandler else null,

@@ -34,11 +34,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +77,7 @@ import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
 import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
 import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
 import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
+import dev.heyshaquib.melodrift.ui.motion.sanitizeMotionPace
 import dev.heyshaquib.melodrift.ui.navigation.AppRoute
 import dev.heyshaquib.melodrift.ui.navigation.RouteEntry
 import dev.heyshaquib.melodrift.ui.profile.ProfileEditScreen
@@ -91,8 +95,11 @@ import dev.heyshaquib.melodrift.ui.theme.stableStatusBarInsets
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 
 /** Top gap between status bar and Option 1B Settings sheet edge. */
 private val SETTINGS_SHEET_TOP_GAP = 10.dp
@@ -104,6 +111,7 @@ private val SETTINGS_SHEET_CONTENT_GAP = 6.dp
 private val SETTINGS_SHEET_DISMISS_DRAG = 140.dp
 private val SETTINGS_SHEET_DISMISS_VELOCITY = 900.dp
 private const val PREDICTIVE_BACK_ROOT_MAX_DROP = 0.25f
+private const val SETTINGS_SHEET_DISMISS_VISIBILITY_THRESHOLD = 0.001f
 
 /** Whether [AppRoute] renders inside the Settings sheet stack when Settings is on the back stack. */
 fun AppRoute.isSettingsSheetContentRoute(): Boolean =
@@ -184,6 +192,32 @@ fun shouldDismissSettingsDrag(
     if (velocityYPxPerSec > velocityThresholdPx && dragOffsetPx > 0f) return true
     val effectiveThreshold = minOf(thresholdPx, availableTravelPx * 0.28f)
     return dragOffsetPx >= effectiveThreshold
+}
+
+/**
+ * Converts downward release velocity (`px/s`) into normalized `openProgress` unit velocity (`1/s`)
+ * for [MornyeMotion.standardSpring] closing toward `0f`, clamped against offscreen overshoot.
+ */
+fun computeDismissInitialVelocity(
+    velocityYPxPerSec: Float,
+    availableTravelPx: Float,
+    startOpenFraction: Float,
+    pace: Float,
+): Float {
+    if (!velocityYPxPerSec.isFinite() ||
+        !availableTravelPx.isFinite() ||
+        !startOpenFraction.isFinite() ||
+        availableTravelPx <= 0f ||
+        startOpenFraction <= 0f ||
+        velocityYPxPerSec <= 0f
+    ) {
+        return 0f
+    }
+    val rawUnitVelocity = -(velocityYPxPerSec / availableTravelPx)
+    val safePace = sanitizeMotionPace(pace)
+    val omega = (2.0 * PI / (MornyeMotion.STANDARD.durationMs / 1000.0)).toFloat() * safePace
+    val monotonicFloor = -omega * startOpenFraction.coerceIn(0f, 1f)
+    return rawUnitVelocity.coerceIn(monotonicFloor, 0f)
 }
 
 /** Human-readable bar title for any route rendered in the Settings / Equalizer / Profile family. */
@@ -411,47 +445,95 @@ fun SettingsSheetHost(
     }
 
     val sheetMounted = mountedStack.isNotEmpty()
-    val effectiveOpen = if (dismissing) {
-        openProgress.value
-    } else {
-        (openProgress.value *
-            computePredictiveBackPreviewFraction(predictiveDrop.value) *
-            (1f - dragFraction.value))
-            .coerceIn(0f, 1f)
+    val readEffectiveOpen = remember(openProgress, predictiveDrop, dragFraction) {
+        {
+            (openProgress.value *
+                computePredictiveBackPreviewFraction(predictiveDrop.value) *
+                (1f - dragFraction.value))
+                .coerceIn(0f, 1f)
+        }
+    }
+    val underlayController = LocalOverlayUnderlayController.current
+    val currentOnDepthChanged by rememberUpdatedState(onDepthChanged)
+    val currentOnDismissAll by rememberUpdatedState(onDismissAll)
+    val currentReduceMotion by rememberUpdatedState(reduceMotion)
+    val currentPace by rememberUpdatedState(pace)
+    var currentAvailableTravelPx by remember { mutableFloatStateOf(1f) }
+
+    val isTransitionInFlight: () -> Boolean = {
+        sheetMounted &&
+            (openProgress.isRunning || predictiveDrop.value > 0f || dragFraction.value > 0f || dismissing)
     }
 
-    ObserveOverlayUnderlay(
-        key = "settings_sheet",
-        depth = if (sheetMounted) effectiveOpen else 0f,
-        transitionActive = sheetMounted &&
-            (openProgress.isRunning || predictiveDrop.value > 0f || dragFraction.value > 0f || dismissing),
-    )
-
-    LaunchedEffect(sheetMounted, effectiveOpen) {
-        onDepthChanged(if (sheetMounted) effectiveOpen else 0f)
+    LaunchedEffect(underlayController, sheetMounted) {
+        if (!sheetMounted) {
+            underlayController?.remove("settings_sheet")
+            currentOnDepthChanged(0f)
+            return@LaunchedEffect
+        }
+        underlayController?.update(
+            key = "settings_sheet",
+            depth = 0f,
+            transitionActive = isTransitionInFlight(),
+            depthProvider = readEffectiveOpen,
+        )
+        snapshotFlow { isTransitionInFlight() }
+            .distinctUntilChanged()
+            .collect { active ->
+                underlayController?.update(
+                    key = "settings_sheet",
+                    depth = 0f,
+                    transitionActive = active,
+                    depthProvider = readEffectiveOpen,
+                )
+            }
     }
-    DisposableEffect(Unit) {
-        onDispose { onDepthChanged(0f) }
+    LaunchedEffect(sheetMounted) {
+        if (!sheetMounted) {
+            currentOnDepthChanged(0f)
+            return@LaunchedEffect
+        }
+        snapshotFlow { readEffectiveOpen() > 0.2f }
+            .distinctUntilChanged()
+            .collect { covered ->
+                currentOnDepthChanged(if (covered) 1f else 0f)
+            }
+    }
+    DisposableEffect(underlayController) {
+        onDispose {
+            underlayController?.remove("settings_sheet")
+            currentOnDepthChanged(0f)
+        }
     }
 
-    val dismissSheet: (velocityRatio: Float) -> Unit = { _ ->
+    val dismissSheet: (velocityYPxPerSec: Float) -> Unit = { velocityYPxPerSec ->
         val rootId = mountedStack.firstOrNull()?.id
         if (rootId != null && !dismissing) {
+            val startFraction = readEffectiveOpen()
             dismissing = true
-            scope.launch {
-                val startFraction = effectiveOpen
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                openProgress.snapTo(startFraction)
                 predictiveDrop.snapTo(0f)
                 dragFraction.snapTo(0f)
-                if (!reduceMotion && startFraction > 0.01f) {
-                    openProgress.snapTo(startFraction)
+                if (!currentReduceMotion && startFraction > 0.01f) {
+                    val initialVelocity = computeDismissInitialVelocity(
+                        velocityYPxPerSec = velocityYPxPerSec,
+                        availableTravelPx = currentAvailableTravelPx,
+                        startOpenFraction = startFraction,
+                        pace = currentPace,
+                    )
                     openProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = MornyeMotion.fastLeavingSpec(pace),
+                        animationSpec = MornyeMotion.standardSpring(
+                            pace = currentPace,
+                            visibilityThreshold = SETTINGS_SHEET_DISMISS_VISIBILITY_THRESHOLD,
+                        ),
+                        initialVelocity = initialVelocity,
                     )
                 } else {
                     openProgress.snapTo(0f)
                 }
-                onDismissAll(rootId)
+                currentOnDismissAll(rootId)
                 mountedStack = emptyList()
                 visualEntry = null
                 dismissing = false
@@ -526,8 +608,15 @@ fun SettingsSheetHost(
     ) {
         val sheetTopMarginPx = with(density) { sheetTopMargin.toPx() }
         val availableTravelPx = (constraints.maxHeight.toFloat() - sheetTopMarginPx).coerceAtLeast(1f)
+        currentAvailableTravelPx = availableTravelPx
         val dismissThresholdPx = with(density) { SETTINGS_SHEET_DISMISS_DRAG.toPx() }
         val dismissVelocityPx = with(density) { SETTINGS_SHEET_DISMISS_VELOCITY.toPx() }
+
+        val snapDragFraction: (Float) -> Unit = { next ->
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                dragFraction.snapTo(next)
+            }
+        }
 
         val settleDragRelease: suspend (Float) -> Unit = { velocityY ->
             val currentDragPx = dragFraction.value * availableTravelPx
@@ -545,39 +634,45 @@ fun SettingsSheetHost(
                 )
             }
         }
+        val currentSnapDragFraction by rememberUpdatedState(snapDragFraction)
+        val currentSettleDragRelease by rememberUpdatedState(settleDragRelease)
 
-        val sheetNestedScroll = remember(reduceMotion, pace, availableTravelPx) {
+        val sheetNestedScroll = remember(availableTravelPx) {
             object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                     val currentDrag = dragFraction.value
-                    if (dismissing || currentDrag <= 0f || available.y >= 0f || source != NestedScrollSource.UserInput) {
+                    if (dismissing || currentDrag <= 0f || source != NestedScrollSource.UserInput) {
                         return Offset.Zero
                     }
                     val nextFraction = (currentDrag + available.y / availableTravelPx).coerceIn(0f, 1f)
-                    val consumedPx = (currentDrag - nextFraction) * availableTravelPx
-                    scope.launch { dragFraction.snapTo(nextFraction) }
-                    return Offset(0f, -consumedPx)
+                    val deltaFraction = nextFraction - currentDrag
+                    if (deltaFraction == 0f) return Offset.Zero
+                    currentSnapDragFraction(nextFraction)
+                    return Offset(0f, deltaFraction * availableTravelPx)
                 }
 
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                     if (dismissing || source != NestedScrollSource.UserInput) return Offset.Zero
                     if (available.y > 0f && consumed.y == 0f) {
-                        val nextFraction = (dragFraction.value + available.y / availableTravelPx).coerceIn(0f, 1f)
-                        scope.launch { dragFraction.snapTo(nextFraction) }
-                        return available
+                        val currentDrag = dragFraction.value
+                        val nextFraction = (currentDrag + available.y / availableTravelPx).coerceIn(0f, 1f)
+                        val deltaFraction = nextFraction - currentDrag
+                        if (deltaFraction == 0f) return Offset.Zero
+                        currentSnapDragFraction(nextFraction)
+                        return Offset(0f, deltaFraction * availableTravelPx)
                     }
                     return Offset.Zero
                 }
 
                 override suspend fun onPreFling(available: Velocity): Velocity {
                     if (dragFraction.value <= 0f || dismissing) return Velocity.Zero
-                    settleDragRelease(available.y)
+                    currentSettleDragRelease(available.y)
                     return available
                 }
 
                 override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                     if (dragFraction.value > 0f && !dismissing) {
-                        settleDragRelease(available.y)
+                        currentSettleDragRelease(available.y)
                     }
                     return Velocity.Zero
                 }
@@ -617,8 +712,9 @@ fun SettingsSheetHost(
                     .fillMaxSize()
                     .padding(top = sheetTopMargin)
                     .graphicsLayer {
-                        translationY = (1f - effectiveOpen) * availableTravelPx
-                        alpha = if (effectiveOpen > 0.002f) 1f else 0f
+                        val effective = readEffectiveOpen()
+                        translationY = (1f - effective) * availableTravelPx
+                        alpha = if (effective > SETTINGS_SHEET_DISMISS_VISIBILITY_THRESHOLD) 1f else 0f
                     }
                     .clip(sheetShape)
                     .background(canvasColor)
@@ -667,12 +763,12 @@ fun SettingsSheetHost(
                                 state = rememberDraggableState { deltaY ->
                                     if (!dismissing) {
                                         val next = (dragFraction.value + deltaY / availableTravelPx).coerceIn(0f, 1f)
-                                        scope.launch { dragFraction.snapTo(next) }
+                                        currentSnapDragFraction(next)
                                     }
                                 },
                                 onDragStopped = { velocityY ->
                                     if (!dismissing && dragFraction.value > 0f) {
-                                        scope.launch { settleDragRelease(velocityY) }
+                                        scope.launch { currentSettleDragRelease(velocityY) }
                                     }
                                 },
                             ),

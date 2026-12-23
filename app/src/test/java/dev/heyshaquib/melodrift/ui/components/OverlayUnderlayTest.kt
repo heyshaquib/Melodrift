@@ -57,4 +57,26 @@ class OverlayUnderlayTest {
         controller.remove("menu")
         assertEquals(0f, controller.depthProgress, 0.0001f)
     }
+
+    @Test
+    fun liveDepthProvider_keepsEntryUntilRemovedAndClampsDepth() {
+        val controller = OverlayUnderlayController()
+        var currentDepth = 0.9f
+        controller.update(
+            key = "settings_sheet",
+            depth = 0f,
+            transitionActive = false,
+            depthProvider = { currentDepth },
+        )
+        assertEquals(0.9f, controller.liveDepthProgress(), 0.0001f)
+
+        currentDepth = 1.4f
+        assertEquals(1.0f, controller.liveDepthProgress(), 0.0001f)
+
+        currentDepth = -0.2f
+        assertEquals(0.0f, controller.liveDepthProgress(), 0.0001f)
+
+        controller.remove("settings_sheet")
+        assertEquals(0.0f, controller.liveDepthProgress(), 0.0001f)
+    }
 }
