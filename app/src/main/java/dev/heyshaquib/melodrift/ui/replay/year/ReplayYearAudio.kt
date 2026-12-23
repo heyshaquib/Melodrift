@@ -1,8 +1,8 @@
 package dev.heyshaquib.melodrift.ui.replay.year
 
 import android.content.Context
-import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -92,7 +92,7 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
         val key = "${song.videoId}@$startMs"
         return Clip(key, startMs) {
             DefaultMediaSourceFactory(LocalOnlyDataSourceFactory(context))
-                .createMediaSource(MediaItem.fromUri(Uri.parse(raw)))
+                .createMediaSource(MediaItem.fromUri(raw.toUri()))
         }
     }
 

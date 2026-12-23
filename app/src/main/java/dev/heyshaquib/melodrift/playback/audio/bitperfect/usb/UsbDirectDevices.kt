@@ -16,6 +16,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.hardware.usb.UsbConstants
+import androidx.core.content.edit
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
@@ -149,7 +150,7 @@ internal object UsbDirectDevices {
         if (!db.isFinite()) return
         volumes[deviceId] = db
         if (key == null) return
-        volumePrefs?.edit()?.putFloat("db:$key", db.toFloat())?.apply()
+        volumePrefs?.edit { putFloat("db:$key", db.toFloat()) }
     }
 
     private fun stableKey(device: UsbDevice): String? =

@@ -23,6 +23,8 @@
   fallback for hosts below API 31, which don't inflate previewLayout at all.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="s"
     android:description="@string/widget_square_description"
     android:initialLayout="@layout/widget_media_compact"
     android:maxResizeWidth="288dp"

@@ -45,6 +45,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.ui.components.IosSwitch
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.core.graphics.createBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -95,6 +99,8 @@ internal fun AndroidLyricsShareSheet(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
 
@@ -166,7 +172,7 @@ internal fun AndroidLyricsShareSheet(
         modifier = modifier,
         titleGap = 2.dp,
         // Tall enough that Save and Share are on screen without a scroll.
-        maxHeight = (LocalConfiguration.current.screenHeightDp * DRAWER_SCREEN_SHARE).dp,
+        maxHeight = screenHeight * DRAWER_SCREEN_SHARE,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -215,7 +221,7 @@ internal fun AndroidLyricsShareSheet(
             // a strip comes out wide, a full verse narrow. Sized off the
             // screen's height so the whole drawer, actions and all, fits.
             val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: (9f / 16f)
-            val previewH = (LocalConfiguration.current.screenHeightDp * PREVIEW_SCREEN_SHARE).dp
+            val previewH = screenHeight * PREVIEW_SCREEN_SHARE
             val preview = Modifier
                 .fillMaxWidth(0.92f)
                 .wrapContentWidth()
@@ -364,7 +370,7 @@ internal fun AndroidLyricsShareSheet(
                                     saved = false
                                 } else {
                                     context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
+                                        Intent.createChooser(send, resources.getString(R.string.share_your_lyrics)),
                                     )
                                 }
                             }
@@ -456,7 +462,7 @@ private fun CardPreview(
         while (true) withFrameNanos { elapsedNanos = (it - start) % lengthNanos }
     }
     val previewBitmap = remember(painter) {
-        Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)
+        createBitmap(painter.width, painter.height)
     }
     Canvas(modifier.semantics { contentDescription = description }) {
         val elapsedUs = elapsedNanos / 1000L

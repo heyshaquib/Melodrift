@@ -12,7 +12,6 @@
     <string name="library">Bibliotek</string>
     <string name="home">Hem</string>
     <string name="play">Spela</string>
-    <string name="listen_now">Lyssna nu</string>
     <string name="local_music">Lokal musik</string>
     <string name="audio_files_on_device">Ljudfiler på enheten</string>
     <string name="playlists">Spellistor</string>
@@ -55,7 +54,7 @@
     <string name="storage_required_read">Lagringstillstånd krävs för att läsa lokala ljudfiler</string>
     <string name="connected">Ansluten</string>
     <string name="now_playing">Spelar nu</string>
-    <string name="selected">Vald</string>
+    <string name="selected_state">Vald</string>
     <string name="select_all">Markera alla</string>
     <string name="find_a_playlist">Hitta en spellista</string>
     <string name="no_playlists_match">Inga spellistor matchar ”%1$s”</string>
@@ -881,14 +880,8 @@
     <string name="grant_storage_permission">Tillåt biblioteksåtkomst</string>
     <string name="library_empty_hint">Lägg till musikfiler på enheten eller välj en musikmapp i Inställningar.</string>
     <string name="open_audio_file">Öppna ljudfil</string>
-    <string name="move_up">Flytta upp</string>
-    <string name="move_down">Flytta ned</string>
     <string name="refresh">Uppdatera</string>
     <string name="pinned">Fäst</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d album</item>
-        <item quantity="other">%1$d album</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Byt till %1$s</string>
     <string name="bt_codec_upgrade_detail">Dina hörlurar stöder %1$s, men telefonen använder %2$s. Tryck för att öppna Utvecklaralternativ och ställ sedan in Bluetooth-ljudcodec på %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Dina hörlurar stöder %1$s, men telefonen använder %2$s. Tryck för att öppna Om telefonen, tryck på Versionsnummer 7 gånger för att slå på Utvecklaralternativ och ställ sedan in Bluetooth-ljudcodec på %1$s där.</string>

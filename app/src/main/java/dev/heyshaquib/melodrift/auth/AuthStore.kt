@@ -2,6 +2,7 @@ package dev.heyshaquib.melodrift.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Encrypted-at-rest storage for scrobbler tokens and keys.
@@ -18,9 +19,9 @@ class AuthStore(context: Context) {
     fun settingSecret(key: String): String? = prefs.getString(SETTING_PREFIX + key, null)
 
     fun setSettingSecret(key: String, value: String?) {
-        prefs.edit().apply {
+        prefs.edit {
             if (value.isNullOrEmpty()) remove(SETTING_PREFIX + key) else putString(SETTING_PREFIX + key, value)
-        }.apply()
+        }
     }
 
     fun hasSettingSecret(key: String): Boolean = prefs.contains(SETTING_PREFIX + key)

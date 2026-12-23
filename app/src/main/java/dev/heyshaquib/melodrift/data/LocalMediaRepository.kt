@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import dev.heyshaquib.melodrift.data.DebugLog as Log
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.localdb.MetadataFingerprint
 import dev.heyshaquib.melodrift.data.localdb.TrackEntity
@@ -239,26 +240,31 @@ object LocalMediaRepository {
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         runCatching {
-            context.contentResolver.query(
+            val cursor = context.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 audioProjection(),
                 selection,
                 selectionArgs,
                 sortOrder,
-            )?.use { cursor ->
-                val columns = AudioColumns(cursor)
-                val chosen = if (treeUri.isBlank()) null else selectedFolder(treeUri)
-                while (cursor.moveToNext()) {
-                    val displayName = cursor.getString(columns.displayName).orEmpty()
-                    val durationMs = cursor.getLong(columns.duration)
-                    val path = cursor.getString(columns.data)
+            )
+            if (cursor != null) {
+                try {
+                    val columns = AudioColumns(cursor)
+                    val chosen = if (treeUri.isBlank()) null else selectedFolder(treeUri)
+                    while (cursor.moveToNext()) {
+                        val displayName = cursor.getString(columns.displayName).orEmpty()
+                        val durationMs = cursor.getLong(columns.duration)
+                        val path = cursor.getString(columns.data)
 
-                    if (filterNonMusic && !isEligibleLocalMusic(durationMs, displayName, path)) continue
-                    if (treeUri.isNotBlank() && !isInFolder(path, chosen)) continue
+                        if (filterNonMusic && !isEligibleLocalMusic(durationMs, displayName, path)) continue
+                        if (treeUri.isNotBlank() && !isInFolder(path, chosen)) continue
 
-                    val (song, entity) = columns.songAndEntity(cursor, videoIdByUri, scanTimestampMs)
-                    songs.add(song)
-                    indexedEntities.add(entity)
+                        val (song, entity) = columns.songAndEntity(cursor, videoIdByUri, scanTimestampMs)
+                        songs.add(song)
+                        indexedEntities.add(entity)
+                    }
+                } finally {
+                    cursor.close()
                 }
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
@@ -448,7 +454,7 @@ object LocalMediaRepository {
             val id = uri.mediaStoreAudioId()
             when {
                 id != null -> id in existing || !trustMissing
-                uri.startsWith("file://") -> Uri.parse(uri).path?.let { File(it).exists() } != false
+                uri.startsWith("file://") -> uri.toUri().path?.let { File(it).exists() } != false
                 else -> true
             }
         }
@@ -457,7 +463,7 @@ object LocalMediaRepository {
     /** The row id of a `content://media/…/audio/media/<id>` uri, else null. */
     private fun String.mediaStoreAudioId(): Long? {
         if (!startsWith("content://media/")) return null
-        val uri = Uri.parse(this)
+        val uri = toUri()
         val segments = uri.pathSegments
         if (segments.size < 2 || segments[segments.size - 2] != "media" || "audio" !in segments) return null
         return segments.last().toLongOrNull()
@@ -497,10 +503,14 @@ object LocalMediaRepository {
                 Triple(MediaStore.getMediaUri(context, uri) ?: return@runCatching null, null, null)
             else -> return@runCatching null
         }
-        resolver.query(target, audioProjection(), selection, args, null)?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
+        val cursor = resolver.query(target, audioProjection(), selection, args, null)
+            ?: return@runCatching null
+        try {
+            if (!cursor.moveToFirst()) return@runCatching null
             val videoIdByUri = emptyMap<String, String>()
             AudioColumns(cursor).song(cursor, videoIdByUri)
+        } finally {
+            cursor.close()
         }
     }.getOrNull()
 
@@ -521,7 +531,7 @@ object LocalMediaRepository {
     private data class SelectedFolder(val absolutePath: String, val label: String)
 
     private fun selectedFolder(treeUri: String): SelectedFolder? = runCatching {
-        val documentId = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri))
+        val documentId = DocumentsContract.getTreeDocumentId(treeUri.toUri())
         if (documentId.startsWith("raw:")) {
             val path = documentId.removePrefix("raw:").normalizedPath()
             return@runCatching SelectedFolder(path, path.substringAfterLast('/'))
@@ -603,7 +613,7 @@ object LocalMediaRepository {
         runCatching {
             val retriever = MediaMetadataRetriever()
             try {
-                retriever.setDataSource(context, Uri.parse(uriStr))
+                retriever.setDataSource(context, uriStr.toUri())
                 val metaTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
                 val metaArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
                 val metaAlbum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)

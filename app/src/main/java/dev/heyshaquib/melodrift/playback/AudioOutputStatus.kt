@@ -10,6 +10,7 @@
 
 package dev.heyshaquib.melodrift.playback
 
+import android.annotation.SuppressLint
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -424,6 +425,8 @@ object AudioOutputStatus {
             ?: snapshot.negotiationResult?.output?.sampleRateHz
             ?: snapshot.negotiationResult?.source?.sampleRateHz
 
+        // ENCODING_PCM_24BIT_PACKED / ENCODING_PCM_32BIT inline to API-invariant Int IDs for telemetry display.
+        @SuppressLint("InlinedApi")
         val encoding = snapshot.actualEncoding
             ?: when (snapshot.negotiationResult?.output?.encoding) {
                 PcmEncoding.PCM_FLOAT -> AudioFormat.ENCODING_PCM_FLOAT

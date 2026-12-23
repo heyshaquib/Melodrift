@@ -40,6 +40,7 @@
   through to the home screen; widget_pill is what opens the app.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -47,7 +48,8 @@
         android:id="@+id/widget_pill"
         android:layout_width="match_parent"
         android:layout_height="@dimen/widget_pill_height"
-        android:layout_gravity="center_vertical">
+        android:layout_gravity="center_vertical"
+        tools:ignore="UselessParent">
 
         <ImageView
             android:id="@+id/widget_pill_bg"
@@ -62,8 +64,8 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingLeft="7dp"
-            android:paddingRight="12dp">
+            android:paddingStart="7dp"
+            android:paddingEnd="12dp">
 
             <!--
               The bitmap arrives already cut to a circle — see MediaWidgetPill. The
@@ -80,7 +82,7 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="6dp"
+                android:layout_marginStart="6dp"
                 android:layout_marginTop="4dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
@@ -121,7 +123,8 @@
                     <FrameLayout
                         android:layout_width="0dp"
                         android:layout_height="1dp"
-                        android:layout_weight="1" />
+                        android:layout_weight="1"
+                        tools:ignore="UselessLeaf" />
 
                     <ImageView
                         android:id="@+id/widget_previous"
@@ -135,7 +138,8 @@
                     <FrameLayout
                         android:layout_width="0dp"
                         android:layout_height="1dp"
-                        android:layout_weight="1" />
+                        android:layout_weight="1"
+                        tools:ignore="UselessLeaf" />
 
                     <ImageView
                         android:id="@+id/widget_toggle"
@@ -149,7 +153,8 @@
                     <FrameLayout
                         android:layout_width="0dp"
                         android:layout_height="1dp"
-                        android:layout_weight="1" />
+                        android:layout_weight="1"
+                        tools:ignore="UselessLeaf" />
 
                     <ImageView
                         android:id="@+id/widget_next"
@@ -163,7 +168,8 @@
                     <FrameLayout
                         android:layout_width="0dp"
                         android:layout_height="1dp"
-                        android:layout_weight="1" />
+                        android:layout_weight="1"
+                        tools:ignore="UselessLeaf" />
 
                     <ImageView
                         android:id="@+id/widget_shuffle"

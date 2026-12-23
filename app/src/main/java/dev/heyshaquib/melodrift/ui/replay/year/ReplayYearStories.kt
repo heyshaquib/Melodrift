@@ -4,6 +4,7 @@ import androidx.compose.runtime.snapshotFlow
 import dev.heyshaquib.melodrift.ui.haptics.Haptic
 import dev.heyshaquib.melodrift.ui.haptics.rememberHaptics
 import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
@@ -517,7 +518,7 @@ private fun readMuted(context: Context): Boolean =
     runCatching { prefs(context).getBoolean("muted", false) }.getOrDefault(false)
 
 private fun writeMuted(context: Context, muted: Boolean) {
-    runCatching { prefs(context).edit().putBoolean("muted", muted).apply() }
+    runCatching { prefs(context).edit { putBoolean("muted", muted) } }
 }
 
 /** How long a card holds before moving on. About the length of a chorus. */

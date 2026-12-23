@@ -79,11 +79,17 @@ class LocaleStringsTest(private val tag: String) {
             "zh-TW" -> "zh-rTW"
             else -> tag
         }
+
+        internal fun androidTagToQualifier(tag: String): String = when (tag) {
+            "he" -> "iw"
+            "id" -> "in"
+            else -> tagToQualifier(tag)
+        }
     }
 
     @Test
     fun strings_containsAllBaseKeys() {
-        val qualifier = tagToQualifier(tag)
+        val qualifier = androidTagToQualifier(tag)
         val localeFile = File(resDir, "values-$qualifier/strings.xml")
         assertTrue("values-$qualifier/strings.xml must exist (for language tag $tag)", localeFile.exists())
 

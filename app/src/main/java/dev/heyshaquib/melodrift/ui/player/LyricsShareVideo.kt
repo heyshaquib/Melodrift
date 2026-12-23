@@ -11,6 +11,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -257,7 +259,7 @@ private class SyncedOverlay(
     width: Int,
     height: Int,
 ) : BitmapOverlay() {
-    private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val bitmap = createBitmap(width, height)
     private var drawnAt: Long? = Long.MIN_VALUE
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
@@ -310,7 +312,7 @@ private class ShareAudio(val factory: DataSource.Factory, val uri: Uri, val time
 private fun localShareAudio(context: Context, song: Song): Pair<DataSource.Factory, Uri>? {
     val raw = song.localUri ?: song.videoId
     if (!raw.startsWith("content://") && !raw.startsWith("file://")) return null
-    return LocalOnlyDataSourceFactory(context) to Uri.parse(raw)
+    return LocalOnlyDataSourceFactory(context) to raw.toUri()
 }
 
 /** The clip's length, read off a muted player that is released straight after. */

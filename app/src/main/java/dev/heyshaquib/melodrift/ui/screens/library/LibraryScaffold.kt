@@ -258,9 +258,9 @@ fun LibrarySectionLetterHeader(
 
 @Composable
 fun LibraryHairlineDivider(
+    modifier: Modifier = Modifier,
     startIndent: Dp = PAGE_GUTTER,
     endIndent: Dp = PAGE_GUTTER,
-    modifier: Modifier = Modifier,
 ) {
     HorizontalDivider(
         modifier = modifier.padding(start = startIndent, end = endIndent),

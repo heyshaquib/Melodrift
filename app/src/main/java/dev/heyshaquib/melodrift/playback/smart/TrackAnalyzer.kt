@@ -31,6 +31,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.media3.common.util.UnstableApi
 import dev.heyshaquib.melodrift.data.settings.AppSettings
 import dev.heyshaquib.melodrift.data.settings.AutomixPerformanceMode
@@ -121,6 +122,7 @@ class TrackAnalyzer(private val context: Context) {
      * left unmeasured gets a plain crossfade, and is measured on a later tick
      * once the phone has cooled. A pass already running finishes.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun noteThermal(status: Int) {
         thermalStatus = status
         AppSettings.automixCooling.value = status >= PowerManager.THERMAL_STATUS_SEVERE

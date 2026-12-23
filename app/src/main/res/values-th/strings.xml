@@ -11,7 +11,6 @@
     <string name="library">คลังเพลง</string>
     <string name="home">หน้าแรก</string>
     <string name="play">เล่น</string>
-    <string name="listen_now">ฟังตอนนี้</string>
     <string name="local_music">เพลงในเครื่อง</string>
     <string name="audio_files_on_device">ไฟล์เสียงในอุปกรณ์</string>
     <string name="playlists">เพลย์ลิสต์</string>
@@ -37,7 +36,7 @@
     <string name="storage_required_read">ต้องได้รับสิทธิ์เข้าถึงพื้นที่จัดเก็บเพื่ออ่านไฟล์เสียงในเครื่อง</string>
     <string name="connected">เชื่อมต่อแล้ว</string>
     <string name="now_playing">กำลังเล่น</string>
-    <string name="selected">เลือกแล้ว</string>
+    <string name="selected_state">เลือกแล้ว</string>
     <string name="select_all">เลือกทั้งหมด</string>
     <string name="image_cache_cleared">ล้างแคชรูปภาพแล้ว</string>
     <string name="no_equalizer">อุปกรณ์นี้ไม่มีอีควอไลเซอร์ของระบบ</string>
@@ -953,13 +952,8 @@
     <string name="grant_storage_permission">อนุญาตการเข้าถึงคลังเพลง</string>
     <string name="library_empty_hint">เพิ่มไฟล์เพลงในอุปกรณ์ของคุณ หรือเลือกโฟลเดอร์เพลงในการตั้งค่า</string>
     <string name="open_audio_file">เปิดไฟล์เสียง</string>
-    <string name="move_up">เลื่อนขึ้น</string>
-    <string name="move_down">เลื่อนลง</string>
     <string name="refresh">รีเฟรช</string>
     <string name="pinned">ปักหมุดแล้ว</string>
-    <plurals name="album_count_plural">
-        <item quantity="other">%1$d อัลบั้ม</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">เปลี่ยนเป็น %1$s</string>
     <string name="bt_codec_upgrade_detail">หูฟังของคุณรองรับ %1$s แต่โทรศัพท์ใช้ %2$s แตะเพื่อเปิดตัวเลือกสำหรับนักพัฒนา แล้วตั้งค่าตัวแปลงสัญญาณเสียง Bluetooth เป็น %1$s</string>
     <string name="bt_codec_upgrade_detail_enable">หูฟังของคุณรองรับ %1$s แต่โทรศัพท์ใช้ %2$s แตะเพื่อเปิดเกี่ยวกับโทรศัพท์ แตะหมายเลขบิลด์ 7 ครั้งเพื่อเปิดตัวเลือกสำหรับนักพัฒนา แล้วตั้งค่าตัวแปลงสัญญาณเสียง Bluetooth เป็น %1$s</string>

@@ -2,6 +2,7 @@ package dev.heyshaquib.melodrift.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import dev.heyshaquib.melodrift.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -263,7 +264,7 @@ object OfflinePlaylists {
                         .put("songs", songs),
                 )
             }
-            prefs.edit().putString(KEY_PLAYLISTS, array.toString()).apply()
+            prefs.edit { putString(KEY_PLAYLISTS, array.toString()) }
         }.onFailure { DebugLog.w("Melodrift", "Offline playlists not saved: ${it.message}") }
         dev.heyshaquib.melodrift.data.localdb.LocalIndexStore.syncPlaylistsAsync(list)
     }

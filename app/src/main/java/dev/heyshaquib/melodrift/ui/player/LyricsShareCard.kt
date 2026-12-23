@@ -18,6 +18,9 @@ import dev.heyshaquib.melodrift.data.lyrics.LyricLine
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.ui.replay.Fonts
 import dev.heyshaquib.melodrift.ui.replay.drawArtwork
@@ -143,7 +146,7 @@ private fun layoutCard(
     val bodyBottom = bodyTop + plan.content
     val cardH = bodyBottom + GAP_BELOW_BODY + FOOTER_THUMB + FOOTER_PAD
 
-    val bitmap = Bitmap.createBitmap(CARD_W, cardH.roundToInt(), Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(CARD_W, cardH.roundToInt())
     val canvas = Canvas(bitmap)
     if (!transparent) drawPlayerBackdrop(canvas, card.backdrop, cardH)
 
@@ -197,7 +200,7 @@ private fun layoutStory(
     transparent: Boolean,
 ): CardLayout {
     val height = MAX_CARD_H
-    val bitmap = Bitmap.createBitmap(CARD_W, height.roundToInt(), Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(CARD_W, height.roundToInt())
     val canvas = Canvas(bitmap)
     if (!transparent) drawPlayerBackdrop(canvas, card.backdrop, height)
 
@@ -225,11 +228,10 @@ private fun layoutStory(
         color = 0x1FFFFFFF
     }
     val bandTop = panel.bottom - bandH
-    canvas.save()
-    canvas.clipPath(Path().apply { addRoundRect(panel, STORY_RADIUS, STORY_RADIUS, Path.Direction.CW) })
-    fill.color = 0x1AFFFFFF
-    canvas.drawRect(panel.left, bandTop, panel.right, panel.bottom, fill)
-    canvas.restore()
+    canvas.withClip(Path().apply { addRoundRect(panel, STORY_RADIUS, STORY_RADIUS, Path.Direction.CW) }) {
+        fill.color = 0x1AFFFFFF
+        drawRect(panel.left, bandTop, panel.right, panel.bottom, fill)
+    }
     canvas.drawRoundRect(panel, STORY_RADIUS, STORY_RADIUS, rim)
 
     val x = left + STORY_PAD
@@ -332,7 +334,7 @@ internal class LyricsCardPainter internal constructor(
 
     /** The card at [positionMs] (track time; null for the still card), into [into] when given. */
     fun render(positionMs: Long?, into: Bitmap? = null): Bitmap {
-        val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = into ?: createBitmap(width, height)
         bitmap.eraseColor(Color.TRANSPARENT)
         val canvas = if (cachedCanvasTarget === bitmap) {
             cachedCanvas!!
@@ -686,10 +688,9 @@ internal class LyricsCardPainter internal constructor(
             val clipLeft = splitAt(from)
             val clipRight = splitAt(to)
             if (clipLeft >= clipRight) return
-            canvas.save()
-            canvas.clipRect(clipLeft, top + minOf(0f, dy), clipRight, bottom + maxOf(0f, dy))
-            canvas.drawText(text, placed.x, placed.baseline + dy, paint)
-            canvas.restore()
+            canvas.withClip(clipLeft, top + minOf(0f, dy), clipRight, bottom + maxOf(0f, dy)) {
+                drawText(text, placed.x, placed.baseline + dy, paint)
+            }
         }
 
         val blurFilter = if (bloom) blurFilterFor(size * GLOW_RATIO) else null
@@ -723,18 +724,17 @@ internal class LyricsCardPainter internal constructor(
                     val dx = growth.shift * size
                     val dy = -growth.rise * rise
                     val overhang = (charW * (growth.scale - 1f)) / 2f
-                    canvas.save()
-                    canvas.translate(dx, dy)
-                    canvas.clipRect(charLeft - overhang, top, charRight + overhang, bottom)
-                    canvas.scale(growth.scale, growth.scale, charLeft + charW / 2f, centerY)
-                    if (bloom && growth.bloom > 0.01f && blurFilter != null) {
-                        glow.set(paint)
-                        glow.alpha = (paint.alpha * growth.bloom.coerceAtMost(1f)).roundToInt()
-                        glow.maskFilter = blurFilter
-                        canvas.drawText(text, placed.x, placed.baseline, glow)
+                    canvas.withTranslation(dx, dy) {
+                        clipRect(charLeft - overhang, top, charRight + overhang, bottom)
+                        scale(growth.scale, growth.scale, charLeft + charW / 2f, centerY)
+                        if (bloom && growth.bloom > 0.01f && blurFilter != null) {
+                            glow.set(paint)
+                            glow.alpha = (paint.alpha * growth.bloom.coerceAtMost(1f)).roundToInt()
+                            glow.maskFilter = blurFilter
+                            drawText(text, placed.x, placed.baseline, glow)
+                        }
+                        drawText(text, placed.x, placed.baseline, paint)
                     }
-                    canvas.drawText(text, placed.x, placed.baseline, paint)
-                    canvas.restore()
                 }
             } else {
                 run(from, to, -lift * rise)
@@ -813,7 +813,7 @@ internal class LyricsCardPainter internal constructor(
  * share video sits on when it has no animated cover to play under the words.
  */
 internal fun renderLyricsShareBackdrop(card: LyricsShareRequest, height: Int): Bitmap {
-    val bitmap = Bitmap.createBitmap(CARD_W, height, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(CARD_W, height)
     drawPlayerBackdrop(Canvas(bitmap), card.backdrop, height.toFloat())
     return bitmap
 }

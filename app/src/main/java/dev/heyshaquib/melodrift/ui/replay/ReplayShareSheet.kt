@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +87,7 @@ fun ReplayShareSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var poster by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -190,7 +192,7 @@ fun ReplayShareSheet(
                 scope.launch {
                     val uri = cacheForSharing(context, image) ?: return@launch
                     context.startActivity(
-                        Intent.createChooser(sendIntent(uri), context.getString(R.string.share_your_replay)),
+                        Intent.createChooser(sendIntent(uri), resources.getString(R.string.share_your_replay)),
                     )
                     onDismiss()
                 }
@@ -206,6 +208,7 @@ internal fun ShareAction(
     /** The one that sends it, which is the one that should be reached for. */
     accent: Boolean,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     /**
      * The picture has been written out: the button turns into a check and says
      * so, rather than sitting there offering to do it again.
@@ -225,7 +228,6 @@ internal fun ShareAction(
     busy: Boolean = false,
     busyLabel: String? = null,
     progress: Int? = null,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val background = when {

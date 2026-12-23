@@ -11,7 +11,6 @@
     <string name="library">Libreria</string>
     <string name="home">Home</string>
     <string name="play">Riproduci</string>
-    <string name="listen_now">Ascolta ora</string>
     <string name="local_music">Musica locale</string>
     <string name="audio_files_on_device">File audio sul dispositivo</string>
     <string name="playlists">Playlist</string>
@@ -48,7 +47,7 @@
     <string name="storage_required_read">È necessaria l\'autorizzazione di archiviazione per leggere i file audio locali</string>
     <string name="connected">Connesso</string>
     <string name="now_playing">In riproduzione</string>
-    <string name="selected">Selezionato</string>
+    <string name="selected_state">Selezionato</string>
     <string name="select_all">Seleziona tutto</string>
     <string name="image_cache_cleared">Cache delle immagini svuotata</string>
     <string name="no_equalizer">Nessun equalizzatore di sistema su questo dispositivo</string>
@@ -977,14 +976,8 @@
     <string name="grant_storage_permission">Consenti accesso alla libreria</string>
     <string name="library_empty_hint">Aggiungi file musicali sul dispositivo o scegli una cartella musicale nelle Impostazioni.</string>
     <string name="open_audio_file">Apri file audio</string>
-    <string name="move_up">Sposta su</string>
-    <string name="move_down">Sposta giù</string>
     <string name="refresh">Aggiorna</string>
     <string name="pinned">Fissata</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d album</item>
-        <item quantity="other">%1$d album</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Passa a %1$s</string>
     <string name="bt_codec_upgrade_detail">Le tue cuffie supportano %1$s, ma il telefono usa %2$s. Tocca per aprire Opzioni sviluppatore, poi imposta Codec audio Bluetooth su %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Le tue cuffie supportano %1$s, ma il telefono usa %2$s. Tocca per aprire Info telefono, tocca 7 volte Numero build per attivare Opzioni sviluppatore, poi imposta Codec audio Bluetooth su %1$s.</string>

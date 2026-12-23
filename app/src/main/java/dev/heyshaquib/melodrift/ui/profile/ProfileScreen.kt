@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -246,14 +247,15 @@ private fun ProfileHeroHeader(
     onEditProfile: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val locale = remember(context) { currentLocale(context) }
     val name = profile.name.trim()
     val traitSummary = remember(traits, locale) { profileTraitLine(context, traits) }
     val taste = remember(overview, locale) { overview?.let { profileTasteLine(context, it) } }
-    val sinceLabel = remember(overview?.since, locale) {
+    val sinceLabel = remember(overview?.since, locale, resources) {
         overview?.since?.let { date ->
             val monthYear = date.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
-            context.getString(R.string.profile_listening_since, monthYear)
+            resources.getString(R.string.profile_listening_since, monthYear)
         }
     }
 

@@ -1,15 +1,17 @@
 package dev.heyshaquib.melodrift.data.profile
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.core.graphics.scale
+import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -179,6 +181,7 @@ object LocalProfileStore {
         }
     }
 
+    @SuppressLint("UseKtx")
     internal fun saveInto(
         prefs: SharedPreferences,
         profileDir: File,
@@ -320,7 +323,7 @@ object LocalProfileStore {
         val scale = maxDimensionPx.toFloat() / longest
         val targetW = (oriented.width * scale).roundToInt().coerceIn(1, maxDimensionPx)
         val targetH = (oriented.height * scale).roundToInt().coerceIn(1, maxDimensionPx)
-        return Bitmap.createScaledBitmap(oriented, targetW, targetH, true).also {
+        return oriented.scale(targetW, targetH).also {
             if (it !== oriented) oriented.recycle()
         }
     }

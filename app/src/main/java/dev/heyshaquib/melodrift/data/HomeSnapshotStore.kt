@@ -2,6 +2,7 @@ package dev.heyshaquib.melodrift.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import dev.heyshaquib.melodrift.data.library.LocalLibraryCatalog
 import dev.heyshaquib.melodrift.data.library.MadeForYouArtKind
 import dev.heyshaquib.melodrift.data.library.MadeForYouEntry
@@ -162,7 +163,7 @@ object HomeSnapshotStore {
             generation += 1L
             pendingWrite = null
         }
-        targetPrefs.edit().remove(KEY_SNAPSHOT).apply()
+        targetPrefs.edit { remove(KEY_SNAPSHOT) }
     }
 
     private fun flushPending() {
@@ -177,7 +178,7 @@ object HomeSnapshotStore {
         }.getOrNull() ?: return
         synchronized(writeLock) {
             if (startedGen != generation) return
-            targetPrefs.edit().putString(KEY_SNAPSHOT, encoded).apply()
+            targetPrefs.edit { putString(KEY_SNAPSHOT, encoded) }
             lastPersistedSignature = snapshot.toSignature()
         }
     }

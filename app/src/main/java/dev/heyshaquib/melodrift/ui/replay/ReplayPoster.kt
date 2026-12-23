@@ -13,6 +13,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
 import androidx.palette.graphics.Palette
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -85,7 +86,7 @@ suspend fun renderReplayPoster(
     withContext(Dispatchers.Default) {
         val lit = page?.let { summary.storyArtwork(it) }
             ?: songs.firstOrNull()?.artworkUrl
-        val bitmap = Bitmap.createBitmap(POSTER_W, POSTER_H, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(POSTER_W, POSTER_H)
         val canvas = Canvas(bitmap)
         val type = Fonts(context)
 

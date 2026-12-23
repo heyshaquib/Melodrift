@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -71,6 +72,7 @@ fun ProfileEditScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
@@ -112,7 +114,7 @@ fun ProfileEditScreen(
                 pendingPhotoBytes = prepared
                 removePhoto = false
             } catch (_: Throwable) {
-                errorMessage = context.getString(R.string.profile_photo_error)
+                errorMessage = resources.getString(R.string.profile_photo_error)
             } finally {
                 busy = false
             }
@@ -142,7 +144,7 @@ fun ProfileEditScreen(
                 )
                 onClose()
             } catch (_: Throwable) {
-                errorMessage = context.getString(R.string.profile_save_error)
+                errorMessage = resources.getString(R.string.profile_save_error)
                 busy = false
             }
         }

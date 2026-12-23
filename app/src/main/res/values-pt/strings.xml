@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Melodrift</string>
     <string name="playback_channel_name">Tocando agora</string>
     <string name="cancel">Cancelar</string>
@@ -12,7 +12,6 @@
     <string name="library">Biblioteca</string>
     <string name="home">Início</string>
     <string name="play">Tocar</string>
-    <string name="listen_now">Ouvir agora</string>
     <string name="local_music">Música local</string>
     <string name="audio_files_on_device">Arquivos de áudio no dispositivo</string>
     <string name="playlists">Playlists</string>
@@ -36,7 +35,7 @@
     <string name="storage_required_read">É necessária permissão de armazenamento para ler arquivos de áudio locais</string>
     <string name="connected">Conectado</string>
     <string name="now_playing">Tocando agora</string>
-    <string name="selected">Selecionado</string>
+    <string name="selected_state">Selecionado</string>
     <string name="image_cache_cleared">Cache de imagens limpo</string>
     <string name="no_equalizer">Nenhum equalizador do sistema neste dispositivo</string>
     <string name="play_next">Tocar a seguir</string>
@@ -285,7 +284,7 @@
     <string name="all_audio_folders">Todas as pastas de áudio</string>
     <string name="local_music_folder">Pasta de música local</string>
     <string name="sort_music">Ordenar música</string>
-    <string name="sort_title_ascending">Alfabética (A a Z)</string>
+    <string name="sort_title_ascending" tools:ignore="Typos">Alfabética (A a Z)</string>
     <string name="sort_title_descending">Alfabética (Z a A)</string>
     <string name="sort_date_added">Data de adição (mais recente primeiro)</string>
     <string name="sort_date_modified">Data de modificação (mais recente primeiro)</string>
@@ -1001,14 +1000,8 @@
     <string name="grant_storage_permission">Permitir acesso à biblioteca</string>
     <string name="library_empty_hint">Adicione arquivos de música no dispositivo ou escolha uma pasta de música em Ajustes.</string>
     <string name="open_audio_file">Abrir arquivo de áudio</string>
-    <string name="move_up">Mover para cima</string>
-    <string name="move_down">Mover para baixo</string>
     <string name="refresh">Atualizar</string>
     <string name="pinned">Fixada</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d álbum</item>
-        <item quantity="other">%1$d álbuns</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Mudar para %1$s</string>
     <string name="bt_codec_upgrade_detail">Seus fones são compatíveis com %1$s, mas o telefone está usando %2$s. Toque para abrir as Opções do desenvolvedor e defina o Codec de áudio Bluetooth como %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Seus fones são compatíveis com %1$s, mas o telefone está usando %2$s. Toque para abrir Sobre o telefone, toque 7 vezes em Número da versão para ativar as Opções do desenvolvedor e defina o Codec de áudio Bluetooth como %1$s.</string>

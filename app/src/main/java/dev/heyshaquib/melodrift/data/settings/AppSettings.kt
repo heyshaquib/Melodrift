@@ -2,6 +2,7 @@ package dev.heyshaquib.melodrift.data.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import androidx.media3.common.Player
 import dev.heyshaquib.melodrift.auth.AuthStore
 import dev.heyshaquib.melodrift.data.lyrics.LyricsSource
@@ -1199,11 +1200,11 @@ object AppSettings {
         val loadedLibrefmNowPlaying =
             prefs.getBoolean(KEY_LIBREFM_NOW_PLAYING, false) && loadedLibrefmScrobble
         if (prefs.getBoolean(KEY_LIBREFM_ENABLED, false) && loadedLibrefmSession.isBlank()) {
-            prefs.edit()
-                .putBoolean(KEY_LIBREFM_ENABLED, false)
-                .putBoolean(KEY_LIBREFM_SCROBBLE_ENABLED, false)
-                .putBoolean(KEY_LIBREFM_NOW_PLAYING, false)
-                .apply()
+            prefs.edit {
+                putBoolean(KEY_LIBREFM_ENABLED, false)
+                putBoolean(KEY_LIBREFM_SCROBBLE_ENABLED, false)
+                putBoolean(KEY_LIBREFM_NOW_PLAYING, false)
+            }
         }
         librefmSessionKey.value = loadedLibrefmSession
         librefmUsername.value =
@@ -1231,7 +1232,7 @@ object AppSettings {
         val loadedLbToken = secret(KEY_LISTENBRAINZ_TOKEN)
         val loadedLbEnabled = prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false) && loadedLbToken.isNotBlank()
         if (prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false) && loadedLbToken.isBlank()) {
-            prefs.edit().putBoolean(KEY_LISTENBRAINZ_ENABLED, false).apply()
+            prefs.edit { putBoolean(KEY_LISTENBRAINZ_ENABLED, false) }
         }
         listenBrainzToken.value = loadedLbToken
         listenBrainzEnabled.value = loadedLbEnabled
@@ -1264,7 +1265,7 @@ object AppSettings {
     fun consumeVersionUpdate(currentVersionCode: Int): Boolean {
         val last = prefs.getInt(KEY_LAST_VERSION_CODE, currentVersionCode)
         if (last != currentVersionCode) {
-            prefs.edit().putInt(KEY_LAST_VERSION_CODE, currentVersionCode).apply()
+            prefs.edit { putInt(KEY_LAST_VERSION_CODE, currentVersionCode) }
         }
         return currentVersionCode > last
     }
@@ -1276,11 +1277,11 @@ object AppSettings {
      */
     private fun migrateSingleQuality() {
         val legacy = prefs.getString(KEY_QUALITY_LEGACY, null) ?: return
-        prefs.edit()
-            .putString(KEY_QUALITY_WIFI, legacy)
-            .putString(KEY_QUALITY_CELLULAR, legacy)
-            .remove(KEY_QUALITY_LEGACY)
-            .apply()
+        prefs.edit {
+            putString(KEY_QUALITY_WIFI, legacy)
+            putString(KEY_QUALITY_CELLULAR, legacy)
+            remove(KEY_QUALITY_LEGACY)
+        }
     }
 
     private fun readQuality(key: String): AudioQuality {
@@ -1308,7 +1309,7 @@ object AppSettings {
         // Was derived from the old `losslessAudio` switch, which defaulted to
         // on; LOSSLESS is what that produced for all but the few installs that
         // had turned it off, and is the default a fresh install gets anyway.
-        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.LOSSLESS.name).apply()
+        prefs.edit { putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.LOSSLESS.name) }
     }
 
     private fun readDownloadQuality(): DownloadQuality {
@@ -1318,32 +1319,32 @@ object AppSettings {
 
     fun setAutoplay(value: Boolean) {
         autoplay.value = value
-        prefs.edit().putBoolean(KEY_AUTOPLAY, value).apply()
+        prefs.edit { putBoolean(KEY_AUTOPLAY, value) }
     }
 
     fun setAutoPlayOnBluetoothConnection(value: Boolean) {
         autoPlayOnBluetoothConnection.value = value
-        prefs.edit().putBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, value).apply()
+        prefs.edit { putBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, value) }
     }
 
     fun setShuffleEnabled(value: Boolean) {
         shuffleEnabled.value = value
-        prefs.edit().putBoolean(KEY_SHUFFLE_ENABLED, value).apply()
+        prefs.edit { putBoolean(KEY_SHUFFLE_ENABLED, value) }
     }
 
     fun setRepeatMode(value: Int) {
         repeatMode.value = value
-        prefs.edit().putInt(KEY_REPEAT_MODE, value).apply()
+        prefs.edit { putInt(KEY_REPEAT_MODE, value) }
     }
 
     fun setAudioQualityWifi(value: AudioQuality) {
         audioQualityWifi.value = value
-        prefs.edit().putString(KEY_QUALITY_WIFI, value.name).apply()
+        prefs.edit { putString(KEY_QUALITY_WIFI, value.name) }
     }
 
     fun setAudioQualityCellular(value: AudioQuality) {
         audioQualityCellular.value = value
-        prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
+        prefs.edit { putString(KEY_QUALITY_CELLULAR, value.name) }
     }
 
     fun setUpgradeLengthSlackSeconds(value: Int) {
@@ -1352,22 +1353,22 @@ object AppSettings {
             MAX_UPGRADE_LENGTH_SLACK_SECONDS,
         )
         upgradeLengthSlackSeconds.value = normalized
-        prefs.edit().putInt(KEY_UPGRADE_LENGTH_SLACK_SECONDS, normalized).apply()
+        prefs.edit { putInt(KEY_UPGRADE_LENGTH_SLACK_SECONDS, normalized) }
     }
 
     fun setDownloadQuality(value: DownloadQuality) {
         downloadQuality.value = value
-        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, value.name).apply()
+        prefs.edit { putString(KEY_QUALITY_DOWNLOAD, value.name) }
     }
 
     fun setWifiOnlyDownloads(value: Boolean) {
         wifiOnlyDownloads.value = value
-        prefs.edit().putBoolean(KEY_WIFI_ONLY_DOWNLOADS, value).apply()
+        prefs.edit { putBoolean(KEY_WIFI_ONLY_DOWNLOADS, value) }
     }
 
     fun setCrossfadeSeconds(value: Int) {
         crossfadeSeconds.value = value
-        prefs.edit().putInt(KEY_CROSSFADE, value).apply()
+        prefs.edit { putInt(KEY_CROSSFADE, value) }
     }
 
     fun setSmartFadeEnabled(value: Boolean) {
@@ -1379,13 +1380,13 @@ object AppSettings {
             )
         }
         smartFadeEnabled.value = value
-        prefs.edit().putBoolean(KEY_SMART_FADE, value).apply()
+        prefs.edit { putBoolean(KEY_SMART_FADE, value) }
     }
 
     fun setHapticFeedbackEnabled(value: Boolean) {
         hapticFeedbackEnabled.value = value
         HapticsSettings.enabled = value
-        prefs.edit().putBoolean(KEY_HAPTIC_FEEDBACK, value).apply()
+        prefs.edit { putBoolean(KEY_HAPTIC_FEEDBACK, value) }
     }
 
     fun setAutoMixArtTransition(value: Boolean) {
@@ -1395,7 +1396,7 @@ object AppSettings {
             artTransition = value,
             skipArtworkThrough = artworkCutoff(previous.skipArtworkThrough),
         )
-        prefs.edit().putBoolean(KEY_AUTOMIX_ART_TRANSITION, value).apply()
+        prefs.edit { putBoolean(KEY_AUTOMIX_ART_TRANSITION, value) }
     }
 
     fun setAutoMixMiniPlayerTransition(value: Boolean) {
@@ -1405,7 +1406,7 @@ object AppSettings {
             miniPlayerTransition = value,
             skipMiniThrough = artworkCutoff(previous.skipMiniThrough),
         )
-        prefs.edit().putBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, value).apply()
+        prefs.edit { putBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, value) }
     }
 
     // At either edge, skip the generation already in flight. Even a rapid
@@ -1415,47 +1416,47 @@ object AppSettings {
 
     fun setSleepTimerFadeOut(value: Boolean) {
         sleepTimerFadeOut.value = value
-        prefs.edit().putBoolean(KEY_SLEEP_TIMER_FADE_OUT, value).apply()
+        prefs.edit { putBoolean(KEY_SLEEP_TIMER_FADE_OUT, value) }
     }
 
     fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
         automixPerformanceMode.value = value
-        prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
+        prefs.edit { putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name) }
     }
 
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
-        prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+        prefs.edit { putBoolean(KEY_SKIP_SILENCE, value) }
     }
 
     fun setDolbyAtmos(value: Boolean) {
         dolbyAtmos.value = value
-        prefs.edit().putBoolean(KEY_DOLBY_ATMOS, value).apply()
+        prefs.edit { putBoolean(KEY_DOLBY_ATMOS, value) }
     }
 
     fun setDirectSourceStream(value: Boolean) {
         directSourceStream.value = value
-        prefs.edit().putBoolean(KEY_DIRECT_SOURCE_STREAM, value).apply()
+        prefs.edit { putBoolean(KEY_DIRECT_SOURCE_STREAM, value) }
     }
 
     fun setYoutubePremiumAudio(value: Boolean) {
         youtubePremiumAudio.value = value
-        prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
+        prefs.edit { putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value) }
     }
 
     fun setSpatialAudio(value: Boolean) {
         spatialAudio.value = value
-        prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
+        prefs.edit { putBoolean(KEY_SPATIAL_AUDIO, value) }
     }
 
     fun setEqualizerEnabled(value: Boolean) {
         equalizerEnabled.value = value
-        prefs.edit().putBoolean(KEY_EQ_ENABLED, value).apply()
+        prefs.edit { putBoolean(KEY_EQ_ENABLED, value) }
     }
 
     fun setEqualizerMode(value: EqualizerMode) {
         equalizerMode.value = value
-        prefs.edit().putString(KEY_EQ_MODE, value.name).apply()
+        prefs.edit { putString(KEY_EQ_MODE, value.name) }
     }
 
     fun setEqualizerTone(x: Int, y: Int) {
@@ -1464,18 +1465,21 @@ object AppSettings {
         val clampedY = y.coerceIn(-steps, steps)
         equalizerToneX.value = clampedX
         equalizerToneY.value = clampedY
-        prefs.edit().putInt(KEY_EQ_TONE_X, clampedX).putInt(KEY_EQ_TONE_Y, clampedY).apply()
+        prefs.edit {
+            putInt(KEY_EQ_TONE_X, clampedX)
+            putInt(KEY_EQ_TONE_Y, clampedY)
+        }
     }
 
     fun setEqualizerFocused(value: Boolean) {
         equalizerFocused.value = value
-        prefs.edit().putBoolean(KEY_EQ_FOCUSED, value).apply()
+        prefs.edit { putBoolean(KEY_EQ_FOCUSED, value) }
     }
 
     fun setEqualizerBalance(value: Float) {
         val clamped = value.coerceIn(-1f, 1f)
         equalizerBalance.value = clamped
-        prefs.edit().putFloat(KEY_EQ_BALANCE, clamped).apply()
+        prefs.edit { putFloat(KEY_EQ_BALANCE, clamped) }
     }
 
     /**
@@ -1491,7 +1495,7 @@ object AppSettings {
         }
         equalizerBands.value = clamped
         equalizerPreset.value = EqualizerPreset.matching(clamped)
-        prefs.edit().putString(KEY_EQ_BANDS, clamped.joinToString(",")).apply()
+        prefs.edit { putString(KEY_EQ_BANDS, clamped.joinToString(",")) }
     }
 
     /** Applies a preset's curve. [EqualizerPreset.CUSTOM] carries none, so it does nothing. */
@@ -1515,7 +1519,7 @@ object AppSettings {
     fun setKaraokeFeature(value: Boolean) {
         karaokeFeature.value = value
         if (!value) karaokeEnabled.value = false
-        prefs.edit().putBoolean(KEY_KARAOKE_FEATURE, value).apply()
+        prefs.edit { putBoolean(KEY_KARAOKE_FEATURE, value) }
     }
 
     fun setKaraokeLevel(stem: dev.heyshaquib.melodrift.ui.player.KaraokeStem, value: Float) {
@@ -1527,149 +1531,150 @@ object AppSettings {
             dev.heyshaquib.melodrift.ui.player.KaraokeStem.Bass -> KEY_KARAOKE_BASS
             dev.heyshaquib.melodrift.ui.player.KaraokeStem.Other -> KEY_KARAOKE_OTHER
         }
-        prefs.edit().putFloat(key, clamped).apply()
+        prefs.edit { putFloat(key, clamped) }
     }
 
     fun setPlaybackSpeed(value: Float) {
         playbackSpeed.value = value
-        prefs.edit().putFloat(KEY_SPEED, value).apply()
+        prefs.edit { putFloat(KEY_SPEED, value) }
     }
 
     fun setShowNerdStats(value: Boolean) {
         showNerdStats.value = value
-        prefs.edit().putBoolean(KEY_NERD_STATS, value).apply()
+        prefs.edit { putBoolean(KEY_NERD_STATS, value) }
     }
 
     fun setShowBestPart(value: Boolean) {
         showBestPart.value = value
-        prefs.edit().putBoolean(KEY_BEST_PART, value).apply()
+        prefs.edit { putBoolean(KEY_BEST_PART, value) }
     }
 
     fun setThemeMode(value: ThemeMode) {
         themeMode.value = value
-        prefs.edit().putString(KEY_THEME, value.name).apply()
+        prefs.edit { putString(KEY_THEME, value.name) }
     }
 
     fun setAccentColor(value: AccentColor) {
         accentColor.value = value
-        prefs.edit().putString(KEY_ACCENT_COLOR, value.name).apply()
+        prefs.edit { putString(KEY_ACCENT_COLOR, value.name) }
     }
 
     fun setAppFont(value: AppFont) {
         appFont.value = value
-        prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+        prefs.edit { putString(KEY_APP_FONT, value.name) }
     }
 
     fun setReduceAnimation(value: Boolean) {
         reduceAnimation.value = value
         if (value) highPerformanceMode.value = false
-        val editor = prefs.edit().putBoolean(KEY_REDUCE_ANIMATION, value)
-        if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
-        editor.apply()
+        prefs.edit {
+            putBoolean(KEY_REDUCE_ANIMATION, value)
+            if (value) putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
+        }
     }
 
     fun setMotionPace(value: Float) {
         val snapped = dev.heyshaquib.melodrift.ui.motion.snapMotionPace(value)
         motionPace.value = snapped
-        prefs.edit().putFloat(KEY_MOTION_PACE, snapped).apply()
+        prefs.edit { putFloat(KEY_MOTION_PACE, snapped) }
     }
 
     fun setOnboardingComplete() {
         onboardingComplete.value = true
-        prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETE, true).apply()
+        prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETE, true) }
     }
 
     fun setStopOnTaskRemoved(value: Boolean) {
         stopOnTaskRemoved.value = value
-        prefs.edit().putBoolean(KEY_STOP_ON_TASK_REMOVED, value).apply()
+        prefs.edit { putBoolean(KEY_STOP_ON_TASK_REMOVED, value) }
     }
 
     fun setHideVolumeBar(value: Boolean) {
         hideVolumeBar.value = value
-        prefs.edit().putBoolean(KEY_HIDE_VOLUME_BAR, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_VOLUME_BAR, value) }
     }
 
     fun setHidePlayerHandle(value: Boolean) {
         hidePlayerHandle.value = value
-        prefs.edit().putBoolean(KEY_HIDE_PLAYER_HANDLE, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_PLAYER_HANDLE, value) }
     }
 
     fun setKeepScreenOn(value: Boolean) {
         keepScreenOn.value = value
-        prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+        prefs.edit { putBoolean(KEY_KEEP_SCREEN_ON, value) }
     }
 
     fun setHideStatusBarInPlayer(value: Boolean) {
         hideStatusBarInPlayer.value = value
-        prefs.edit().putBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, value) }
     }
 
     fun setHideSongStatus(value: Boolean) {
         hideSongStatus.value = value
-        prefs.edit().putBoolean(KEY_HIDE_SONG_STATUS, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_SONG_STATUS, value) }
     }
 
     fun setHideLyricsPreview(value: Boolean) {
         hideLyricsPreview.value = value
-        prefs.edit().putBoolean(KEY_HIDE_LYRICS_PREVIEW, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_LYRICS_PREVIEW, value) }
     }
 
     fun setLyricsCardLogo(value: Boolean) {
         lyricsCardLogo.value = value
-        prefs.edit().putBoolean(KEY_LYRICS_CARD_LOGO, value).apply()
+        prefs.edit { putBoolean(KEY_LYRICS_CARD_LOGO, value) }
     }
 
     fun setProfileCardStyle(value: String) {
         profileCardStyle.value = value
-        prefs.edit().putString(KEY_PROFILE_CARD_STYLE, value).apply()
+        prefs.edit { putString(KEY_PROFILE_CARD_STYLE, value) }
     }
 
     fun setShowQueueHistory(value: Boolean) {
         showQueueHistory.value = value
-        prefs.edit().putBoolean(KEY_SHOW_QUEUE_HISTORY, value).apply()
+        prefs.edit { putBoolean(KEY_SHOW_QUEUE_HISTORY, value) }
     }
 
     fun setSwipeToPlayNext(value: Boolean) {
         swipeToPlayNext.value = value
-        prefs.edit().putBoolean(KEY_SWIPE_TO_PLAY_NEXT, value).apply()
+        prefs.edit { putBoolean(KEY_SWIPE_TO_PLAY_NEXT, value) }
     }
 
     fun setDontRepeatSuggestions(value: Boolean) {
         dontRepeatSuggestions.value = value
-        prefs.edit().putBoolean(KEY_DONT_REPEAT_SUGGESTIONS, value).apply()
+        prefs.edit { putBoolean(KEY_DONT_REPEAT_SUGGESTIONS, value) }
     }
 
     fun setPreferMusicOnly(value: Boolean) {
         preferMusicOnly.value = value
-        prefs.edit().putBoolean(KEY_PREFER_MUSIC_ONLY, value).apply()
+        prefs.edit { putBoolean(KEY_PREFER_MUSIC_ONLY, value) }
     }
 
     fun setHideRecents(value: Boolean) {
         hideRecents.value = value
-        prefs.edit().putBoolean(KEY_HIDE_RECENTS, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_RECENTS, value) }
     }
 
     fun setHideHomeVideos(value: Boolean) {
         hideHomeVideos.value = value
-        prefs.edit().putBoolean(KEY_HIDE_HOME_VIDEOS, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_HOME_VIDEOS, value) }
     }
 
     fun setHideTopPicks(value: Boolean) {
         hideTopPicks.value = value
-        prefs.edit().putBoolean(KEY_HIDE_TOP_PICKS, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_TOP_PICKS, value) }
     }
 
     fun setHideHomeMoods(value: Boolean) {
         hideHomeMoods.value = value
-        prefs.edit().putBoolean(KEY_HIDE_HOME_MOODS, value).apply()
+        prefs.edit { putBoolean(KEY_HIDE_HOME_MOODS, value) }
     }
 
     /** Saves the listener's Home order and visibility. An empty layout restores the default. */
     fun setHomeLayout(layout: HomeLayout) {
         homeLayout.value = layout
-        prefs.edit()
-            .putString(KEY_HOME_LAYOUT, homeLayoutJson.encodeToString(HomeLayout.serializer(), layout))
-            .apply()
+        prefs.edit {
+            putString(KEY_HOME_LAYOUT, homeLayoutJson.encodeToString(HomeLayout.serializer(), layout))
+        }
     }
 
     fun resetHomeLayout() = setHomeLayout(HomeLayout.Default)
@@ -1677,40 +1682,41 @@ object AppSettings {
     fun setSquareVideoThumbnails(value: Boolean) {
         squareVideoThumbnails.value = value
         VideoThumbnails.square = value
-        prefs.edit().putBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, value).apply()
+        prefs.edit { putBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, value) }
     }
 
     fun setSmartVersionAlignment(value: Boolean) {
         smartVersionAlignment.value = value
-        prefs.edit().putBoolean(KEY_SMART_VERSION_ALIGNMENT, value).apply()
+        prefs.edit { putBoolean(KEY_SMART_VERSION_ALIGNMENT, value) }
     }
 
     fun setDisableBlendEffects(value: Boolean) {
         disableBlendEffects.value = value
-        prefs.edit().putBoolean(KEY_DISABLE_BLEND_EFFECTS, value).apply()
+        prefs.edit { putBoolean(KEY_DISABLE_BLEND_EFFECTS, value) }
     }
 
     fun setReduceDynamicBlur(value: Boolean) {
         reduceDynamicBlur.value = value
         if (value) highPerformanceMode.value = false
-        val editor = prefs.edit().putBoolean(KEY_REDUCE_BLUR, value)
-        if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
-        editor.apply()
+        prefs.edit {
+            putBoolean(KEY_REDUCE_BLUR, value)
+            if (value) putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
+        }
     }
 
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
-        prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
+        prefs.edit { putBoolean(KEY_LIQUID_GLASS, value) }
     }
 
     fun setGlassPerformance(value: Boolean) {
         glassPerformance.value = value
-        prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE, value).apply()
+        prefs.edit { putBoolean(KEY_GLASS_PERFORMANCE, value) }
     }
 
     fun setProgressiveBlur(value: Boolean) {
         progressiveBlur.value = value
-        prefs.edit().putBoolean(KEY_PROGRESSIVE_BLUR, value).apply()
+        prefs.edit { putBoolean(KEY_PROGRESSIVE_BLUR, value) }
     }
 
     fun setHighPerformanceMode(value: Boolean) {
@@ -1719,52 +1725,53 @@ object AppSettings {
             reduceAnimation.value = false
             reduceDynamicBlur.value = false
         }
-        val editor = prefs.edit().putBoolean(KEY_HIGH_PERFORMANCE_MODE, value)
-        if (value) {
-            editor.putBoolean(KEY_REDUCE_ANIMATION, false)
-            editor.putBoolean(KEY_REDUCE_BLUR, false)
+        prefs.edit {
+            putBoolean(KEY_HIGH_PERFORMANCE_MODE, value)
+            if (value) {
+                putBoolean(KEY_REDUCE_ANIMATION, false)
+                putBoolean(KEY_REDUCE_BLUR, false)
+            }
         }
-        editor.apply()
     }
 
     fun setPerformanceRefreshRate(value: Int) {
         val normalized = normalizePerformanceRefreshRate(value)
         performanceRefreshRate.value = normalized
-        prefs.edit().putInt(KEY_PERFORMANCE_REFRESH_RATE, normalized).apply()
+        prefs.edit { putInt(KEY_PERFORMANCE_REFRESH_RATE, normalized) }
     }
 
     fun setLyricsBlur(value: Boolean) {
         lyricsBlur.value = value
-        prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
+        prefs.edit { putBoolean(KEY_LYRICS_BLUR, value) }
     }
 
     fun setLyricsOffsetMs(value: Int) {
         val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         if (lyricsOffsetMs.value == normalized) return
         lyricsOffsetMs.value = normalized
-        prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+        prefs.edit { putInt(KEY_LYRICS_OFFSET_MS, normalized) }
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
     fun setTranslationLanguage(value: String) {
         translationLanguage.value = value
-        prefs.edit().putString(KEY_TRANSLATION_LANGUAGE, value).apply()
+        prefs.edit { putString(KEY_TRANSLATION_LANGUAGE, value) }
     }
 
     fun setSyncedLyrics(value: Boolean) {
         syncedLyrics.value = value
-        prefs.edit().putBoolean(KEY_SYNCED_LYRICS, value).apply()
+        prefs.edit { putBoolean(KEY_SYNCED_LYRICS, value) }
     }
 
     fun setLyricsSources(value: Set<LyricsSource>) {
         lyricsSources.value = value
-        prefs.edit()
-            .putString(KEY_LYRICS_SOURCES, value.joinToString(",") { it.name })
+        prefs.edit {
+            putString(KEY_LYRICS_SOURCES, value.joinToString(",") { it.name })
             // Everything that was on the list this choice was made from, so a
             // later build can tell a source the user turned off from one they
             // have never been shown. See [readLyricsSources].
-            .putString(KEY_LYRICS_SOURCES_SEEN, LyricsSource.offered.joinToString(",") { it.name })
-            .apply()
+            putString(KEY_LYRICS_SOURCES_SEEN, LyricsSource.offered.joinToString(",") { it.name })
+        }
     }
 
     /**
@@ -1797,7 +1804,7 @@ object AppSettings {
 
     fun setLyricsSourceOrder(value: List<LyricsSource>) {
         lyricsSourceOrder.value = value
-        prefs.edit().putString(KEY_LYRICS_SOURCE_ORDER, value.joinToString(",") { it.name }).apply()
+        prefs.edit { putString(KEY_LYRICS_SOURCE_ORDER, value.joinToString(",") { it.name }) }
     }
 
     /**
@@ -1817,7 +1824,7 @@ object AppSettings {
 
     fun setPrioritizeSyllableSync(value: Boolean) {
         prioritizeSyllableSync.value = value
-        prefs.edit().putBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, value).apply()
+        prefs.edit { putBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, value) }
     }
 
     /**
@@ -1833,12 +1840,12 @@ object AppSettings {
 
     fun setLibrefmEnabled(value: Boolean) {
         librefmEnabled.value = value
-        prefs.edit().putBoolean(KEY_LIBREFM_ENABLED, value).apply()
+        prefs.edit { putBoolean(KEY_LIBREFM_ENABLED, value) }
     }
 
     fun setLibrefmUsername(value: String) {
         librefmUsername.value = value
-        prefs.edit().putString(KEY_LIBREFM_USERNAME, value).apply()
+        prefs.edit { putString(KEY_LIBREFM_USERNAME, value) }
     }
 
     fun setLibrefmSessionKey(value: String) {
@@ -1863,7 +1870,7 @@ object AppSettings {
         val normalized = if (value.isBlank()) "" else LibreFM.normalizeEndpoint(value)
         if (normalized == librefmEndpoint.value) return
         librefmEndpoint.value = normalized
-        prefs.edit().putString(KEY_LIBREFM_ENDPOINT, normalized).apply()
+        prefs.edit { putString(KEY_LIBREFM_ENDPOINT, normalized) }
         LibreFM.configure(
             endpoint = normalized.ifBlank { LibreFM.DEFAULT_API_ENDPOINT },
             apiKey = librefmApiKey.value.ifBlank { LibreFM.DEFAULT_CLIENT_KEY },
@@ -1875,41 +1882,41 @@ object AppSettings {
     fun setLibrefmScrobbleEnabled(value: Boolean) {
         librefmScrobbleEnabled.value = value
         if (!value) librefmNowPlaying.value = false
-        prefs.edit()
-            .putBoolean(KEY_LIBREFM_SCROBBLE_ENABLED, value)
-            .putBoolean(KEY_LIBREFM_NOW_PLAYING, if (value) librefmNowPlaying.value else false)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_LIBREFM_SCROBBLE_ENABLED, value)
+            putBoolean(KEY_LIBREFM_NOW_PLAYING, if (value) librefmNowPlaying.value else false)
+        }
     }
 
     fun setLibrefmNowPlaying(value: Boolean) {
         if (!librefmScrobbleEnabled.value && value) return
         librefmNowPlaying.value = value
-        prefs.edit().putBoolean(KEY_LIBREFM_NOW_PLAYING, value).apply()
+        prefs.edit { putBoolean(KEY_LIBREFM_NOW_PLAYING, value) }
     }
 
     fun setLibrefmPrimaryArtistOnly(value: Boolean) {
         librefmPrimaryArtistOnly.value = value
-        prefs.edit().putBoolean(KEY_LIBREFM_PRIMARY_ARTIST_ONLY, value).apply()
+        prefs.edit { putBoolean(KEY_LIBREFM_PRIMARY_ARTIST_ONLY, value) }
     }
 
     fun setScrobbleMinDuration(value: Int) {
         scrobbleMinDuration.value = value
-        prefs.edit().putInt(KEY_SCROBBLE_MIN_DURATION, value).apply()
+        prefs.edit { putInt(KEY_SCROBBLE_MIN_DURATION, value) }
     }
 
     fun setScrobbleDelayPercent(value: Float) {
         scrobbleDelayPercent.value = value
-        prefs.edit().putFloat(KEY_SCROBBLE_DELAY_PERCENT, value).apply()
+        prefs.edit { putFloat(KEY_SCROBBLE_DELAY_PERCENT, value) }
     }
 
     fun setScrobbleDelaySeconds(value: Int) {
         scrobbleDelaySeconds.value = value
-        prefs.edit().putInt(KEY_SCROBBLE_DELAY_SECONDS, value).apply()
+        prefs.edit { putInt(KEY_SCROBBLE_DELAY_SECONDS, value) }
     }
 
     fun setListenBrainzEnabled(value: Boolean) {
         listenBrainzEnabled.value = value
-        prefs.edit().putBoolean(KEY_LISTENBRAINZ_ENABLED, value).apply()
+        prefs.edit { putBoolean(KEY_LISTENBRAINZ_ENABLED, value) }
     }
 
     fun setListenBrainzToken(value: String) {
@@ -1921,60 +1928,60 @@ object AppSettings {
 
     fun setListenBrainzPrimaryArtistOnly(value: Boolean) {
         listenBrainzPrimaryArtistOnly.value = value
-        prefs.edit().putBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, value).apply()
+        prefs.edit { putBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, value) }
     }
 
     fun setAnimatedCanvas(value: Boolean) {
         animatedCanvas.value = value
-        prefs.edit().putBoolean(KEY_ANIMATED_CANVAS, value).apply()
+        prefs.edit { putBoolean(KEY_ANIMATED_CANVAS, value) }
     }
 
     fun setCanvasOverCellular(value: Boolean) {
         canvasOverCellular.value = value
-        prefs.edit().putBoolean(KEY_CANVAS_OVER_CELLULAR, value).apply()
+        prefs.edit { putBoolean(KEY_CANVAS_OVER_CELLULAR, value) }
     }
 
     fun setSignatureApiEnabled(value: Boolean) {
         signatureApiEnabled.value = value
-        prefs.edit().putBoolean(KEY_SIGNATURE_API_ENABLED, value).apply()
+        prefs.edit { putBoolean(KEY_SIGNATURE_API_ENABLED, value) }
     }
 
     /** Normalizes (trim + strip trailing slash); blank forgets the provider. */
     fun setSignatureApiUrl(value: String) {
         val normalized = normalizeSignatureApiUrl(value)
         signatureApiUrl.value = normalized
-        prefs.edit().putString(KEY_SIGNATURE_API_URL, normalized).apply()
+        prefs.edit { putString(KEY_SIGNATURE_API_URL, normalized) }
     }
 
     fun setFullBleedArtwork(value: Boolean) {
         fullBleedArtwork.value = value
-        prefs.edit().putBoolean(KEY_FULL_BLEED_ARTWORK, value).apply()
+        prefs.edit { putBoolean(KEY_FULL_BLEED_ARTWORK, value) }
     }
 
     fun setPortraitCoverArt(value: Boolean) {
         portraitCoverArt.value = value
-        prefs.edit().putBoolean(KEY_PORTRAIT_COVER_ART, value).apply()
+        prefs.edit { putBoolean(KEY_PORTRAIT_COVER_ART, value) }
     }
 
     fun setFullBleedDetailArtwork(value: Boolean) {
         fullBleedDetailArtwork.value = value
-        prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
+        prefs.edit { putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value) }
     }
 
     fun setShowTotalDuration(value: Boolean) {
         showTotalDuration.value = value
-        prefs.edit().putBoolean(KEY_SHOW_TOTAL_DURATION, value).apply()
+        prefs.edit { putBoolean(KEY_SHOW_TOTAL_DURATION, value) }
     }
 
     fun setPlayerTheme(value: PlayerTheme) {
         playerTheme.value = value
-        prefs.edit().putString(KEY_PLAYER_THEME, value.name).apply()
+        prefs.edit { putString(KEY_PLAYER_THEME, value.name) }
     }
 
     fun setLastPlayerScreen(value: LastPlayerScreen) {
         if (lastPlayerScreen.value == value) return
         lastPlayerScreen.value = value
-        prefs.edit().putString(KEY_LAST_PLAYER_SCREEN, value.name).apply()
+        prefs.edit { putString(KEY_LAST_PLAYER_SCREEN, value.name) }
     }
 
     /**
@@ -1984,7 +1991,7 @@ object AppSettings {
     fun setAudioCacheLimitBytes(value: Long) {
         val clamped = clampCacheLimit(value)
         audioCacheLimitBytes.value = clamped
-        prefs.edit().putLong(KEY_CACHE_LIMIT, clamped).apply()
+        prefs.edit { putLong(KEY_CACHE_LIMIT, clamped) }
     }
 
     private fun clampCacheLimit(value: Long): Long =
@@ -1993,82 +2000,82 @@ object AppSettings {
 
     fun setShowCacheFolder(value: Boolean) {
         showCacheFolder.value = value
-        prefs.edit().putBoolean(KEY_SHOW_CACHE_FOLDER, value).apply()
+        prefs.edit { putBoolean(KEY_SHOW_CACHE_FOLDER, value) }
     }
 
     fun setOutputPcmMode(value: OutputPcmMode) {
         outputPcmMode.value = value
-        prefs.edit().putString(KEY_OUTPUT_PCM_MODE, value.name).apply()
+        prefs.edit { putString(KEY_OUTPUT_PCM_MODE, value.name) }
     }
 
     fun setPreferUsbDac(value: Boolean) {
         preferUsbDac.value = value
-        prefs.edit().putBoolean(KEY_PREFER_USB_DAC, value).apply()
+        prefs.edit { putBoolean(KEY_PREFER_USB_DAC, value) }
     }
 
     fun setBitPerfectMode(value: BitPerfectMode) {
         bitPerfectMode.value = value
-        prefs.edit().putString(KEY_BIT_PERFECT_MODE, value.name).apply()
+        prefs.edit { putString(KEY_BIT_PERFECT_MODE, value.name) }
     }
 
     fun setUsbAllowFixedVolume(value: Boolean) {
         usbAllowFixedVolume.value = value
-        prefs.edit().putBoolean(KEY_USB_ALLOW_FIXED_VOLUME, value).apply()
+        prefs.edit { putBoolean(KEY_USB_ALLOW_FIXED_VOLUME, value) }
     }
 
     fun setConvertForLimitedDac(value: Boolean) {
         convertForLimitedDac.value = value
-        prefs.edit().putBoolean(KEY_CONVERT_FOR_LIMITED_DAC, value).apply()
+        prefs.edit { putBoolean(KEY_CONVERT_FOR_LIMITED_DAC, value) }
     }
 
     fun setLoudnessOffOnSpeaker(value: Boolean) {
         loudnessOffOnSpeaker.value = value
-        prefs.edit().putBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, value).apply()
+        prefs.edit { putBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, value) }
     }
 
     fun setLoudnessNormalization(value: Boolean) {
         loudnessNormalization.value = value
-        prefs.edit().putBoolean(KEY_LOUDNESS_NORMALIZATION, value).apply()
+        prefs.edit { putBoolean(KEY_LOUDNESS_NORMALIZATION, value) }
     }
 
     fun setExportDownloads(value: Boolean) {
         exportDownloads.value = value
-        prefs.edit().putBoolean(KEY_EXPORT_DOWNLOADS, value).apply()
+        prefs.edit { putBoolean(KEY_EXPORT_DOWNLOADS, value) }
     }
 
     fun setSyncDownloadedPlaylists(value: Boolean) {
         syncDownloadedPlaylists.value = value
-        prefs.edit().putBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, value).apply()
+        prefs.edit { putBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, value) }
     }
 
     fun setDownloadLikedSongs(value: Boolean) {
         downloadLikedSongs.value = value
-        prefs.edit().putBoolean(KEY_DOWNLOAD_LIKED_SONGS, value).apply()
+        prefs.edit { putBoolean(KEY_DOWNLOAD_LIKED_SONGS, value) }
     }
 
     fun setFilterNonMusicAudio(value: Boolean) {
         filterNonMusicAudio.value = value
-        prefs.edit().putBoolean(KEY_FILTER_NON_MUSIC_AUDIO, value).apply()
+        prefs.edit { putBoolean(KEY_FILTER_NON_MUSIC_AUDIO, value) }
     }
 
     fun setLocalMusicSort(value: LocalMusicSort) {
         localMusicSort.value = value
-        prefs.edit().putString(KEY_LOCAL_MUSIC_SORT, value.name).apply()
+        prefs.edit { putString(KEY_LOCAL_MUSIC_SORT, value.name) }
     }
 
     fun setDownloadedMusicSort(value: LocalMusicSort) {
         downloadedMusicSort.value = value
-        prefs.edit().putString(KEY_DOWNLOADED_MUSIC_SORT, value.name).apply()
+        prefs.edit { putString(KEY_DOWNLOADED_MUSIC_SORT, value.name) }
     }
 
     fun setLibrarySort(value: LibrarySort) {
         librarySort.value = value
-        prefs.edit().putString(KEY_LIBRARY_SORT, value.name).apply()
+        prefs.edit { putString(KEY_LIBRARY_SORT, value.name) }
     }
 
     fun setLibraryLayout(value: LibraryLayout) {
         libraryLayout.value = value
-        prefs.edit().putString(KEY_LIBRARY_LAYOUT, value.encode()).apply()
+        prefs.edit { putString(KEY_LIBRARY_LAYOUT, value.encode()) }
     }
 
     fun toggleLibrarySection(section: LibrarySection) {
@@ -2082,57 +2089,57 @@ object AppSettings {
 
     fun setPlaylistsSort(value: PlaylistsSort) {
         playlistsSort.value = value
-        prefs.edit().putString(KEY_PLAYLISTS_SORT, value.name).apply()
+        prefs.edit { putString(KEY_PLAYLISTS_SORT, value.name) }
     }
 
     fun setPlaylistsViewType(value: LibraryViewType) {
         playlistsViewType.value = value
-        prefs.edit().putString(KEY_PLAYLISTS_VIEW_TYPE, value.name).apply()
+        prefs.edit { putString(KEY_PLAYLISTS_VIEW_TYPE, value.name) }
     }
 
     fun setShowReplayInPlaylists(value: Boolean) {
         showReplayInPlaylists.value = value
-        prefs.edit().putBoolean(KEY_SHOW_REPLAY_IN_PLAYLISTS, value).apply()
+        prefs.edit { putBoolean(KEY_SHOW_REPLAY_IN_PLAYLISTS, value) }
     }
 
     fun setArtistsSort(value: ArtistsSort) {
         artistsSort.value = value
-        prefs.edit().putString(KEY_ARTISTS_SORT, value.name).apply()
+        prefs.edit { putString(KEY_ARTISTS_SORT, value.name) }
     }
 
     fun setAlbumsSort(value: AlbumsSort) {
         albumsSort.value = value
-        prefs.edit().putString(KEY_ALBUMS_SORT, value.name).apply()
+        prefs.edit { putString(KEY_ALBUMS_SORT, value.name) }
     }
 
     fun setAlbumsViewType(value: LibraryViewType) {
         albumsViewType.value = value
-        prefs.edit().putString(KEY_ALBUMS_VIEW_TYPE, value.name).apply()
+        prefs.edit { putString(KEY_ALBUMS_VIEW_TYPE, value.name) }
     }
 
     fun setSongsSort(value: SongsSort) {
         songsSort.value = value
-        prefs.edit().putString(KEY_SONGS_SORT, value.name).apply()
+        prefs.edit { putString(KEY_SONGS_SORT, value.name) }
     }
 
     fun setSongsFavouritesOnly(value: Boolean) {
         songsFavouritesOnly.value = value
-        prefs.edit().putBoolean(KEY_SONGS_FAVOURITES_ONLY, value).apply()
+        prefs.edit { putBoolean(KEY_SONGS_FAVOURITES_ONLY, value) }
     }
 
     fun setMadeForYouSort(value: MadeForYouSort) {
         madeForYouSort.value = value
-        prefs.edit().putString(KEY_MADE_FOR_YOU_SORT, value.name).apply()
+        prefs.edit { putString(KEY_MADE_FOR_YOU_SORT, value.name) }
     }
 
     fun setGenresSort(value: GenresSort) {
         genresSort.value = value
-        prefs.edit().putString(KEY_GENRES_SORT, value.name).apply()
+        prefs.edit { putString(KEY_GENRES_SORT, value.name) }
     }
 
     fun setFoldersSort(value: LocalMusicSort) {
         foldersSort.value = value
-        prefs.edit().putString(KEY_FOLDERS_SORT, value.name).apply()
+        prefs.edit { putString(KEY_FOLDERS_SORT, value.name) }
     }
 
     private fun <T : Enum<T>> readEnum(key: String, entries: List<T>, default: T): T =
@@ -2140,25 +2147,27 @@ object AppSettings {
 
     fun setDetailSongSort(browseId: String, value: SongSort) {
         detailSongSorts.value = detailSongSorts.value + (browseId to value)
-        prefs.edit().putString(
-            KEY_DETAIL_SONG_SORTS,
-            detailSongSorts.value.entries.joinToString(",") { (id, sort) -> "$id=${sort.name}" },
-        ).apply()
+        prefs.edit {
+            putString(
+                KEY_DETAIL_SONG_SORTS,
+                detailSongSorts.value.entries.joinToString(",") { (id, sort) -> "$id=${sort.name}" },
+            )
+        }
     }
 
     fun setLocalMusicViewType(value: LibraryViewType) {
         localMusicViewType.value = value
-        prefs.edit().putString(KEY_LOCAL_MUSIC_VIEW_TYPE, value.name).apply()
+        prefs.edit { putString(KEY_LOCAL_MUSIC_VIEW_TYPE, value.name) }
     }
 
     fun setDownloadedMusicViewType(value: LibraryViewType) {
         downloadedMusicViewType.value = value
-        prefs.edit().putString(KEY_DOWNLOADED_MUSIC_VIEW_TYPE, value.name).apply()
+        prefs.edit { putString(KEY_DOWNLOADED_MUSIC_VIEW_TYPE, value.name) }
     }
 
     fun setLocalMusicFolderUri(value: String) {
         localMusicFolderUri.value = value
-        prefs.edit().putString(KEY_LOCAL_MUSIC_FOLDER_URI, value).apply()
+        prefs.edit { putString(KEY_LOCAL_MUSIC_FOLDER_URI, value) }
     }
 
     private fun readLocalMusicSort(key: String): LocalMusicSort =
@@ -2187,7 +2196,7 @@ object AppSettings {
             else -> current + browseId
         }
         pinnedPlaylists.value = updated
-        prefs.edit().putString(KEY_PINNED_PLAYLISTS, updated.joinToString(",")).apply()
+        prefs.edit { putString(KEY_PINNED_PLAYLISTS, updated.joinToString(",")) }
         return browseId in updated
     }
 
@@ -2242,7 +2251,7 @@ object AppSettings {
     fun importPrefs(values: Map<String, Any?>) {
         if (!this::prefs.isInitialized) return
         val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
-        prefs.edit().apply {
+        prefs.edit {
             clear()
             val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
             (kept + incoming).forEach { (key, value) ->
@@ -2256,7 +2265,7 @@ object AppSettings {
                     else -> Unit
                 }
             }
-        }.apply()
+        }
         reload()
     }
 

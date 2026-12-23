@@ -11,7 +11,6 @@
     <string name="library">Biblioteca</string>
     <string name="home">Inicio</string>
     <string name="play">Reproducir</string>
-    <string name="listen_now">Escuchar ahora</string>
     <string name="local_music">Música local</string>
     <string name="audio_files_on_device">Archivos de audio del dispositivo</string>
     <string name="playlists">Listas de reproducción</string>
@@ -35,7 +34,7 @@
     <string name="storage_required_read">Se necesita permiso de almacenamiento para leer archivos de audio locales</string>
     <string name="connected">Conectado</string>
     <string name="now_playing">Reproduciendo</string>
-    <string name="selected">Seleccionado</string>
+    <string name="selected_state">Seleccionado</string>
     <string name="image_cache_cleared">Caché de imágenes borrada</string>
     <string name="no_equalizer">No hay ecualizador del sistema en este dispositivo</string>
     <string name="play_next">Reproducir después</string>
@@ -988,14 +987,8 @@
     <string name="grant_storage_permission">Permitir acceso a la biblioteca</string>
     <string name="library_empty_hint">Añade archivos de música en tu dispositivo o elige una carpeta de música en Ajustes.</string>
     <string name="open_audio_file">Abrir archivo de audio</string>
-    <string name="move_up">Subir</string>
-    <string name="move_down">Bajar</string>
     <string name="refresh">Actualizar</string>
     <string name="pinned">Fijada</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d álbum</item>
-        <item quantity="other">%1$d álbumes</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Cambiar a %1$s</string>
     <string name="bt_codec_upgrade_detail">Tus auriculares admiten %1$s, pero el teléfono usa %2$s. Toca para abrir Opciones de desarrollador y elige %1$s en Códec de audio Bluetooth.</string>
     <string name="bt_codec_upgrade_detail_enable">Tus auriculares admiten %1$s, pero el teléfono usa %2$s. Toca para abrir Información del teléfono, toca 7 veces Número de compilación para activar Opciones de desarrollador y elige %1$s en Códec de audio Bluetooth.</string>

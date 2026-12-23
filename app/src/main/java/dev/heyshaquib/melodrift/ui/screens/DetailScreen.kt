@@ -1434,10 +1434,10 @@ private fun PageBackground(
     palette: ArtworkPalette,
     artHeight: Dp,
     listState: LazyListState,
+    modifier: Modifier = Modifier,
     heroUrl: String? = null,
     pullDownPx: () -> Float = { 0f },
     reduceMotion: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val softenFoot = !reduceDynamicBlur &&
@@ -2270,7 +2270,7 @@ private fun SectionCard(
     item: ShelfItem,
     palette: ArtworkPalette,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
+    modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
 ) {
     // An artist's Videos shelf: widescreen, as on the web player.

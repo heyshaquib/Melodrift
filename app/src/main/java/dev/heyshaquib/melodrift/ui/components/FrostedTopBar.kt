@@ -479,7 +479,7 @@ private fun ArtworkPageBackButton(
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
             .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
-            .then(artworkPageSurface(shape = shape, hazeState = hazeState)),
+            .artworkPageSurface(shape = shape, hazeState = hazeState),
     ) {
         Icon(
             SfIcons.ArrowBack,
@@ -510,7 +510,7 @@ fun ArtworkCircleAction(
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
             .mornyeGlassPress(pressedScale = MORNYE_GLASS_SWELL_SCALE)
-            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState)),
+            .artworkPageSurface(shape = CircleShape, hazeState = hazeState),
     ) {
         Icon(
             imageVector = icon,
@@ -553,7 +553,7 @@ fun ArtworkPageActions(
 ) {
     ActionsRow(
         modifier = modifier
-            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
+            .artworkPageSurface(shape = CircleShape, hazeState = hazeState)
             // Keep the right edge fixed while a new action opens room to its
             // left. The surface itself therefore grows instead of jumping to
             // its new width in a single frame.
@@ -654,7 +654,7 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
 /** The navbar's exact material choice, reusable by every floating top control. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
-private fun artworkPageSurface(
+private fun Modifier.artworkPageSurface(
     shape: CornerBasedShape,
     hazeState: HazeState?,
 ): Modifier {
@@ -662,7 +662,7 @@ private fun artworkPageSurface(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
 
-    return Modifier
+    return this
         .clip(shape)
         .then(
             when {
@@ -686,9 +686,9 @@ private fun artworkPageSurface(
 @Composable
 fun TopBarSettingsButton(
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     profile: LocalProfile = LocalProfile(),
     standalone: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     val label = stringResource(R.string.settings)
     when {

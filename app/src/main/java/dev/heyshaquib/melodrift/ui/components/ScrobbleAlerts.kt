@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -206,6 +207,7 @@ fun LibrefmLoginAlert(
 @Composable
 fun LibrefmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val loginScope = rememberCoroutineScope()
     var activeToken by remember { mutableStateOf<String?>(null) }
@@ -241,16 +243,16 @@ fun LibrefmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
                         activeToken = null
                         errorMessage =
                             if ((failure as? LibreFM.LibreFmException)?.code == LibreFM.ERROR_TOKEN_EXPIRED) {
-                                context.getString(R.string.librefm_sign_in_expired)
+                                resources.getString(R.string.librefm_sign_in_expired)
                             } else {
-                                failure.message ?: context.getString(R.string.login_failed)
+                                failure.message ?: resources.getString(R.string.login_failed)
                             }
                     }
                 break
             }
             if (System.currentTimeMillis() + LIBREFM_POLL_INTERVAL_MS > deadline) {
                 activeToken = null
-                errorMessage = context.getString(R.string.librefm_sign_in_expired)
+                errorMessage = resources.getString(R.string.librefm_sign_in_expired)
                 break
             }
             withTimeoutOrNull(LIBREFM_POLL_INTERVAL_MS) { resumeSignals.receive() }
@@ -262,9 +264,9 @@ fun LibrefmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
             val intent = Intent(Intent.ACTION_VIEW, LibreFM.getAuthUrl(token).toUri())
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            errorMessage = context.getString(R.string.login_failed)
+            errorMessage = resources.getString(R.string.login_failed)
         } catch (ex: Exception) {
-            errorMessage = ex.message ?: context.getString(R.string.login_failed)
+            errorMessage = ex.message ?: resources.getString(R.string.login_failed)
         }
     }
 
@@ -290,7 +292,7 @@ fun LibrefmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
                     )
                     LibreFM.getToken().getOrThrow().token
                 }.getOrElse { failure ->
-                    errorMessage = failure.message ?: context.getString(R.string.login_failed)
+                    errorMessage = failure.message ?: resources.getString(R.string.login_failed)
                     starting = false
                     return@launch
                 }
@@ -305,7 +307,7 @@ fun LibrefmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
 
 @Composable
 fun LibrefmEndpointHost(hazeState: HazeState, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val currentEndpoint by AppSettings.librefmEndpoint.collectAsStateWithLifecycle()
     var serverInput by remember(currentEndpoint) { mutableStateOf(currentEndpoint) }
     var endpointError by remember { mutableStateOf<String?>(null) }
@@ -337,7 +339,7 @@ fun LibrefmEndpointHost(hazeState: HazeState, onClose: () -> Unit) {
             } else {
                 val normalized = runCatching { LibreFM.normalizeEndpoint(trimmed) }.getOrNull()
                 if (normalized == null) {
-                    endpointError = context.getString(R.string.librefm_server_invalid)
+                    endpointError = resources.getString(R.string.librefm_server_invalid)
                 } else {
                     applyEndpoint(normalized)
                 }

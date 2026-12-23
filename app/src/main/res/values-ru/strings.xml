@@ -11,7 +11,6 @@
     <string name="library">Библиотека</string>
     <string name="home">Главная</string>
     <string name="play">Играть</string>
-    <string name="listen_now">Слушать сейчас</string>
     <string name="local_music">Локальная музыка</string>
     <string name="audio_files_on_device">Аудиофайлы на устройстве</string>
     <string name="playlists">Плейлисты</string>
@@ -37,7 +36,7 @@
     <string name="storage_required_read">Для чтения локальных аудиофайлов нужно разрешение на доступ к хранилищу</string>
     <string name="connected">Подключено</string>
     <string name="now_playing">Сейчас играет</string>
-    <string name="selected">Выбрано</string>
+    <string name="selected_state">Выбрано</string>
     <string name="image_cache_cleared">Кэш изображений очищен</string>
     <string name="no_equalizer">На этом устройстве нет системного эквалайзера</string>
     <string name="play_next">Следующим</string>
@@ -1043,16 +1042,8 @@
     <string name="grant_storage_permission">Разрешить доступ к медиатеке</string>
     <string name="library_empty_hint">Добавьте аудиофайлы на устройство или выберите папку с музыкой в Настройках.</string>
     <string name="open_audio_file">Открыть аудиофайл</string>
-    <string name="move_up">Переместить вверх</string>
-    <string name="move_down">Переместить вниз</string>
     <string name="refresh">Обновить</string>
     <string name="pinned">Закреплено</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d альбом</item>
-        <item quantity="few">%1$d альбома</item>
-        <item quantity="many">%1$d альбомов</item>
-        <item quantity="other">%1$d альбома</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Переключить на %1$s</string>
     <string name="bt_codec_upgrade_detail">Ваши наушники поддерживают %1$s, но телефон использует %2$s. Нажмите, чтобы открыть «Для разработчиков», и выберите %1$s в пункте «Аудиокодек для передачи через Bluetooth».</string>
     <string name="bt_codec_upgrade_detail_enable">Ваши наушники поддерживают %1$s, но телефон использует %2$s. Нажмите, чтобы открыть «О телефоне», 7 раз нажмите «Номер сборки», чтобы включить режим разработчика, затем выберите %1$s в пункте «Аудиокодек для передачи через Bluetooth».</string>

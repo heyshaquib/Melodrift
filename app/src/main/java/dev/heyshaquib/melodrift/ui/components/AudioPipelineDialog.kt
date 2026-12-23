@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -926,9 +927,13 @@ private fun PipelineRow(label: String, value: String) {
 
 /** Hairline separator between stages, indented to align with the text column and clear the signal lane. */
 @Composable
-internal fun PipelineRule(modifier: Modifier = Modifier.padding(start = 52.dp, end = 16.dp)) {
+internal fun PipelineRule(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(start = 52.dp, end = 16.dp),
+) {
     Box(
         modifier
+            .padding(contentPadding)
             .fillMaxWidth()
             .height(0.5.dp)
             .background(Color.White.copy(alpha = 0.14f)),

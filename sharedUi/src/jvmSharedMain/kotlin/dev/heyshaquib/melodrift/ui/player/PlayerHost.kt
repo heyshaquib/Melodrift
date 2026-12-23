@@ -42,12 +42,12 @@ interface PlayerHost {
 
     /** Incoming layer only. [blur] is off for thumbnails, independently of the reveal. */
     @Composable
-    fun autoMixIncomingReveal(
+    fun Modifier.autoMixIncomingReveal(
         eased: () -> Float,
         reducedMotion: () -> Boolean,
         generation: Long,
         blur: Boolean,
-    ): Modifier = Modifier.graphicsLayer { alpha = eased() }
+    ): Modifier = graphicsLayer { alpha = eased() }
 
     val supportsAutoMixCanvas: Boolean get() = false
 

@@ -10,6 +10,7 @@
 
 package dev.heyshaquib.melodrift.playback.audio
 
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import dev.heyshaquib.melodrift.data.settings.OutputPcmMode
 import dev.heyshaquib.melodrift.playback.AudioOutputPolicy
@@ -195,6 +196,8 @@ object OutputNegotiator {
         knownSystemMixerRateHz: Int?,
     ): OutputDescriptor {
         val advertisesFloat = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_FLOAT)
+        // ENCODING_PCM_24BIT_PACKED inlines to an Int ID; checking containment is safe on all APIs and JVM tests.
+        @SuppressLint("InlinedApi")
         val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)
 
         // 1. Phone Speaker Safety Rule: Always cap at PCM16

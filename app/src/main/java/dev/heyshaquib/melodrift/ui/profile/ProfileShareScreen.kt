@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -94,6 +95,7 @@ fun ProfileShareScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val savedStyleRaw by AppSettings.profileCardStyle.collectAsStateWithLifecycle()
 
@@ -327,7 +329,7 @@ fun ProfileShareScreen(
                         context.startActivity(
                             Intent.createChooser(
                                 sendIntent(uri),
-                                context.getString(R.string.profile_share),
+                                resources.getString(R.string.profile_share),
                             ),
                         )
                     }

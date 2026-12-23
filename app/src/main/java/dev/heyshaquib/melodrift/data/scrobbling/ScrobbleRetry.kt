@@ -1,6 +1,8 @@
 package dev.heyshaquib.melodrift.data.scrobbling
 
+import android.annotation.SuppressLint
 import android.content.Context
+import androidx.core.content.edit
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -283,8 +285,10 @@ object ScrobbleRetry {
 
         override fun read(): String? = prefs.getString(PREF_KEY, null)
 
+        @SuppressLint("ApplySharedPref")
         override fun write(text: String) {
-            prefs.edit().putString(PREF_KEY, text).commit()
+            // Outbox persistence must be durable before work returns or process exits.
+            prefs.edit(commit = true) { putString(PREF_KEY, text) }
         }
     }
 }

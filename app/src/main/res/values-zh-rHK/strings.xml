@@ -11,7 +11,6 @@
     <string name="library">資料庫</string>
     <string name="home">首頁</string>
     <string name="play">播放</string>
-    <string name="listen_now">立即收聽</string>
     <string name="local_music">本地音樂</string>
     <string name="audio_files_on_device">裝置上的音訊檔案</string>
     <string name="playlists">播放列表</string>
@@ -34,7 +33,7 @@
     <string name="storage_required_read">需要儲存許可權才能讀取本地音訊檔案</string>
     <string name="connected">已連線</string>
     <string name="now_playing">正在播放</string>
-    <string name="selected">已選擇</string>
+    <string name="selected_state">已選擇</string>
     <string name="image_cache_cleared">圖片快取已清除</string>
     <string name="no_equalizer">此裝置沒有系統均衡器</string>
     <string name="play_next">下一首播放</string>
@@ -967,13 +966,8 @@
     <string name="grant_storage_permission">允許存取資料庫</string>
     <string name="library_empty_hint">在裝置中加入音樂檔案，或在「設定」中選擇音樂資料夾。</string>
     <string name="open_audio_file">開啟音訊檔案</string>
-    <string name="move_up">上移</string>
-    <string name="move_down">下移</string>
     <string name="refresh">重新整理</string>
     <string name="pinned">已釘選</string>
-    <plurals name="album_count_plural">
-        <item quantity="other">%1$d 張專輯</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">切換至 %1$s</string>
     <string name="bt_codec_upgrade_detail">你的耳機支援 %1$s，但手機正在使用 %2$s。輕觸以開啟開發人員選項，然後將藍牙音訊編解碼器設為 %1$s。</string>
     <string name="bt_codec_upgrade_detail_enable">你的耳機支援 %1$s，但手機正在使用 %2$s。輕觸以開啟「關於手機」，連續輕觸版本號碼 7 次開啟開發人員選項，然後將藍牙音訊編解碼器設為 %1$s。</string>

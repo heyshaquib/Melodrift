@@ -12,7 +12,6 @@
     <string name="library">کتابخانه</string>
     <string name="home">خانه</string>
     <string name="play">پخش</string>
-    <string name="listen_now">اکنون بشنوید</string>
     <string name="local_music">موسیقی محلی</string>
     <string name="audio_files_on_device">فایل‌های صوتی روی دستگاه</string>
     <string name="playlists">لیست‌های پخش</string>
@@ -55,7 +54,7 @@
     <string name="storage_required_read">برای خواندن فایل‌های صوتی محلی مجوز حافظه لازم است</string>
     <string name="connected">متصل</string>
     <string name="now_playing">در حال پخش</string>
-    <string name="selected">انتخاب‌شده</string>
+    <string name="selected_state">انتخاب‌شده</string>
     <string name="select_all">انتخاب همه</string>
     <string name="find_a_playlist">یافتن لیست پخش</string>
     <string name="no_playlists_match">هیچ لیست پخشی با «%1$s» مطابقت ندارد</string>
@@ -881,14 +880,8 @@
     <string name="grant_storage_permission">اجازهٔ دسترسی به کتابخانه</string>
     <string name="library_empty_hint">فایل‌های موسیقی را روی دستگاه خود اضافه کنید یا یک پوشهٔ موسیقی در تنظیمات انتخاب کنید.</string>
     <string name="open_audio_file">باز کردن فایل صوتی</string>
-    <string name="move_up">انتقال به بالا</string>
-    <string name="move_down">انتقال به پایین</string>
     <string name="refresh">نوسازی</string>
     <string name="pinned">سنجاق‌شده</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d آلبوم</item>
-        <item quantity="other">%1$d آلبوم</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">تغییر به %1$s</string>
     <string name="bt_codec_upgrade_detail">هدفون شما از %1$s پشتیبانی می‌کند، اما گوشی از %2$s استفاده می‌کند. برای باز کردن گزینه‌های توسعه‌دهنده ضربه بزنید، سپس کدک صوتی بلوتوث را روی %1$s بگذارید.</string>
     <string name="bt_codec_upgrade_detail_enable">هدفون شما از %1$s پشتیبانی می‌کند، اما گوشی از %2$s استفاده می‌کند. برای باز کردن «دربارهٔ تلفن» ضربه بزنید، ۷ بار روی «شماره ساخت» بزنید تا گزینه‌های توسعه‌دهنده فعال شود، سپس کدک صوتی بلوتوث را روی %1$s بگذارید.</string>

@@ -61,7 +61,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()
 
     @Composable
-    override fun autoMixIncomingReveal(
+    override fun Modifier.autoMixIncomingReveal(
         eased: () -> Float,
         reducedMotion: () -> Boolean,
         generation: Long,

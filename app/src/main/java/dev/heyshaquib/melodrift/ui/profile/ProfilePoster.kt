@@ -11,6 +11,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import androidx.core.graphics.withTranslation
 import androidx.palette.graphics.Palette
 import dev.heyshaquib.melodrift.R
 import dev.heyshaquib.melodrift.data.profile.LocalProfile
@@ -153,7 +156,7 @@ suspend fun renderProfilePoster(
     withContext(Dispatchers.Default) {
         val w = style.shape.widthPx
         val h = style.shape.heightPx
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(w, h)
         val canvas = Canvas(bitmap)
         val fonts = Fonts(context)
         val light = style.background == ProfileCardBackground.LIGHT
@@ -216,9 +219,8 @@ suspend fun renderProfilePoster(
         val availableH = (footerTop - 28f - topBottom).coerceAtLeast(180f)
         val fitScale = min(1f, availableH / contentHeightEst.coerceAtLeast(1f))
 
-        canvas.save()
-        canvas.translate(ink.margin, topBottom)
-        canvas.scale(fitScale, fitScale)
+        canvas.withTranslation(ink.margin, topBottom) {
+            scale(fitScale, fitScale)
         val virtualW = contentW / fitScale
         var curY = 0f
 
@@ -281,7 +283,7 @@ suspend fun renderProfilePoster(
                 curY = sec.draw(canvas, 0f, curY, virtualW)
             }
         }
-        canvas.restore()
+        }
 
         drawPosterBrandFooter(canvas, context, fonts, ink, w.toFloat(), h.toFloat())
         avatarBitmap?.recycle()
@@ -840,7 +842,7 @@ private fun createBlurredPosterBackdrop(source: Bitmap): Bitmap {
     val targetH = ((source.height.toFloat() / source.width.coerceAtLeast(1)) * targetW)
         .roundToInt()
         .coerceIn(64, 320)
-    val working = Bitmap.createScaledBitmap(source, targetW, targetH, true)
+    val working = source.scale(targetW, targetH)
         .copy(Bitmap.Config.ARGB_8888, true)
     val pixels = IntArray(targetW * targetH)
     val scratch = IntArray(targetW * targetH)

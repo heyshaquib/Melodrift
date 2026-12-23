@@ -2,6 +2,7 @@ package dev.heyshaquib.melodrift.data.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,7 +65,7 @@ object SearchHistory {
 
     private fun save(value: List<SearchHistoryEntity>) {
         _recent.value = value
-        prefs.edit().putString(KEY_HISTORY, json.encodeToString(serializer, value)).apply()
+        prefs.edit { putString(KEY_HISTORY, json.encodeToString(serializer, value)) }
     }
 
     private const val KEY_HISTORY = "search_history"

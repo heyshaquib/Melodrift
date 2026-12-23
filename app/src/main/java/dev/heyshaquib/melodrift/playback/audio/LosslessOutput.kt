@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.playback.audio
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -70,6 +71,8 @@ object LosslessOutput {
     val capable: Boolean get() = _state.value.capable
 
     private var audioManager: AudioManager? = null
+    // Holds applicationContext via BluetoothAudioTracker, never an Activity context.
+    @SuppressLint("StaticFieldLeak")
     private var tracker: BluetoothAudioTracker? = null
 
     private val callback = object : AudioDeviceCallback() {

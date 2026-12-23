@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Dependencies are intentionally pinned for Kotlin / coroutines alignment. -->
+    <issue id="GradleDependency" severity="ignore" />
+</lint>

@@ -10,6 +10,8 @@
   in what they can become.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="s"
     android:description="@string/widget_wide_description"
     android:initialLayout="@layout/widget_media_wide"
     android:maxResizeWidth="288dp"

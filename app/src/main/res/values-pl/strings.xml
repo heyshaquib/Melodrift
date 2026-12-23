@@ -12,7 +12,6 @@
     <string name="library">Biblioteka</string>
     <string name="home">Główna</string>
     <string name="play">Odtwórz</string>
-    <string name="listen_now">Posłuchaj teraz</string>
     <string name="local_music">Muzyka lokalna</string>
     <string name="audio_files_on_device">Pliki audio na urządzeniu</string>
     <string name="playlists">Playlisty</string>
@@ -38,7 +37,7 @@
     <string name="storage_required_read">Wymagane uprawnienia do odczytu plików audio na urządzeniu</string>
     <string name="connected">Połączono</string>
     <string name="now_playing">Teraz odtwarzane</string>
-    <string name="selected">Wybrano</string>
+    <string name="selected_state">Wybrano</string>
     <string name="image_cache_cleared">Obrazy w pamięci podręcznej zostały usunięte</string>
     <string name="no_equalizer">Brak systemowego equalizera na tym urządzeniu</string>
     <string name="play_next">Odtwarzaj dalej</string>
@@ -1052,16 +1051,8 @@
     <string name="grant_storage_permission">Zezwól na dostęp do biblioteki</string>
     <string name="library_empty_hint">Dodaj pliki muzyczne na urządzeniu lub wybierz folder z muzyką w Ustawieniach.</string>
     <string name="open_audio_file">Otwórz plik audio</string>
-    <string name="move_up">Przesuń w górę</string>
-    <string name="move_down">Przesuń w dół</string>
     <string name="refresh">Odśwież</string>
     <string name="pinned">Przypięta</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d album</item>
-        <item quantity="few">%1$d albumy</item>
-        <item quantity="many">%1$d albumów</item>
-        <item quantity="other">%1$d albumu</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Przełącz na %1$s</string>
     <string name="bt_codec_upgrade_detail">Twoje słuchawki obsługują %1$s, ale telefon używa %2$s. Dotknij, aby otworzyć Opcje programistyczne, i ustaw Kodek audio Bluetooth na %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Twoje słuchawki obsługują %1$s, ale telefon używa %2$s. Dotknij, aby otworzyć Informacje o telefonie, dotknij 7 razy Numer kompilacji, aby włączyć Opcje programistyczne, i ustaw Kodek audio Bluetooth na %1$s.</string>

@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.os.Process
+import androidx.core.net.toUri
 import dev.heyshaquib.melodrift.data.DebugLog as Log
 import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import dev.heyshaquib.melodrift.data.localdb.TrackAnalysisEntity
@@ -167,7 +168,7 @@ object LocalLoudnessResolver {
     }
 
     internal fun resolveTrack(context: Context, uriString: String): LoudnessResult? {
-        val uri = Uri.parse(uriString)
+        val uri = uriString.toUri()
         val scheme = uri.scheme?.lowercase()
         if (scheme != "content" && scheme != "file") return null
 

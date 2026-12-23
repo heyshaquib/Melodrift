@@ -129,7 +129,7 @@ internal fun AudioPopupCard(
 
             // Full width: the default rule is indented to clear the pipeline's
             // icon lane, which left this one sitting right of centre.
-            PipelineRule(Modifier)
+            PipelineRule(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp))
             PipelineDoneAction(label = doneLabel, onClick = onDismiss)
         }
     }

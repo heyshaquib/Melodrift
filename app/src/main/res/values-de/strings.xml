@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Melodrift</string>
     <string name="playback_channel_name">Wird wiedergegeben</string>
     <string name="cancel">Abbrechen</string>
@@ -11,7 +11,6 @@
     <string name="library">Bibliothek</string>
     <string name="home">Start</string>
     <string name="play">Wiedergabe</string>
-    <string name="listen_now">Jetzt hören</string>
     <string name="local_music">Lokale Musik</string>
     <string name="audio_files_on_device">Audiodateien auf dem Gerät</string>
     <string name="playlists">Playlists</string>
@@ -35,7 +34,7 @@
     <string name="storage_required_read">Speicherberechtigung ist erforderlich, um lokale Audiodateien zu lesen</string>
     <string name="connected">Verbunden</string>
     <string name="now_playing">Wird wiedergegeben</string>
-    <string name="selected">Ausgewählt</string>
+    <string name="selected_state">Ausgewählt</string>
     <string name="image_cache_cleared">Bild-Cache geleert</string>
     <string name="no_equalizer">Kein System-Equalizer auf diesem Gerät</string>
     <string name="play_next">Als Nächstes wiedergeben</string>
@@ -640,7 +639,7 @@
     <string name="font_legacy">Klassisch</string>
     <string name="font_default_subtitle">SF Pro Display · Schriftschnitte wie bei Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Ursprüngliche kräftige Schriftschnitte</string>
-    <string name="font_footer">„Klassisch“ bringt die kräftigere, engere Schrift zurück, die die App verwendete, bevor sie an Apple Music angepasst wurde.</string>
+    <string name="font_footer" tools:ignore="Typos">„Klassisch“ bringt die kräftigere, engere Schrift zurück, die die App verwendete, bevor sie an Apple Music angepasst wurde.</string>
     <string name="bit_perfect_output">Bit-perfekte Ausgabe</string>
     <string name="bit_perfect_bypassed_footer">Die bit-perfekte Ausgabe ist bereit, daher werden die ausgegrauten Einstellungen umgangen und keine Dolby-Atmos-Versionen angefordert. Sie funktionieren wieder, wenn der DAC getrennt oder der Modus ausgeschaltet wird.</string>
     <string name="bit_perfect_sheet_warning">Sendet den Titel unverändert an den DAC. Equalizer, Lautstärkenormalisierung, Überblendung, Automix, Wiedergabegeschwindigkeit und die Lautstärke von Melodrift werden umgangen.</string>
@@ -995,14 +994,8 @@
     <string name="grant_storage_permission">Mediathekzugriff erlauben</string>
     <string name="library_empty_hint">Füge Musikdateien auf deinem Gerät hinzu oder wähle in den Einstellungen einen Musikordner aus.</string>
     <string name="open_audio_file">Audiodatei öffnen</string>
-    <string name="move_up">Nach oben</string>
-    <string name="move_down">Nach unten</string>
     <string name="refresh">Aktualisieren</string>
     <string name="pinned">Angepinnt</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d Album</item>
-        <item quantity="other">%1$d Alben</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Zu %1$s wechseln</string>
     <string name="bt_codec_upgrade_detail">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um die Entwickleroptionen zu öffnen, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um „Telefoninfo“ zu öffnen, tippe 7-mal auf Build-Nummer, um die Entwickleroptionen einzuschalten, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>

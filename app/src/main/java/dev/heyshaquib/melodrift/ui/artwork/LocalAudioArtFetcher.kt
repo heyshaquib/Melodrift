@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import android.util.Size
+import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
@@ -41,7 +42,7 @@ class LocalAudioArtFetcher(
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult {
-        val artUri = Uri.parse(uri.toString())
+        val artUri = uri.toString().toUri()
         val resolved = LocalArtworkResolver.resolveBytes(context, artUri)
             ?: throw AbsentLocalArtworkException
 
@@ -120,7 +121,7 @@ internal object LocalArtworkResolver {
         for (raw in artUriStrings) {
             if (!isLocalAudioArtUrl(raw)) continue
             if (positiveCache.get(raw) != null) continue
-            val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: continue
+            val uri = runCatching { raw.toUri() }.getOrNull() ?: continue
             if (isKnownMissing(uri)) continue
             resolveBytes(context, uri)
         }
@@ -140,7 +141,7 @@ internal object LocalArtworkResolver {
         }
 
         val mediaUriString = rawString.removeSuffix("/albumart")
-        val mediaUri = Uri.parse(mediaUriString)
+        val mediaUri = mediaUriString.toUri()
 
         // 1. Pure-Kotlin tag extraction (ID3, FLAC, MP4, Ogg/Opus) without native retriever noise
         var handledByEmbeddedArt = false
@@ -172,13 +173,18 @@ internal object LocalArtworkResolver {
         // 3. MediaStore cached thumbnail & stream fallback
         if (!handledByEmbeddedArt) {
             runCatching {
-                context.contentResolver.openAssetFileDescriptor(artUri, "r")?.use { afd ->
-                    val bytes = afd.createInputStream().use { it.readBytes() }
-                    if (bytes.isNotEmpty()) {
-                        val result = ResolvedBytes(bytes, "image/*")
-                        negativeCache.remove(rawString)
-                        positiveCache.put(rawString, result)
-                        return result
+                val afd = context.contentResolver.openAssetFileDescriptor(artUri, "r")
+                if (afd != null) {
+                    try {
+                        val bytes = afd.createInputStream().use { it.readBytes() }
+                        if (bytes.isNotEmpty()) {
+                            val result = ResolvedBytes(bytes, "image/*")
+                            negativeCache.remove(rawString)
+                            positiveCache.put(rawString, result)
+                            return result
+                        }
+                    } finally {
+                        afd.close()
                     }
                 }
             }

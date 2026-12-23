@@ -46,6 +46,7 @@ import kotlin.math.ceil
  */
 @Composable
 fun ProfileAvatar(
+    modifier: Modifier = Modifier,
     name: String = "",
     photoFile: File? = null,
     photoBitmap: ImageBitmap? = null,
@@ -53,7 +54,6 @@ fun ProfileAvatar(
     showSettingsGearFallback: Boolean = false,
     showBorder: Boolean = true,
     contentDescription: String? = null,
-    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current

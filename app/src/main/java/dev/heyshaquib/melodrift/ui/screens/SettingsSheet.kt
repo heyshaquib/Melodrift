@@ -134,6 +134,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -198,15 +199,6 @@ fun SettingsScreen(
     onEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
     onAppLanguage: () -> Unit,
-    /** Opens the dedicated About & Licenses sub-page. */
-    onOpenAbout: () -> Unit = {},
-    /** Opens the lyrics source chooser and priority order sheet. */
-    onLyricsSources: () -> Unit = {},
-    /** Opens the target translation language picker. */
-    onTranslationLanguage: () -> Unit = {},
-    onOpenLibrefmLogin: () -> Unit = {},
-    onOpenLibrefmEndpoint: () -> Unit = {},
-    onOpenListenBrainzLogin: () -> Unit = {},
     /**
      * Asks before [mode] is turned on: it hands volume to the DAC at full
      * scale. Shown in the app's frosted alert, which needs the app's blur.
@@ -216,6 +208,15 @@ fun SettingsScreen(
     onConfirmFixedVolume: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    /** Opens the dedicated About & Licenses sub-page. */
+    onOpenAbout: () -> Unit = {},
+    /** Opens the lyrics source chooser and priority order sheet. */
+    onLyricsSources: () -> Unit = {},
+    /** Opens the target translation language picker. */
+    onTranslationLanguage: () -> Unit = {},
+    onOpenLibrefmLogin: () -> Unit = {},
+    onOpenLibrefmEndpoint: () -> Unit = {},
+    onOpenListenBrainzLogin: () -> Unit = {},
     /**
      * The category this page is, or null for the main page — which lists the
      * categories rather than their rows, until something is typed into its
@@ -234,6 +235,7 @@ fun SettingsScreen(
     onRescanLocalMusic: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
@@ -377,10 +379,10 @@ fun SettingsScreen(
         backupScope.launch {
             exportStatus = Backup.exportTo(context, target).fold(
                 onSuccess = { months ->
-                    context.getString(R.string.export_succeeded, context.countOfMonths(months))
+                    resources.getString(R.string.export_succeeded, context.countOfMonths(months))
                 },
                 onFailure = {
-                    context.getString(R.string.export_failed, it.message ?: context.getString(R.string.unknown_error))
+                    resources.getString(R.string.export_failed, it.message ?: resources.getString(R.string.unknown_error))
                 },
             )
         }
@@ -392,10 +394,10 @@ fun SettingsScreen(
         backupScope.launch {
             importStatus = Backup.importFrom(context, source).fold(
                 onSuccess = {
-                    context.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
+                    resources.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
                 },
                 onFailure = {
-                    context.getString(R.string.import_failed, it.message ?: context.getString(R.string.unknown_error))
+                    resources.getString(R.string.import_failed, it.message ?: resources.getString(R.string.unknown_error))
                 },
             )
         }
@@ -1553,7 +1555,7 @@ fun SettingsScreen(
                     onClick = {
                         if (rescanningLibrary) return@SettingsRow
                         if (!LocalMediaRepository.hasStoragePermission(context)) {
-                            Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
                             return@SettingsRow
                         }
                         rescanningLibrary = true
@@ -1566,9 +1568,9 @@ fun SettingsScreen(
                             val count = songs?.size ?: LocalIndexStore.lastScanCount.value
                             val relinked = LocalIndexStore.lastRelinkedCount.value
                             val msg = if (relinked > 0) {
-                                context.getString(R.string.rescan_complete_relinked, count, relinked)
+                                resources.getString(R.string.rescan_complete_relinked, count, relinked)
                             } else {
-                                context.getString(R.string.rescan_complete, count)
+                                resources.getString(R.string.rescan_complete, count)
                             }
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         }
@@ -1618,7 +1620,7 @@ fun SettingsScreen(
                             }
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.image_cache_cleared),
+                                resources.getString(R.string.image_cache_cleared),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -1639,7 +1641,7 @@ fun SettingsScreen(
                             LyricsTranslation.clearCache()
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.lyrics_cache_cleared),
+                                resources.getString(R.string.lyrics_cache_cleared),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -3189,7 +3191,7 @@ internal fun <T> ChoiceGroup(
                     Spacer(Modifier.width(12.dp))
                     Icon(
                         SfIcons.Check,
-                        contentDescription = stringResource(R.string.selected),
+                        contentDescription = stringResource(R.string.selected_state),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )

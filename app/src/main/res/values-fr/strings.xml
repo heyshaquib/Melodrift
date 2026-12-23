@@ -11,7 +11,6 @@
     <string name="library">Bibliothèque</string>
     <string name="home">Accueil</string>
     <string name="play">Lecture</string>
-    <string name="listen_now">Écouter maintenant</string>
     <string name="local_music">Musique locale</string>
     <string name="audio_files_on_device">Fichiers audio sur l\'appareil</string>
     <string name="playlists">Playlists</string>
@@ -35,7 +34,7 @@
     <string name="storage_required_read">L\'autorisation de stockage est requise pour lire les fichiers audio locaux</string>
     <string name="connected">Connecté</string>
     <string name="now_playing">Lecture en cours</string>
-    <string name="selected">Sélectionné</string>
+    <string name="selected_state">Sélectionné</string>
     <string name="image_cache_cleared">Cache des images vidé</string>
     <string name="no_equalizer">Aucun égaliseur système sur cet appareil</string>
     <string name="play_next">Lire ensuite</string>
@@ -1000,14 +999,8 @@
     <string name="grant_storage_permission">Autoriser l’accès à la bibliothèque</string>
     <string name="library_empty_hint">Ajoutez des fichiers musicaux sur votre appareil ou choisissez un dossier musical dans Réglages.</string>
     <string name="open_audio_file">Ouvrir un fichier audio</string>
-    <string name="move_up">Monter</string>
-    <string name="move_down">Descendre</string>
     <string name="refresh">Actualiser</string>
     <string name="pinned">Épinglée</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d album</item>
-        <item quantity="other">%1$d albums</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Passer en %1$s</string>
     <string name="bt_codec_upgrade_detail">Vos écouteurs prennent en charge %1$s, mais le téléphone utilise %2$s. Touchez pour ouvrir les Options pour les développeurs, puis réglez Codec audio Bluetooth sur %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Vos écouteurs prennent en charge %1$s, mais le téléphone utilise %2$s. Touchez pour ouvrir À propos du téléphone, touchez 7 fois Numéro de build pour activer les Options pour les développeurs, puis réglez Codec audio Bluetooth sur %1$s.</string>

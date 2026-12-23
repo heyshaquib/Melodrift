@@ -12,7 +12,6 @@
     <string name="library">ספרייה</string>
     <string name="home">בית</string>
     <string name="play">הפעלה</string>
-    <string name="listen_now">האזן עכשיו</string>
     <string name="local_music">מוזיקה מקומית</string>
     <string name="audio_files_on_device">קובצי אודיו במכשיר</string>
     <string name="playlists">פלייליסטים</string>
@@ -37,7 +36,7 @@
     <string name="storage_required_read">נדרש אישור אחסון כדי לקרוא קובצי אודיו מקומיים</string>
     <string name="connected">מחובר</string>
     <string name="now_playing">מתנגן כעת</string>
-    <string name="selected">נבחר</string>
+    <string name="selected_state">נבחר</string>
     <string name="image_cache_cleared">מטמון התמונות נוקה</string>
     <string name="no_equalizer">אין אקולייזר מערכת במכשיר זה</string>
     <string name="play_next">נגן הבא</string>
@@ -1024,15 +1023,8 @@
     <string name="grant_storage_permission">אפשר גישה לספרייה</string>
     <string name="library_empty_hint">הוסף קובצי מוזיקה במכשיר או בחר תיקיית מוזיקה בהגדרות.</string>
     <string name="open_audio_file">פתיחת קובץ שמע</string>
-    <string name="move_up">הזז למעלה</string>
-    <string name="move_down">הזז למטה</string>
     <string name="refresh">רענן</string>
     <string name="pinned">מוצמד</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d אלבום</item>
-        <item quantity="two">%1$d אלבומים</item>
-        <item quantity="other">%1$d אלבומים</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">מעבר ל-%1$s</string>
     <string name="bt_codec_upgrade_detail">האוזניות שלך תומכות ב-%1$s, אבל הטלפון משתמש ב-%2$s. הקישו כדי לפתוח את אפשרויות המפתחים, ושם הגדירו את קודק האודיו של Bluetooth ל-%1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">האוזניות שלך תומכות ב-%1$s, אבל הטלפון משתמש ב-%2$s. הקישו כדי לפתוח את \'אודות הטלפון\', הקישו 7 פעמים על \'מספר Build\' כדי להפעיל את אפשרויות המפתחים, ושם הגדירו את קודק האודיו של Bluetooth ל-%1$s.</string>

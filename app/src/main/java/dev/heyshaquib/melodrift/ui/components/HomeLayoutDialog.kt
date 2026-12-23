@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,8 +40,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -181,19 +182,19 @@ private fun ReorderableHomeSectionList(
     var draggedKey by remember { mutableStateOf<String?>(null) }
 
     /** Distance the finger has covered since this gesture began, in pixels. */
-    var totalDrag by remember { mutableStateOf(0f) }
+    var totalDrag by remember { mutableFloatStateOf(0f) }
 
     /** Which slot of [liveOrder] it began on. */
-    var startIndex by remember { mutableStateOf(0) }
+    var startIndex by remember { mutableIntStateOf(0) }
 
     // The row-to-row pitch, measured off the wrapper that holds the row and
     // its hairline, then frozen for the gesture so a relayout can't move the
     // boundaries the drag is measured against.
-    var pitchPx by remember { mutableStateOf(0f) }
-    var lockedPitchPx by remember { mutableStateOf(0f) }
+    var pitchPx by remember { mutableFloatStateOf(0f) }
+    var lockedPitchPx by remember { mutableFloatStateOf(0f) }
 
     val scrollState = rememberScrollState()
-    var viewportHeightPx by remember { mutableStateOf(0f) }
+    var viewportHeightPx by remember { mutableFloatStateOf(0f) }
     val autoScroll = remember { HomeDragAutoScroll() }
     val density = LocalDensity.current
     val edgeZonePx = with(density) { HOME_EDGE_SCROLL_ZONE.toPx() }
@@ -257,7 +258,7 @@ private fun ReorderableHomeSectionList(
         }
     }
 
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val screenHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
     val dynamicMaxHeight = (screenHeight * 0.42f).coerceIn(180.dp, HOME_SECTIONS_MAX_HEIGHT)
 
     Column(

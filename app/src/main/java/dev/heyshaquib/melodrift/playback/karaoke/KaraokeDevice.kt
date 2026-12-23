@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
+import androidx.core.content.edit
 import dev.heyshaquib.melodrift.BuildConfig
 import dev.heyshaquib.melodrift.playback.smart.AutomixModels
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,11 +74,11 @@ object KaraokeDevice {
         Log.i(TAG, "separated ${"%.1f".format(audioSeconds)} s in $millis ms (${"%.2f".format(speed)}x): $verdict")
         _verdict.value = verdict
         _unsupported.value = verdict == Verdict.TooSlow
-        prefs?.edit()
-            ?.putInt(KEY_VERDICT, verdict.ordinal)
-            ?.putInt(KEY_VERSION, BuildConfig.VERSION_CODE)
-            ?.putString(KEY_MODEL, AutomixModels.STEMS.fileName)
-            ?.apply()
+        prefs?.edit {
+            putInt(KEY_VERDICT, verdict.ordinal)
+            putInt(KEY_VERSION, BuildConfig.VERSION_CODE)
+            putString(KEY_MODEL, AutomixModels.STEMS.fileName)
+        }
         return verdict
     }
 

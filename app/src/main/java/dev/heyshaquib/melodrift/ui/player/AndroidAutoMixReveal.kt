@@ -31,13 +31,13 @@ private var cachedBlur: BlurSteps? = null
 internal fun stillRevealMaskAvailable(): Boolean = !revealFailed
 
 @Composable
-internal fun androidAutoMixIncomingReveal(
+internal fun Modifier.androidAutoMixIncomingReveal(
     eased: () -> Float,
     reducedMotion: () -> Boolean,
     generation: Long,
     blurEnabled: Boolean,
 ): Modifier {
-    val plain = Modifier.graphicsLayer { alpha = eased() }
+    val plain = graphicsLayer { alpha = eased() }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || revealFailed || reducedMotion()) return plain
 
     val blur = if (blurEnabled) {
@@ -48,14 +48,14 @@ internal fun androidAutoMixIncomingReveal(
     } else null
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         if (blur == null) return plain
-        return Modifier.graphicsLayer {
+        return graphicsLayer {
             val e = eased()
             alpha = e
             renderEffect = if (reducedMotion() || revealFailed) null else blur.at(e)
         }
     }
     val mask = remember(generation) { createMask(generation) } ?: return plain
-    val reveal = mask.modifier(eased, reducedMotion)
+    val reveal = with(mask) { applyRevealMask(eased, reducedMotion) }
     if (blur == null) return reveal
     return reveal.graphicsLayer {
         renderEffect = if (reducedMotion() || revealFailed) null else blur.at(eased())
@@ -95,7 +95,7 @@ private class IncomingMask(generation: Long) {
     private var appliedHeight = 0f
     private var appliedProgress = -1f
 
-    fun modifier(eased: () -> Float, reducedMotion: () -> Boolean): Modifier = Modifier.drawWithContent {
+    fun Modifier.applyRevealMask(eased: () -> Float, reducedMotion: () -> Boolean): Modifier = drawWithContent {
         val e = eased()
         if (e <= 0f) return@drawWithContent
         if (e >= 1f) {

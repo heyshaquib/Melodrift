@@ -66,6 +66,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Melodrift"
         android:enableOnBackInvokedCallback="true"
+        tools:ignore="UnusedTranslation"
         tools:targetApi="34">
 
         <!--
@@ -506,10 +507,12 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Exported without a custom permission so Android Auto and system media controllers can bind; callers are validated by Media3's MediaLibrarySession.Callback. -->
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />

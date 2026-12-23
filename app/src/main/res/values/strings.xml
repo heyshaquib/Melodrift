@@ -11,7 +11,6 @@
     <string name="library">Library</string>
     <string name="home">Home</string>
     <string name="play">Play</string>
-    <string name="listen_now">Listen Now</string>
     <string name="local_music">Local Music</string>
     <string name="audio_files_on_device">Audio files on device</string>
     <string name="playlists">Playlists</string>
@@ -54,7 +53,7 @@
     <string name="storage_required_read">Storage permission is required to read local audio files</string>
     <string name="connected">Connected</string>
     <string name="now_playing">Now playing</string>
-    <string name="selected">Selected</string>
+    <string name="selected_state">Selected</string>
     <string name="select_all">Select all</string>
     <!-- Add to playlist: the search box over the list of playlists, and what it says when nothing matches. -->
     <string name="find_a_playlist">Find a playlist</string>
@@ -938,14 +937,8 @@
     <string name="grant_storage_permission">Allow Library Access</string>
     <string name="library_empty_hint">Add music files on your device or pick a music folder in Settings.</string>
     <string name="open_audio_file">Open audio file</string>
-    <string name="move_up">Move up</string>
-    <string name="move_down">Move down</string>
     <string name="refresh">Refresh</string>
     <string name="pinned">Pinned</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d album</item>
-        <item quantity="other">%1$d albums</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Switch to %1$s</string>
     <string name="bt_codec_upgrade_detail">Your headphones support %1$s, but the phone is using %2$s. Tap to open Developer options, then set Bluetooth audio codec to %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Your headphones support %1$s, but the phone is using %2$s. Tap to open About phone, tap Build number 7 times to turn on Developer options, then set Bluetooth audio codec to %1$s there.</string>

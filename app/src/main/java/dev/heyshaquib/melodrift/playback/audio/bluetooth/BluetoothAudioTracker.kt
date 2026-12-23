@@ -87,7 +87,9 @@ data class BluetoothTelemetry(
  * - NEVER invents, estimates, or infers bitrate from the codec name alone.
  * - Fully isolated from the audio callback thread: state is updated asynchronously and read atomically.
  */
-class BluetoothAudioTracker(private val context: Context) {
+class BluetoothAudioTracker(context: Context) {
+
+    private val context: Context = context.applicationContext
 
     private val _telemetry = MutableStateFlow(BluetoothTelemetry())
     val telemetry: StateFlow<BluetoothTelemetry> = _telemetry.asStateFlow()
@@ -359,9 +361,10 @@ class BluetoothAudioTracker(private val context: Context) {
 
         val sampleRateHz = mapSampleRate(sampleRateMask)
         val bitDepth = mapBitDepth(bitsMask)
-        val mode = when (codecType) {
-            SOURCE_CODEC_TYPE_LDAC -> parseLdacQualityMode(codecSpecific1)
-            else -> null
+        val mode = if (codecType == SOURCE_CODEC_TYPE_LDAC) {
+            parseLdacQualityMode(codecSpecific1)
+        } else {
+            null
         }
 
         return BluetoothTelemetry(
@@ -451,9 +454,10 @@ class BluetoothAudioTracker(private val context: Context) {
 
         val sampleRateHz = mapSampleRate(sampleRateMask)
         val bitDepth = mapBitDepth(bitsMask)
-        val mode = when (codecType) {
-            SOURCE_CODEC_TYPE_LDAC -> parseLdacQualityMode(codecSpecific1)
-            else -> null
+        val mode = if (codecType == SOURCE_CODEC_TYPE_LDAC) {
+            parseLdacQualityMode(codecSpecific1)
+        } else {
+            null
         }
 
         return BluetoothTelemetry(

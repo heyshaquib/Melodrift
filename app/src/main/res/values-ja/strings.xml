@@ -11,7 +11,6 @@
     <string name="library">ライブラリ</string>
     <string name="home">ホーム</string>
     <string name="play">再生</string>
-    <string name="listen_now">今すぐ聴く</string>
     <string name="local_music">ローカルの音楽</string>
     <string name="audio_files_on_device">デバイス内のオーディオファイル</string>
     <string name="playlists">プレイリスト</string>
@@ -34,7 +33,7 @@
     <string name="storage_required_read">ローカルの音声ファイルを読み込むにはストレージの権限が必要です</string>
     <string name="connected">接続済み</string>
     <string name="now_playing">再生中</string>
-    <string name="selected">選択済み</string>
+    <string name="selected_state">選択済み</string>
     <string name="image_cache_cleared">画像のキャッシュを削除しました</string>
     <string name="no_equalizer">このデバイスにはシステムイコライザーがありません</string>
     <string name="play_next">次に再生</string>
@@ -967,13 +966,8 @@
     <string name="grant_storage_permission">ライブラリへのアクセスを許可</string>
     <string name="library_empty_hint">デバイスに音楽ファイルを追加するか、設定で音楽フォルダを選択してください。</string>
     <string name="open_audio_file">オーディオファイルを開く</string>
-    <string name="move_up">上へ移動</string>
-    <string name="move_down">下へ移動</string>
     <string name="refresh">更新</string>
     <string name="pinned">ピン留め済み</string>
-    <plurals name="album_count_plural">
-        <item quantity="other">%1$d 枚のアルバム</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">%1$s に切り替え</string>
     <string name="bt_codec_upgrade_detail">ヘッドホンは %1$s に対応していますが、スマートフォンは %2$s を使用しています。タップして開発者向けオプションを開き、Bluetooth オーディオ コーデックを %1$s に設定してください。</string>
     <string name="bt_codec_upgrade_detail_enable">ヘッドホンは %1$s に対応していますが、スマートフォンは %2$s を使用しています。タップして「端末情報」を開き、ビルド番号を 7 回タップして開発者向けオプションを有効にしてから、Bluetooth オーディオ コーデックを %1$s に設定してください。</string>

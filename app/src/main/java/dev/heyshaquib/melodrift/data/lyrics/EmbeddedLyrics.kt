@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.core.net.toUri
 import dev.heyshaquib.melodrift.data.DebugLog as Log
 import dev.heyshaquib.melodrift.data.localdb.LocalIndexStore
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +124,7 @@ object EmbeddedLyrics {
                 )
             }
 
-        val uri = Uri.parse(uriString)
+        val uri = uriString.toUri()
         val sidecarHit = runCatching { readSidecar(context, uri, localPathHint) }
             .onFailure { Log.d(TAG, "no sidecar lyrics for $uriString: ${it.message}") }
             .getOrNull()
@@ -168,7 +169,7 @@ object EmbeddedLyrics {
     /** Extracts and validates a 12-character ISRC tag from a local audio file URI, if present. */
     suspend fun readIsrc(context: Context, uriString: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val uri = Uri.parse(uriString)
+            val uri = uriString.toUri()
             val head = open(context, uri)?.use { it.readAtMost(MAX_TAG_BYTES) } ?: return@runCatching null
             isrcFromBytes(head)?.let { return@runCatching it }
             if (head.isMp4() && topLevelBox(head, "moov") == null) {
@@ -279,8 +280,12 @@ object EmbeddedLyrics {
     private fun resolveMediaStorePath(context: Context, uri: Uri): String? {
         if (uri.authority != MediaStore.AUTHORITY) return null
         return runCatching {
-            context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)?.use { cursor ->
+            val cursor = context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)
+                ?: return@runCatching null
+            try {
                 if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
+            } finally {
+                cursor.close()
             }
         }.getOrNull()
     }
@@ -387,7 +392,9 @@ object EmbeddedLyrics {
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
         return runCatching {
-            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val cursor = context.contentResolver.query(childrenUri, projection, null, null, null)
+                ?: return@runCatching null
+            try {
                 val idIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val mimeIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
@@ -396,10 +403,12 @@ object EmbeddedLyrics {
                     val mime = cursor.getString(mimeIdx) ?: ""
                     val isDir = mime == DocumentsContract.Document.MIME_TYPE_DIR
                     if (isDir == wantDirectory && name.equals(targetName, ignoreCase = true)) {
-                        return@use cursor.getString(idIdx)
+                        return@runCatching cursor.getString(idIdx)
                     }
                 }
                 null
+            } finally {
+                cursor.close()
             }
         }.getOrNull()
     }
@@ -567,8 +576,11 @@ object EmbeddedLyrics {
             }.getOrNull()
         }
         return runCatching {
-            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+            val afd = context.contentResolver.openAssetFileDescriptor(uri, "r") ?: return@runCatching null
+            try {
                 afd.createInputStream().use { stream -> block(stream.channel) }
+            } finally {
+                afd.close()
             }
         }.getOrNull()
     }

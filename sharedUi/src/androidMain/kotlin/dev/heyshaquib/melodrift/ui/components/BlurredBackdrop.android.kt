@@ -3,6 +3,7 @@ package dev.heyshaquib.melodrift.ui.components
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.core.graphics.scale
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.transformations
@@ -47,7 +48,7 @@ private object BackdropBlur : Transformation() {
         val height = ((input.height - top) * WIDTH / input.width.toFloat()).toInt().coerceAtLeast(4)
         val software = if (input.config == Bitmap.Config.HARDWARE) input.copy(Bitmap.Config.ARGB_8888, false) else input
         val strip = Bitmap.createBitmap(software, 0, top, software.width, software.height - top)
-        val small = Bitmap.createScaledBitmap(strip, WIDTH, height, true)
+        val small = strip.scale(WIDTH, height)
         val pixels = IntArray(WIDTH * height)
         small.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, height)
         repeat(PASSES) {

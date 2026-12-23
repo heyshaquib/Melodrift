@@ -40,9 +40,9 @@ fun HistoryScreen(
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
     contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         state = listState,

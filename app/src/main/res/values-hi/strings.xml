@@ -11,7 +11,6 @@
     <string name="library">लाइब्रेरी</string>
     <string name="home">होम</string>
     <string name="play">चलाएं</string>
-    <string name="listen_now">अभी सुनें</string>
     <string name="local_music">लोकल संगीत</string>
     <string name="audio_files_on_device">डिवाइस पर ऑडियो फ़ाइलें</string>
     <string name="playlists">प्लेलिस्ट</string>
@@ -35,7 +34,7 @@
     <string name="storage_required_read">लोकल ऑडियो फ़ाइलें पढ़ने के लिए स्टोरेज अनुमति ज़रूरी है</string>
     <string name="connected">कनेक्टेड</string>
     <string name="now_playing">अभी चल रहा है</string>
-    <string name="selected">चयनित</string>
+    <string name="selected_state">चयनित</string>
     <string name="image_cache_cleared">इमेज कैश साफ़ किया गया</string>
     <string name="no_equalizer">इस डिवाइस पर कोई सिस्टम इक्वलाइज़र नहीं है</string>
     <string name="play_next">आगे चलाएं</string>
@@ -995,14 +994,8 @@
     <string name="grant_storage_permission">लाइब्रेरी एक्सेस की अनुमति दें</string>
     <string name="library_empty_hint">अपने डिवाइस पर संगीत फ़ाइलें जोड़ें या सेटिंग्स में कोई संगीत फ़ोल्डर चुनें।</string>
     <string name="open_audio_file">ऑडियो फ़ाइल खोलें</string>
-    <string name="move_up">ऊपर ले जाएँ</string>
-    <string name="move_down">नीचे ले जाएँ</string>
     <string name="refresh">रिफ्रेश करें</string>
     <string name="pinned">पिन किया गया</string>
-    <plurals name="album_count_plural">
-        <item quantity="one">%1$d एल्बम</item>
-        <item quantity="other">%1$d एल्बम</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">%1$s पर बदलें</string>
     <string name="bt_codec_upgrade_detail">आपके हेडफ़ोन %1$s सपोर्ट करते हैं, लेकिन फ़ोन %2$s इस्तेमाल कर रहा है। डेवलपर विकल्प खोलने के लिए टैप करें, फिर Bluetooth ऑडियो कोडेक को %1$s पर सेट करें।</string>
     <string name="bt_codec_upgrade_detail_enable">आपके हेडफ़ोन %1$s सपोर्ट करते हैं, लेकिन फ़ोन %2$s इस्तेमाल कर रहा है। फ़ोन के बारे में खोलने के लिए टैप करें, डेवलपर विकल्प चालू करने के लिए बिल्ड नंबर पर 7 बार टैप करें, फिर Bluetooth ऑडियो कोडेक को %1$s पर सेट करें।</string>

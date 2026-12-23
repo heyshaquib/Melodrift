@@ -12,7 +12,6 @@
     <string name="library">Thư viện</string>
     <string name="home">Trang chủ</string>
     <string name="play">Phát</string>
-    <string name="listen_now">Nghe ngay</string>
     <string name="local_music">Nhạc trên thiết bị</string>
     <string name="audio_files_on_device">Tệp âm thanh trên thiết bị</string>
     <string name="playlists">Danh sách phát</string>
@@ -40,7 +39,7 @@
     <string name="storage_required_read">Cần quyền bộ nhớ để đọc các tệp âm thanh trên thiết bị</string>
     <string name="connected">Đã kết nối</string>
     <string name="now_playing">Đang phát</string>
-    <string name="selected">Đã chọn</string>
+    <string name="selected_state">Đã chọn</string>
     <string name="select_all">Chọn tất cả</string>
     <string name="image_cache_cleared">Đã xóa bộ nhớ đệm hình ảnh</string>
     <string name="no_equalizer">Thiết bị này không có bộ chỉnh âm hệ thống</string>
@@ -940,13 +939,8 @@
     <string name="grant_storage_permission">Cho phép truy cập thư viện</string>
     <string name="library_empty_hint">Thêm tệp nhạc trên thiết bị hoặc chọn thư mục nhạc trong Cài đặt.</string>
     <string name="open_audio_file">Mở tệp âm thanh</string>
-    <string name="move_up">Di chuyển lên</string>
-    <string name="move_down">Di chuyển xuống</string>
     <string name="refresh">Làm mới</string>
     <string name="pinned">Đã ghim</string>
-    <plurals name="album_count_plural">
-        <item quantity="other">%1$d album</item>
-    </plurals>
     <string name="bt_codec_upgrade_title">Chuyển sang %1$s</string>
     <string name="bt_codec_upgrade_detail">Tai nghe của bạn hỗ trợ %1$s nhưng điện thoại đang dùng %2$s. Nhấn để mở Tùy chọn nhà phát triển, rồi đặt Codec âm thanh Bluetooth thành %1$s.</string>
     <string name="bt_codec_upgrade_detail_enable">Tai nghe của bạn hỗ trợ %1$s nhưng điện thoại đang dùng %2$s. Nhấn để mở Thông tin điện thoại, nhấn Số hiệu bản tạo 7 lần để bật Tùy chọn nhà phát triển, rồi đặt Codec âm thanh Bluetooth thành %1$s.</string>

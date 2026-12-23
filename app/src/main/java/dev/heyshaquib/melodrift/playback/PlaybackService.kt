@@ -2939,7 +2939,7 @@ class PlaybackService : MediaLibraryService() {
             mediaId.startsWith("/") -> "file://$mediaId"
             else -> null
         }
-        if (directUriStr != null) return Uri.parse(directUriStr)
+        if (directUriStr != null) return directUriStr.toUri()
 
         val localConfigUri = mediaItem?.localConfiguration?.uri
         if (localConfigUri != null && (localConfigUri.scheme == "file" || localConfigUri.scheme == "content")) {
@@ -2954,7 +2954,7 @@ class PlaybackService : MediaLibraryService() {
         val extras = mediaItem?.mediaMetadata?.extras
         val localUriStr = extras?.getString(EXTRA_LOCAL_URI)
         if (!localUriStr.isNullOrBlank()) {
-            return Uri.parse(localUriStr)
+            return localUriStr.toUri()
         }
 
         val localPath = extras?.getString(EXTRA_LOCAL_PATH)

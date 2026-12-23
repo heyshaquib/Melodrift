@@ -325,6 +325,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
@@ -563,6 +564,7 @@ private fun MelodriftApp(
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val clipboard = LocalClipboard.current
     val hazeState = remember { HazeState() }
     val settingsHazeState = remember { HazeState() }
@@ -1393,7 +1395,7 @@ private fun MelodriftApp(
                     playbackSourceId = current?.playbackSourceId,
                 ).asQueueEntry(QueueTier.USER_QUEUE)
                 it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(context.getString(R.string.song_added_to_queue))
+                showQueueNotice(resources.getString(R.string.song_added_to_queue))
             }
         }
     }
@@ -1415,7 +1417,7 @@ private fun MelodriftApp(
                     playbackSourceId = current?.playbackSourceId,
                 ).asQueueEntry(QueueTier.USER_QUEUE)
                 it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(context.getString(R.string.song_will_play_next))
+                showQueueNotice(resources.getString(R.string.song_will_play_next))
             }
         }
     }
@@ -1448,7 +1450,7 @@ private fun MelodriftApp(
         artwork: String? = null,
     ) {
         if (browseId != null) {
-            val credit = subtitle ?: context.getString(
+            val credit = subtitle ?: resources.getString(
                 if (type == BrowseType.ARTIST) R.string.artist else R.string.album,
             )
             viewModel.openDetail(browseId, name, credit, artwork, type)
@@ -1456,7 +1458,7 @@ private fun MelodriftApp(
         }
         Toast.makeText(
             context,
-            context.getString(R.string.couldnt_find, name),
+            resources.getString(R.string.couldnt_find, name),
             Toast.LENGTH_SHORT,
         ).show()
     }
@@ -1506,7 +1508,7 @@ private fun MelodriftApp(
                             ).asQueueEntry(QueueTier.USER_QUEUE).toMediaItem()
                         },
                     )
-                    val message = context.resources.getQuantityString(
+                    val message = resources.getQuantityString(
                         if (next) R.plurals.songs_will_play_next else R.plurals.songs_added_to_queue,
                         toAdd.size,
                         toAdd.size,
@@ -1541,7 +1543,7 @@ private fun MelodriftApp(
             is LinkRequest.Track -> {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.couldnt_open_link),
+                    resources.getString(R.string.couldnt_open_link),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -1680,12 +1682,12 @@ private fun MelodriftApp(
         when {
             target.songs.isNotEmpty() -> stamp(target.songs)
             target.browseId == null ->
-                Toast.makeText(context, context.getString(R.string.no_tracks_here), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.no_tracks_here), Toast.LENGTH_SHORT).show()
             else -> viewModel.collectSongs(target.browseId, target.thumbnailUrl) { result ->
                 result.fold(
                     onSuccess = stamp,
                     onFailure = {
-                        val message = it.message ?: context.getString(R.string.couldnt_load_tracks)
+                        val message = it.message ?: resources.getString(R.string.couldnt_load_tracks)
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     },
                 )
@@ -1716,7 +1718,7 @@ private fun MelodriftApp(
             viewModel.reloadLocalDetail("local:all")
             viewModel.loadLibrarySongs()
         } else {
-            Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
         }
     }
     val openAudioFileLauncher = rememberLauncherForActivityResult(
@@ -2087,14 +2089,14 @@ private fun MelodriftApp(
                     viewModel.openDetail(
                         id,
                         name,
-                        context.getString(R.string.artist),
+                        resources.getString(R.string.artist),
                         null,
                         BrowseType.ARTIST,
                     )
                 } else {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.couldnt_find, name),
+                        resources.getString(R.string.couldnt_find, name),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -2253,7 +2255,7 @@ private fun MelodriftApp(
                 playRadio(
                     song,
                     QueueSource(
-                        title = context.getString(R.string.profile_title),
+                        title = resources.getString(R.string.profile_title),
                         type = PlaybackSourceType.BROWSE,
                     ),
                 )
@@ -2991,7 +2993,7 @@ private fun MelodriftApp(
                                                 viewModel.reorderPlaylist(reordering, original, reordered) { saved ->
                                                     reorderSaving = false
                                                     showQueueNotice(
-                                                        context.getString(
+                                                        resources.getString(
                                                             if (saved) R.string.playlist_reordered else R.string.reorder_failed,
                                                         ),
                                                     )
@@ -3130,7 +3132,7 @@ private fun MelodriftApp(
                                         songs,
                                         index,
                                         QueueSource(
-                                            context.getString(R.string.local_music),
+                                            resources.getString(R.string.local_music),
                                             PlaybackSourceType.BROWSE,
                                             "local:all",
                                         ),
@@ -3154,7 +3156,7 @@ private fun MelodriftApp(
                                             playRadio(
                                                 asSong,
                                                 QueueSource(
-                                                    context.getString(R.string.local_music),
+                                                    resources.getString(R.string.local_music),
                                                     PlaybackSourceType.SEARCH,
                                                     entry.id,
                                                 ),
@@ -4079,7 +4081,7 @@ private fun MelodriftApp(
                     } else {
                         credited.firstOrNull()?.let { only ->
                             only.browseId?.let { id ->
-                                openPage(id, only.name, context.getString(R.string.artist), BrowseType.ARTIST)
+                                openPage(id, only.name, resources.getString(R.string.artist), BrowseType.ARTIST)
                             }
                         }
                     }
@@ -4099,7 +4101,7 @@ private fun MelodriftApp(
                             // outcome worth seeing rather than a silent one.
                             Toast.makeText(
                                 context,
-                                context.resources.getQuantityString(
+                                resources.getQuantityString(
                                     R.plurals.log_copied_line_count,
                                     text.lineSequence().count(),
                                     text.lineSequence().count(),
@@ -4481,7 +4483,7 @@ private fun MelodriftApp(
                         viewModel.openDetail(
                             browseId = id,
                             title = artist.name,
-                            subtitle = context.getString(R.string.artist),
+                            subtitle = resources.getString(R.string.artist),
                             thumbnailUrl = null,
                             type = BrowseType.ARTIST,
                         )
@@ -4514,13 +4516,13 @@ private fun MelodriftApp(
                             // all there already, else that it didn't work.
                             showQueueNotice(
                                 when {
-                                    added > 1 -> context.resources.getQuantityString(
+                                    added > 1 -> resources.getQuantityString(
                                         R.plurals.added_to_playlists_notice, added, added,
                                     )
-                                    added == 1 -> context.getString(R.string.song_added_to_playlist)
+                                    added == 1 -> resources.getString(R.string.song_added_to_playlist)
                                     alreadyThere > 0 && failed == 0 ->
-                                        context.getString(R.string.song_already_in_playlist)
-                                    else -> context.getString(R.string.failed)
+                                        resources.getString(R.string.song_already_in_playlist)
+                                    else -> resources.getString(R.string.failed)
                                 },
                             )
                         }
@@ -4543,9 +4545,9 @@ private fun MelodriftApp(
                     viewModel.addSongsToPlaylists(picked, target.songs) { added, alreadyThere, failed ->
                         showQueueNotice(
                             when {
-                                added > 0 -> context.getString(R.string.song_added_to_playlist)
-                                alreadyThere > 0 && failed == 0 -> context.getString(R.string.song_already_in_playlist)
-                                else -> context.getString(R.string.failed)
+                                added > 0 -> resources.getString(R.string.song_added_to_playlist)
+                                alreadyThere > 0 && failed == 0 -> resources.getString(R.string.song_already_in_playlist)
+                                else -> resources.getString(R.string.failed)
                             },
                         )
                     }
@@ -4576,7 +4578,7 @@ private fun MelodriftApp(
                     UserPlaylist(
                         playlistId = playlist.id,
                         title = playlist.title,
-                        subtitle = context.resources.getQuantityString(
+                        subtitle = resources.getQuantityString(
                             R.plurals.song_count_plural,
                             playlist.songs.size,
                             playlist.songs.size,
@@ -4597,19 +4599,19 @@ private fun MelodriftApp(
                         val result = OfflinePlaylists.add(picked.mapTo(HashSet()) { it.playlistId }, listOf(song))
                         showQueueNotice(
                             when {
-                                result.added > 1 -> context.resources.getQuantityString(
+                                result.added > 1 -> resources.getQuantityString(
                                     R.plurals.added_to_playlists_notice, result.added, result.added,
                                 )
-                                result.added == 1 -> context.getString(R.string.song_added_to_playlist)
-                                result.alreadyThere > 0 -> context.getString(R.string.song_already_in_playlist)
-                                else -> context.getString(R.string.failed)
+                                result.added == 1 -> resources.getString(R.string.song_added_to_playlist)
+                                result.alreadyThere > 0 -> resources.getString(R.string.song_already_in_playlist)
+                                else -> resources.getString(R.string.failed)
                             },
                         )
                     }
                 },
                 onCreate = { title, _ ->
                     OfflinePlaylists.create(title, listOfNotNull(target))
-                    if (target != null) showQueueNotice(context.getString(R.string.song_added_to_playlist))
+                    if (target != null) showQueueNotice(resources.getString(R.string.song_added_to_playlist))
                 },
             )
         }
@@ -4695,7 +4697,7 @@ private fun MelodriftApp(
                         if (!nowPinned && id !in pinnedPlaylists) {
                             Toast.makeText(
                                 context,
-                                context.getString(
+                                resources.getString(
                                     R.string.pinned_playlist_limit,
                                     AppSettings.MAX_PINNED_PLAYLISTS,
                                 ),
@@ -4723,7 +4725,7 @@ private fun MelodriftApp(
                             if (reorderTarget == userPlaylist) {
                                 reorderEntries = result.fold(
                                     onSuccess = { UiState.Success(it) },
-                                    onFailure = { UiState.Error(it.message ?: context.getString(R.string.no_tracks_here)) },
+                                    onFailure = { UiState.Error(it.message ?: resources.getString(R.string.no_tracks_here)) },
                                 )
                             }
                         }

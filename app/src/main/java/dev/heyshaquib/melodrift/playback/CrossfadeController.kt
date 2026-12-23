@@ -772,6 +772,7 @@ class CrossfadeController(
                     ranOutBeforeHandoff()
                 }
                 Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> cancelAutoMixVisual()
+                else -> Unit
             }
         }
 

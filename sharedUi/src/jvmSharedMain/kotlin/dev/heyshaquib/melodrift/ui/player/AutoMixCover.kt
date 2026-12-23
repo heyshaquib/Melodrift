@@ -350,7 +350,7 @@ private fun autoMixIncomingMask(eased: () -> Float, generation: Long, polish: Bo
     val appReduced = PlayerSettings.reduceAnimation.collectAsState()
     val systemMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]
     val reducedMotion = { appReduced.value || systemMotion?.scaleFactor == 0f }
-    return if (polish) PlayerPlatform.host.autoMixIncomingReveal(eased, reducedMotion, generation, blur)
+    return if (polish) with(PlayerPlatform.host) { Modifier.autoMixIncomingReveal(eased, reducedMotion, generation, blur) }
     else Modifier.graphicsLayer { alpha = eased() }
 }
 

@@ -1,5 +1,6 @@
 package dev.heyshaquib.melodrift.data.library
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -175,11 +176,15 @@ object LocalArtistPictureStore {
         return current.toMap() to true
     }
 
+    @SuppressLint("UseKtx")
     private fun persistIndex(prefs: SharedPreferences, map: Map<String, File>) {
         val payload = json.encodeToString(
             StoredIndex(entries = map.mapValues { (_, file) -> file.name }),
         )
-        check(prefs.edit().putString(KEY_INDEX, payload).commit()) {
+        // Synchronous commit checked immediately so index updates never drop silently.
+        check(
+            prefs.edit().putString(KEY_INDEX, payload).commit(),
+        ) {
             "Could not commit artist picture index"
         }
     }
