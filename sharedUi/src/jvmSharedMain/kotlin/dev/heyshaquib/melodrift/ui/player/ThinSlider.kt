@@ -104,8 +104,12 @@ fun ThinSlider(
      * are — see [vibrantChrome]. The colours are then the dodge's ink.
      */
     vibrant: Boolean = false,
+    enabled: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled) {
+        if (!enabled) dragging = false
+    }
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
         animationSpec = spring(
@@ -161,7 +165,8 @@ fun ThinSlider(
             // One gesture loop for both taps and drags. Two separate detectors
             // — a drag one plus a tap one — meant taps never landed: the drag
             // detector took the pointer and a tap has no drag to report.
-            .pointerInput(Unit) {
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     dragging = true

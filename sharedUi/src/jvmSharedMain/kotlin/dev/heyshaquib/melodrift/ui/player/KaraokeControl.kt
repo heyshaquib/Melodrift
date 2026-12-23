@@ -1,10 +1,10 @@
 package dev.heyshaquib.melodrift.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,9 +40,12 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -72,6 +75,10 @@ import dev.heyshaquib.melodrift.sharedui.resources.karaoke_stem_drums
 import dev.heyshaquib.melodrift.sharedui.resources.karaoke_stem_other
 import dev.heyshaquib.melodrift.sharedui.resources.karaoke_stem_vocals
 import dev.heyshaquib.melodrift.sharedui.resources.karaoke_stop
+import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
+import dev.heyshaquib.melodrift.ui.motion.PROGRESS_VISIBILITY_THRESHOLD
+import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
+import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -194,17 +201,73 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
             Icon(Icons.Rounded.MicExternalOn, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
         }
         // In a popup rather than laid out: the column stands over the lyrics, outside the
-        // mic's own slot, and has to take touches there.
-        val shown = remember { MutableTransitionState(false) }
-        shown.targetState = enabled && (on || note != null)
-        if (shown.currentState || shown.targetState) {
+        // mic's own slot, and has to take touches there. Keep the last shown content latched
+        // through the close animation so the popup bounds stay anchored while fading/tucking out.
+        val wantPopup = enabled && (on || note != null)
+        val activeStems = on && !unsupported
+        var shownStems by remember { mutableStateOf(false) }
+        var shownNote by remember { mutableStateOf<String?>(null) }
+        if (wantPopup) {
+            shownStems = activeStems
+            shownNote = note
+        }
+        var mounted by remember { mutableStateOf(false) }
+        if (wantPopup && !mounted) {
+            mounted = true
+        }
+        val progress = remember { Animatable(0f) }
+        val reduceMotion = rememberReduceMotion()
+        val pace = rememberMotionPace()
+        val layoutDirection = LocalLayoutDirection.current
+        LaunchedEffect(wantPopup, enabled, reduceMotion, pace) {
+            if (wantPopup) {
+                val spec = if (reduceMotion) {
+                    tween<Float>(durationMillis = REDUCE_ENTER_MS, easing = LinearEasing)
+                } else {
+                    MornyeMotion.fastSpring(pace, PROGRESS_VISIBILITY_THRESHOLD)
+                }
+                progress.animateTo(1f, spec)
+            } else if (mounted) {
+                if (progress.value > 0f) {
+                    val spec = when {
+                        !enabled -> tween<Float>(
+                            durationMillis = minOf(MornyeMotion.scaleMillis(UNMOUNT_EXIT_MS, pace), UNMOUNT_EXIT_MS),
+                            easing = FastOutSlowInEasing,
+                        )
+                        reduceMotion -> tween(durationMillis = REDUCE_EXIT_MS, easing = LinearEasing)
+                        else -> MornyeMotion.fastLeavingSpec(pace)
+                    }
+                    progress.animateTo(0f, spec)
+                }
+                mounted = false
+                shownStems = false
+                shownNote = null
+            }
+        }
+        if (mounted && (shownStems || shownNote != null)) {
+            val anchorProvider = remember { AboveAnchor() }
             Popup(
-                popupPositionProvider = remember { AboveAnchor() },
+                popupPositionProvider = anchorProvider,
                 properties = PopupProperties(focusable = false, clippingEnabled = false),
             ) {
-                AnimatedVisibility(visibleState = shown, enter = fadeIn(), exit = fadeOut()) {
-                    StemColumn(stems = on && !unsupported, note = note, onTouch = onTouch)
-                }
+                StemColumn(
+                    stems = shownStems,
+                    note = shownNote,
+                    interactive = wantPopup,
+                    onTouch = onTouch,
+                    modifier = Modifier.graphicsLayer {
+                        val pose = computeKaraokePopupPose(
+                            progress = progress.value,
+                            placedAbove = anchorProvider.placedAbove,
+                            isRtl = layoutDirection == LayoutDirection.Rtl,
+                            reduceMotion = reduceMotion,
+                        )
+                        alpha = pose.alpha
+                        scaleX = pose.scale
+                        scaleY = pose.scale
+                        transformOrigin = TransformOrigin(pose.pivotX, pose.pivotY)
+                    },
+                )
             }
         }
     }
@@ -212,10 +275,17 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
 
 /** The four discs with their sliders, and any note, right-aligned over the mic. */
 @Composable
-private fun StemColumn(stems: Boolean, note: String?, onTouch: () -> Unit) {
+private fun StemColumn(
+    stems: Boolean,
+    note: String?,
+    interactive: Boolean,
+    onTouch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val settings = PlayerSettings
     val saved by settings.karaokeMix.collectAsStateWithLifecycle()
     Column(
+        modifier = modifier,
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -231,9 +301,11 @@ private fun StemColumn(stems: Boolean, note: String?, onTouch: () -> Unit) {
         }
         if (stems) {
             for (stem in KaraokeStem.entries) {
-                StemRow(stem, saved[stem]) {
-                    onTouch()
-                    settings.setKaraokeLevel(stem, it)
+                StemRow(stem, saved[stem], enabled = interactive) {
+                    if (interactive) {
+                        onTouch()
+                        settings.setKaraokeLevel(stem, it)
+                    }
                 }
             }
         }
@@ -241,7 +313,12 @@ private fun StemColumn(stems: Boolean, note: String?, onTouch: () -> Unit) {
 }
 
 @Composable
-private fun StemRow(stem: KaraokeStem, saved: Float, onChange: (Float) -> Unit) {
+private fun StemRow(
+    stem: KaraokeStem,
+    saved: Float,
+    enabled: Boolean,
+    onChange: (Float) -> Unit,
+) {
     var level by remember { mutableFloatStateOf(saved) }
     LaunchedEffect(saved) { level = saved }
     // A muted part's disc brings back the level it had, not full volume.
@@ -256,6 +333,7 @@ private fun StemRow(stem: KaraokeStem, saved: Float, onChange: (Float) -> Unit) 
         ThinSlider(
             value = level,
             onValueChange = set,
+            enabled = enabled,
             idleHeight = 6.dp,
             activeHeight = 10.dp,
             modifier = Modifier
@@ -265,7 +343,9 @@ private fun StemRow(stem: KaraokeStem, saved: Float, onChange: (Float) -> Unit) 
                     contentDescription = label
                     stateDescription = "${(level * 100).roundToInt()}%"
                     progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
-                    setProgress { set(it); true }
+                    if (enabled) {
+                        setProgress { set(it); true }
+                    }
                 },
         )
         Box(
@@ -274,6 +354,7 @@ private fun StemRow(stem: KaraokeStem, saved: Float, onChange: (Float) -> Unit) 
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = if (muted) 0.12f else 0.26f))
                 .clickable(
+                    enabled = enabled,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {
@@ -378,22 +459,76 @@ private fun lineIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector =
         pathBuilder = draw,
     ).build()
 
+internal data class KaraokePopupPose(
+    val alpha: Float,
+    val scale: Float,
+    val pivotX: Float,
+    val pivotY: Float,
+)
+
+internal fun computeKaraokePopupPose(
+    progress: Float,
+    placedAbove: Boolean,
+    isRtl: Boolean = false,
+    reduceMotion: Boolean,
+): KaraokePopupPose {
+    val p = progress.coerceIn(0f, 1f)
+    val alpha = if (reduceMotion) p else (p * 1.4f).coerceIn(0f, 1f)
+    val scale = if (reduceMotion) 1f else STEM_CLOSED_SCALE + (1f - STEM_CLOSED_SCALE) * p
+    return KaraokePopupPose(
+        alpha = alpha,
+        scale = scale,
+        pivotX = if (isRtl) 1f - STEM_PIVOT_X else STEM_PIVOT_X,
+        pivotY = if (placedAbove) 1f else 0f,
+    )
+}
+
+internal fun resolveKaraokePopupPosition(
+    anchorBounds: IntRect,
+    windowSize: IntSize,
+    layoutDirection: LayoutDirection,
+    popupContentSize: IntSize,
+): Pair<IntOffset, Boolean> {
+    val gap = (anchorBounds.height * 0.3f).roundToInt()
+    val rawX = if (layoutDirection == LayoutDirection.Rtl) {
+        anchorBounds.left
+    } else {
+        anchorBounds.right - popupContentSize.width
+    }
+    val x = rawX.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+    val above = anchorBounds.top - gap - popupContentSize.height
+    val placedAbove = above >= 0
+    return IntOffset(x, if (placedAbove) above else anchorBounds.bottom + gap) to placedAbove
+}
+
 /** Right-aligned with the mic and standing on it; below it where there is no room above. */
 private class AboveAnchor : PopupPositionProvider {
+    @Volatile
+    var placedAbove: Boolean = true
+        private set
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val gap = (anchorBounds.height * 0.3f).roundToInt()
-        val x = (anchorBounds.right - popupContentSize.width)
-            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-        val above = anchorBounds.top - gap - popupContentSize.height
-        return IntOffset(x, if (above >= 0) above else anchorBounds.bottom + gap)
+        val (offset, above) = resolveKaraokePopupPosition(
+            anchorBounds = anchorBounds,
+            windowSize = windowSize,
+            layoutDirection = layoutDirection,
+            popupContentSize = popupContentSize,
+        )
+        placedAbove = above
+        return offset
     }
 }
 
 private val DISC = 34.dp
 private val SLIDER = 132.dp
 private const val EXPLAIN_MS = 4_000L
+private const val STEM_CLOSED_SCALE = 0.86f
+private const val STEM_PIVOT_X = 0.90f
+private const val REDUCE_ENTER_MS = 120
+private const val REDUCE_EXIT_MS = 100
+private const val UNMOUNT_EXIT_MS = 140
