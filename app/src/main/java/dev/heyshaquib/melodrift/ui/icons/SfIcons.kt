@@ -273,6 +273,7 @@ object SfIcons {
         val GraphicEq: ImageVector by lazy { regular(SfSymbols.Monochrome.SFWaveform) }
         val History: ImageVector by lazy { regular(SfSymbols.Monochrome.SFClockArrowTriangleheadCounterclockwiseRotate90) }
         val Language: ImageVector by lazy { regular(SfSymbols.Monochrome.SFGlobe) }
+        val Lock: ImageVector by lazy { regular(SfSymbols.Monochrome.SFLock) }
         val MotionPhotosOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFLivephotoSlash) }
         val MusicNote: ImageVector by lazy { regular(SfSymbols.Monochrome.SFMusicNote) }
         val MusicOff: ImageVector by lazy { regular(SfSymbols.Monochrome.SFMusicNoteSlash) }
@@ -314,6 +315,7 @@ object SfIcons {
             SfIcons.Info -> Info
             SfIcons.Language -> Language
             SfIcons.LibraryMusic -> LibraryMusic
+            SfIcons.Lock -> Lock
             SfIcons.Miscellaneous -> Miscellaneous
             SfIcons.MotionPhotosOff -> MotionPhotosOff
             SfIcons.MusicNote -> MusicNote

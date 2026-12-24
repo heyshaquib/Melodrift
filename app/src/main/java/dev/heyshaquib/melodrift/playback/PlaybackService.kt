@@ -438,14 +438,23 @@ class PlaybackService : MediaLibraryService() {
      */
     private var karaokeSongId: String? = null
 
-    /** The sliders in the stem separator's order. */
-    private fun dev.heyshaquib.melodrift.ui.player.KaraokeMix.stemLevels(): FloatArray =
-        FloatArray(dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.STEMS).also {
-            it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.DRUMS] = drums
-            it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.BASS] = bass
-            it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.OTHER] = other
+    /**
+     * The sliders in the stem separator's order. With the vocals alone (a phone too slow for
+     * the stems) only the vocal slider is shown, and everything else is the backing at 1:
+     * levels saved under the stems must not quietly mute it.
+     */
+    private fun dev.heyshaquib.melodrift.ui.player.KaraokeMix.stemLevels(): FloatArray {
+        val vocalsOnly = dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.engine.value ==
+            dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.Engine.Vocals
+        return FloatArray(dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.STEMS) { 1f }.also {
+            if (!vocalsOnly) {
+                it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.DRUMS] = drums
+                it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.BASS] = bass
+                it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.OTHER] = other
+            }
             it[dev.heyshaquib.melodrift.playback.karaoke.StemSeparator.VOCALS] = vocals
         }
+    }
 
     private fun MediaItem.karaokeItem(durationMs: Long): KaraokeMasks.Item? {
         val uri = localConfiguration?.uri ?: return null
@@ -1153,6 +1162,18 @@ class PlaybackService : MediaLibraryService() {
             .setBitmapLoader(CacheBitmapLoader(MelodriftBitmapLoader(this)))
             .build()
         refreshCustomLayouts()
+        // The lock screen player: up over the keyguard when the screen goes off
+        // mid-song, gone again once the phone unlocks. See LockScreenController.
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            screenStateReceiver,
+            android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     /**
@@ -1277,6 +1298,12 @@ class PlaybackService : MediaLibraryService() {
 
                 override fun outgoingLeadMs(): Long = spareFilter.leadUs / 1000
 
+                override fun incomingEq(lowDb: Float, midDb: Float, highDb: Float) =
+                    activeFilter.setEq(lowDb, midDb, highDb)
+
+                override fun outgoingEq(lowDb: Float, midDb: Float, highDb: Float) =
+                    spareFilter.setEq(lowDb, midDb, highDb)
+
                 override fun incomingEcho(delaySeconds: Float, send: Float, dry: Float) =
                     activeFilter.setEcho(delaySeconds, send, dry)
 
@@ -1314,38 +1341,7 @@ class PlaybackService : MediaLibraryService() {
                     trackAnalyzer.mixWaveform(item.mediaId, uri, durationMs / 1000.0, from, to, bins)
                 }
             },
-            // Each sink's loop-mix port rides on its transition filter, so the
-            // player and the port trade roles together at every handoff.
-            loopPortOf = { target ->
-                when {
-                    target === player -> activeFilter.loop
-                    target === spare -> spareFilter.loop
-                    else -> null
-                }
-            },
-            loopRegion = { item, durationMs, from, to, rate ->
-                item.localConfiguration?.uri?.let { uri ->
-                    trackAnalyzer.loopRegion(item.mediaId, uri, durationMs / 1000.0, from, to, rate)
-                }
-            },
-            syncedLines = ::loopMixLyrics,
-            loudnessGain = ::loudnessGainFor,
-            onMixPositionJump = { wrapped -> activeSessionPlayer?.announceMixPosition(wrapped) },
         )
-
-    /**
-     * A track's synced lyrics for the loop mix, which lets a loop be vouched
-     * instrumental by when its lines are sung rather than by the vocal model.
-     * Only with synced lyrics switched on, and never for longer than
-     * [LOOP_MIX_LYRICS_TIMEOUT_MS]: the mask stands in for whatever doesn't come.
-     */
-    private suspend fun loopMixLyrics(item: MediaItem, durationMs: Long): List<LyricLine>? {
-        if (!AppSettings.syncedLyrics.value || durationMs <= 0L) return null
-        val song = item.toSong()
-        return kotlinx.coroutines.withTimeoutOrNull(LOOP_MIX_LYRICS_TIMEOUT_MS) {
-            resolveServiceSyncedLyrics(song = song, durationMs = durationMs)
-        }
-    }
 
     /** Whether Like is offered for [item] (local files or downloads liked into [OfflinePlaylists]). */
     private fun canLike(item: MediaItem?): Boolean =
@@ -3893,9 +3889,15 @@ class PlaybackService : MediaLibraryService() {
                 if (!enabled) crossfade?.cancelAutoMixVisual()
             }
         }
-        // Karaoke on and off, its sliders, and the playhead tick while active.
+        // Karaoke on and off, its sliders, and whether it runs on the stems or the vocals
+        // alone; while on, the masks are kept ahead of the playhead and the button told what
+        // is happening.
         scope.launch {
-            combine(AppSettings.karaokeEnabled, AppSettings.karaokeMix) { _, _ -> }.collectLatest {
+            combine(
+                AppSettings.karaokeEnabled,
+                AppSettings.karaokeMix,
+                dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.engine,
+            ) { _, _, _ -> }.collectLatest {
                 syncKaraoke()
                 while (AppSettings.karaokeEnabled.value) {
                     publishKaraoke()
@@ -3904,7 +3906,7 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.karaokeStatus.value = KaraokeStatus.Off
             }
         }
-        // A phone found too slow for Karaoke on its first song: off, and the button says why.
+        // A phone that can't run even the vocal model: off, and the button says why.
         scope.launch {
             dev.heyshaquib.melodrift.playback.karaoke.KaraokeDevice.unsupported.collect { unsupported ->
                 if (unsupported) AppSettings.karaokeEnabled.value = false
@@ -3987,13 +3989,11 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.lyricsSourceOrder,
                 AppSettings.prioritizeSyllableSync,
             ).collect {
-                crossfade?.invalidateLyrics()
                 loadLyricsForCurrentTrack()
             }
         }
         scope.launch {
             LocalIndexStore.lyricsRevision.drop(1).collect {
-                crossfade?.invalidateLyrics()
                 loadLyricsForCurrentTrack()
                 updateLyricSubtitle()
             }
@@ -4228,7 +4228,24 @@ class PlaybackService : MediaLibraryService() {
     }
 
 
+    /** Screen off, on and unlocked, for the lock screen player. */
+    private val screenStateReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            // Buffering counts as playing: the listener asked for sound. A
+            // paused track counts too, if the listener asked for that.
+            val playing = player?.let {
+                it.mediaItemCount > 0 && (it.playWhenReady || AppSettings.lockScreenWhenPaused.value)
+            } == true
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> dev.heyshaquib.melodrift.ui.lockscreen.LockScreenController.onScreenOff(context, playing)
+                Intent.ACTION_SCREEN_ON -> dev.heyshaquib.melodrift.ui.lockscreen.LockScreenController.onScreenOn(context, playing)
+                Intent.ACTION_USER_PRESENT -> dev.heyshaquib.melodrift.ui.lockscreen.LockScreenController.onUserPresent()
+            }
+        }
+    }
+
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenStateReceiver) }
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null
@@ -4477,7 +4494,7 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
         val lines = serviceLyrics?.takeIf { serviceLyricsFor == currentSong.videoId }
-        val rawPos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
+        val rawPos = exoPlayer.currentPosition
         val offsetMs = LocalIndexStore.effectiveLyricOffsetMs(
             currentSong.localUri ?: currentSong.videoId,
             AppSettings.lyricsOffsetMs.value,
@@ -4625,40 +4642,10 @@ class PlaybackService : MediaLibraryService() {
         // playhead is the mix's own, not the player's: the seek bar, the
         // lyrics and every controller read it here.
         override fun getCurrentPosition() =
-            crossfade.loopPositionMs() ?: super.getCurrentPosition()
+            super.getCurrentPosition()
 
         override fun getContentPosition() =
-            crossfade.loopPositionMs() ?: super.getContentPosition()
-
-        private var lastMixPositionMs = C.TIME_UNSET
-
-        /**
-         * Re-anchors every controller on the loop mix's playhead. A wrap is a
-         * deliberate jump back, announced as one (the lyrics follow it); a
-         * re-anchor through the ramp is reported moving forward, so nothing
-         * reads it as a seek.
-         */
-        fun announceMixPosition(wrapped: Boolean) {
-            val now = currentPosition
-            val before = if (wrapped && lastMixPositionMs != C.TIME_UNSET) lastMixPositionMs else (now - 1).coerceAtLeast(0L)
-            lastMixPositionMs = now
-            fun info(position: Long) = Player.PositionInfo(
-                null,
-                currentMediaItemIndex,
-                currentMediaItem,
-                null,
-                currentPeriodIndex,
-                position,
-                position,
-                C.INDEX_UNSET,
-                C.INDEX_UNSET,
-            )
-            val old = info(before)
-            val new = info(now)
-            listeners.forEach { it.onPositionDiscontinuity(old, new, Player.DISCONTINUITY_REASON_INTERNAL) }
-            val events = Player.Events(FlagSet.Builder().add(Player.EVENT_POSITION_DISCONTINUITY).build())
-            listeners.forEach { it.onEvents(this, events) }
-        }
+            super.getContentPosition()
 
         override fun getDeviceInfo(): DeviceInfo =
             if (dac) DAC_DEVICE else super.getDeviceInfo()
@@ -5882,9 +5869,6 @@ class PlaybackService : MediaLibraryService() {
 
         /** Shortest gap "skip silence" is allowed to touch. */
         const val MIN_SILENCE_US = 1_000_000L
-
-        /** How long the loop mix waits for a song's synced lyrics before planning on the vocal mask. */
-        const val LOOP_MIX_LYRICS_TIMEOUT_MS = 10_000L
 
         /** Past any song, so the byte ceiling is what stops loading. */
         const val FAR_BUFFER_MS = 15 * 60 * 1000

@@ -103,6 +103,8 @@
     <string name="automix_overview">Resumen de mezcla automática</string>
     <string name="automix_performance">Rendimiento de mezcla automática</string>
     <string name="automix_performance_subtitle">Define cuánta CPU puede usar el análisis en segundo plano</string>
+    <string name="automix_same_album">Mezclar pistas del álbum</string>
+    <string name="automix_same_album_subtitle">Mezclar también canciones seguidas del mismo álbum en lugar de reproducirlas sin pausas</string>
     <string name="automix_performance_warning">El rendimiento alto analiza más rápido, pero puede consumir más batería y calentar el teléfono.</string>
     <string name="automix_mode_efficient">Eficiente</string>
     <string name="automix_mode_efficient_subtitle">1 hilo · menor calor y consumo · el análisis puede tardar más</string>
@@ -396,6 +398,28 @@
     <string name="player_theme_simple_subtitle">La portada difuminada detrás de todo el reproductor</string>
 
     <string name="player_theme_legacy_subtitle">Recupera las manchas de color en movimiento detrás del reproductor de la v1.5</string>
+    <string name="lock_screen_player">Reproductor en la pantalla de bloqueo</string>
+    <string name="lock_screen_player_subtitle">Muestra la canción a pantalla completa sobre la pantalla de bloqueo mientras suena música. Desliza hacia arriba para desbloquear</string>
+    <string name="lock_screen_player_permission">Permitir acceso</string>
+    <string name="lock_screen_player_permission_subtitle">Necesita \"Mostrar sobre otras apps\" para aparecer cuando se apaga la pantalla</string>
+    <string name="lock_screen_flashlight">Linterna</string>
+    <string name="lock_screen_open_app">Abrir Melodrift</string>
+    <string name="lock_screen">Pantalla de bloqueo</string>
+    <string name="lock_screen_footer">El reproductor se muestra sobre la pantalla de bloqueo de tu teléfono en lugar de reemplazarla, así que tu PIN, patrón y huella siguen protegiéndolo. Desliza hacia arriba o pulsa Atrás para llegar a ella.</string>
+    <string name="lock_screen_when_paused">Mostrar en pausa</string>
+    <string name="lock_screen_when_paused_subtitle">También aparece cuando una canción está en pausa, no solo mientras suena música</string>
+    <string name="lock_screen_clock">Reloj</string>
+    <string name="lock_screen_clock_subtitle">Una línea compacta junto a la fecha o el reloj grande sobre la portada</string>
+    <string name="lock_screen_clock_compact">Compacto</string>
+    <string name="lock_screen_clock_large">Grande</string>
+    <string name="lock_screen_animated_artwork">Portada animada</string>
+    <string name="lock_screen_animated_artwork_subtitle">Reproduce portadas Canvas y animadas en la pantalla de bloqueo. Spotify Canvas ocupa toda la pantalla</string>
+    <string name="lock_screen_tall_artwork">Portada alta</string>
+    <string name="lock_screen_tall_artwork_subtitle">Recorta las portadas fijas a un formato alto 3:4 en lugar de cuadrado</string>
+    <string name="lock_screen_quick_actions">Botones de linterna y Melodrift</string>
+    <string name="lock_screen_quick_actions_subtitle">Los dos botones redondos bajo el reproductor: la linterna y uno que desbloquea y abre la app</string>
+    <string name="lock_screen_keep_awake">Mantener la pantalla encendida</string>
+    <string name="lock_screen_keep_awake_subtitle">Evita que la pantalla se apague mientras se muestra el reproductor. Consume más batería</string>
 
     <string name="output_precision">Precisión de salida</string>
 
@@ -1010,6 +1034,13 @@
     <string name="karaoke_setting">Karaoke</string>
     <string name="karaoke_setting_subtitle">Un micrófono en la letra sube o baja las voces, la batería, el bajo y los instrumentos</string>
     <string name="karaoke_setting_unsupported">Este teléfono no es lo bastante rápido para el karaoke</string>
+    <string name="karaoke_setting_vocals_only">Un micrófono en la letra sube o baja la voz. La batería, el bajo y los instrumentos necesitan un teléfono más rápido</string>
+    <string name="karaoke_reason_low_ram">Android marca este teléfono como de poca memoria</string>
+    <string name="karaoke_reason_memory">Memoria: %1$s GB (necesita %2$d GB)</string>
+    <string name="karaoke_reason_cores">Núcleos de CPU: %1$d (necesita %2$d)</string>
+    <string name="karaoke_reason_32bit">Solo 32 bits (necesita 64 bits)</string>
+    <string name="karaoke_reason_too_slow">Velocidad: %1$s× la reproducción con %2$d hilos (necesita %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Demasiado lento para seguir la reproducción</string>
     <string name="karaoke_enable_title">¿Activar el karaoke?</string>
     <string name="karaoke_enable_warning">Automix se detiene mientras el karaoke está activado. El karaoke separa cada canción en tu teléfono mientras suena, así que puede calentarse, y es posible que no funcione en teléfonos de gama media o básica.</string>
     <string name="karaoke_enable">Activar</string>

@@ -273,7 +273,7 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
     }
 }
 
-/** The four discs with their sliders, and any note, right-aligned over the mic. */
+/** The four discs with their sliders (or the vocals' alone), and any note, right-aligned over the mic. */
 @Composable
 private fun StemColumn(
     stems: Boolean,
@@ -284,6 +284,7 @@ private fun StemColumn(
 ) {
     val settings = PlayerSettings
     val saved by settings.karaokeMix.collectAsStateWithLifecycle()
+    val vocalsOnly by settings.karaokeVocalsOnly.collectAsStateWithLifecycle()
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.End,
@@ -300,7 +301,7 @@ private fun StemColumn(
             )
         }
         if (stems) {
-            for (stem in KaraokeStem.entries) {
+            for (stem in if (vocalsOnly) listOf(KaraokeStem.Vocals) else KaraokeStem.entries) {
                 StemRow(stem, saved[stem], enabled = interactive) {
                     if (interactive) {
                         onTouch()

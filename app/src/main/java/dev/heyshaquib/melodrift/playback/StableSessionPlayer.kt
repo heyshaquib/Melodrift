@@ -69,7 +69,7 @@ internal class StableSessionPlayer(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            // A jump within one item that the delegate made itself (a loop-mix wrap).
+            // A jump within one item that the delegate made itself (such as an internal re-anchor).
             // SimpleBasePlayer can't see those: both states read the same live position supplier.
             // Item changes it infers on its own, and its own seeks (handleSeek) it already reports.
             if (!seekingSelf && oldPosition.mediaItemIndex == newPosition.mediaItemIndex) {

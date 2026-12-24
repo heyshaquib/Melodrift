@@ -55,10 +55,6 @@ internal val OPEN_SOURCE_CREDITS = listOf(
         detail = "Stripped ONNX Runtime (MIT) with bundled Beat This! (MIT) & open-unmix models",
     ),
     CreditEntry(
-        title = "Signalsmith Stretch 1.3.2 & Linear 0.6.6",
-        detail = "Native time-stretching and STFT loop mixing · MIT",
-    ),
-    CreditEntry(
         title = "Oboe 1.11.0 & libusb 1.0.27",
         detail = "AAudio exclusive output (Apache-2.0) & USB host transport (LGPL-2.1-or-later)",
     ),

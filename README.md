@@ -153,10 +153,10 @@ Contributions that keep Melodrift's audio playback strictly **local-only** and f
 
 <h1><a id="credits"></a>Credits</h1>
 
-**Melodrift** is a local-first fork of **[BitChord](https://github.com/kushagrasinghx/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
+**Melodrift** is a local-first fork of **[BitChord](https://github.com/TeamBitChord/BitChord)**, originally created and maintained by **[kushagrasinghx](https://github.com/kushagrasinghx)**.
 
 Full credit goes to **kushagrasinghx** and the **BitChord** contributors for designing the UI, frosted/liquid glass system, and hi-res audio architecture that this fork builds upon.  
-Additional open-source inspirations and third-party components include **[Mornye](https://github.com/mornyeapp/Mornye)**, **[Orchard](https://github.com/SFG5453/Orchard)**, librempeg/FFmpeg, DST Decoder (DSD-Nexus), Google Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, SCNet, Signalsmith Stretch &amp; Linear, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, Jetpack SF Symbols, and Vazirmatn — see [NOTICE](NOTICE) for full copyright and license notices.
+Additional open-source inspirations and third-party components include **[Mornye](https://github.com/mornyeapp/Mornye)**, **[Orchard](https://github.com/SFG5453/Orchard)**, librempeg/FFmpeg, DST Decoder (DSD-Nexus), Google Oboe, libusb, ONNX Runtime, Beat This!, open-unmix, SCNet, Kyant0/backdrop, Haze, FloatingTabBar, Echo-Music, Convx, Jetpack SF Symbols, and Vazirmatn — see [NOTICE](NOTICE) for full copyright and license notices.
 
 </div>
 
