@@ -109,10 +109,10 @@ class KaraokeMasks(context: Context) {
             // A whole copy that won't decode here: past its end, unless it's the first window.
             ?: return if (!copy.complete) Result.NotYet else if (index > 0) Result.PastEnd else Result.Failed
         val (pcm, realStart) = decoded
-        val decodedAt = System.currentTimeMillis() // TEMP-TIMING
+        val decodedAt = System.currentTimeMillis()
         val left = MelSpectrogram.resample(pcm.left, pcm.sampleRate, TrackMasks.MODEL_RATE) ?: return Result.Failed
         val right = MelSpectrogram.resample(pcm.right, pcm.sampleRate, TrackMasks.MODEL_RATE) ?: return Result.Failed
-        Log.i(TAG, "TEMP-TIMING decode ${decodedAt - began} ms, resample ${System.currentTimeMillis() - decodedAt} ms at ${pcm.sampleRate}")
+        Log.d(TAG, "decode ${decodedAt - began} ms, resample ${System.currentTimeMillis() - decodedAt} ms at ${pcm.sampleRate}")
         val wanted = ((minOf(end, item.durationSeconds.takeIf { it > 0 } ?: end) - realStart) *
             TrackMasks.MODEL_RATE).toInt()
         // Short of what was asked for with more still to download: the rest isn't on disk yet.

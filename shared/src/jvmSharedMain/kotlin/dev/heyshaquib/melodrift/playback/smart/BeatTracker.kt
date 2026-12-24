@@ -134,7 +134,7 @@ class BeatTracker(
         val downbeatLogits = FloatArray(spectrogram.frames)
         val inferStarted = System.currentTimeMillis()
         if (!infer(active, spectrogram, beatLogits, downbeatLogits)) return null
-        AnalysisLog.warn("mel ${melMs}ms (${spectrogram.frames} frames) " +
+        AnalysisLog.d("mel ${melMs}ms (${spectrogram.frames} frames) " +
                 "infer ${System.currentTimeMillis() - inferStarted}ms",
         )
 

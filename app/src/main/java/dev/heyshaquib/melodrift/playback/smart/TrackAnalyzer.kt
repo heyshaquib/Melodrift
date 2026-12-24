@@ -76,7 +76,10 @@ class TrackAnalyzer(private val context: Context) {
         // The shared trackers report model failures and their timings through
         // this; with no sink they went nowhere on the phone, which is how a
         // beat model that found nothing went unnoticed.
-        AnalysisLog.install { message, error -> Log.w(TAG, message, error) }
+        AnalysisLog.install(
+            debug = { message -> Log.d(TAG, message) },
+            warn = { message, error -> Log.w(TAG, message, error) },
+        )
     }
 
     /**
@@ -855,7 +858,7 @@ class TrackAnalyzer(private val context: Context) {
     }
 
     private companion object {
-        const val TAG = "BitChordTrackAnalyzer"
+        const val TAG = "MelodriftTrackAnalyzer"
 
         /**
          * What an unmeasured instant reads as. Below the policy's VOCAL_ACTIVE_THRESHOLD by

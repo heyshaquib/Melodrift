@@ -232,7 +232,7 @@ class VocalTracker(
                     // average.
                     val target = (outputs.get(0) as OnnxTensor).floatBuffer
                     val result = read(backing.asFloatBuffer(), target, bins, spectrogram.frames)
-                    AnalysisLog.warn("vocal mask ${spectrogram.frames} frames in " +
+                    AnalysisLog.d("vocal mask ${spectrogram.frames} frames in " +
                             "${System.currentTimeMillis() - started}ms",
                     )
                     result

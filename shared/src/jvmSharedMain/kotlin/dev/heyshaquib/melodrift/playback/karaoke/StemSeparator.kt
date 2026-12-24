@@ -131,7 +131,7 @@ class StemSeparator(
                     val frames = (left.size - 1) / HOP + 1
                     val stems = sharesOf(out, mean, std, frames)
                     Result(stems, System.currentTimeMillis() - started, threads).also {
-                        AnalysisLog.warn("stems ${left.size} samples in ${it.millis}ms on $threads threads")
+                        AnalysisLog.d("stems ${left.size} samples in ${it.millis}ms on $threads threads")
                     }
                 }
             }
