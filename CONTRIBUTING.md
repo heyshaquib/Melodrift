@@ -5,7 +5,7 @@ Thank you for contributing to Melodrift. Follow these guidelines to ensure an ef
 ## Proposing Contributions
 - Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on GitHub to outline your proposal.
 - Straightforward bug fixes, documentation improvements, or minor corrections can be submitted directly as a Pull Request.
-- Keep project scope in mind: Melodrift is an **offline, local-only music player**. Contributions that add network access, streaming sources, remote accounts, or telemetry are out of scope.
+- Keep project scope in mind: Melodrift is a **local-first music player**. Audio indexing and playback are strictly local-only, and network access is restricted to the allowlisted HTTPS boundary for optional lyrics lookup, live translation, and Libre.fm / ListenBrainz scrobbling (enforced by `:verifyOffline`). Contributions that add streaming sources, ads, third-party accounts, telemetry, or unauthorized network hosts/libraries are out of scope.
 
 ## Branch and Pull Request Workflow
 New work should normally target `main`, unless maintainers explicitly instruct otherwise.
@@ -37,14 +37,16 @@ Windows:
 .\gradlew.bat assembleDebug
 ```
 
-Tests:
+Tests & boundary checks:
 ```bash
-./gradlew testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest
+./gradlew :verifyOffline
+./gradlew :shared:allTests :sharedUi:check :app:check
 ```
 
 Windows:
 ```powershell
-.\gradlew.bat testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest
+.\gradlew.bat :verifyOffline
+.\gradlew.bat :shared:allTests :sharedUi:check :app:check
 ```
 
 Run a specific test:
@@ -70,4 +72,4 @@ All pull requests require review and approval by repository maintainers before m
 ## Dependencies and Licensing
 Melodrift is licensed under the **GNU General Public License v3.0 (GPLv3)**.
 
-All contributed code and dependencies must be strictly compatible with GPLv3 and preserve upstream license/attribution notices. Avoid introducing external dependencies unless strictly necessary; any new dependency must be evaluated for necessity, binary size, offline compatibility, and license compliance.
+All contributed code and dependencies must be strictly compatible with GPLv3 and preserve upstream license/attribution notices. Avoid introducing external dependencies unless strictly necessary; any new dependency must be evaluated for necessity, binary size, `:verifyOffline` boundary compliance, and license compliance.

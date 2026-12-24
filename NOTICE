@@ -9,20 +9,26 @@ See LICENSE for the full license text.
 UPSTREAM ORIGIN & MODIFICATION NOTICE
 ================================================================================
 
-Melodrift (`dev.heyshaquib.melodrift`) is a modified, strictly offline,
-local-only Android fork of BitChord (`com.music.bitchord`), originally created
-and maintained by Kushagra Singh (`kushagrasinghx`).
+Melodrift (`dev.heyshaquib.melodrift`) is a modified, local-first Android fork of
+BitChord (`com.music.bitchord`), originally created by Kushagra Singh
+(`kushagrasinghx`).
 
   Upstream repository : https://github.com/TeamBitChord/BitChord
   Fork base commit    : a085ac6fa7690f017f10ad49a22992c68061cd5f (`main`)
-  Release base        : BitChord v1.10.1 (`f4170ce2`)
+  Release base        : BitChord v1.10.1 (`f4170ce2`), with selective ports
+                        synced through BitChord v1.12
 
 Major modifications from upstream BitChord:
-- Removed all networking, streaming, account, cloud sync, telemetry, Wear OS,
-  Android TV, desktop/JVM client, backend server, and browser/web targets.
-- Enforced strict offline guarantees (no `INTERNET` permission, stripped
-  `ACCESS_NETWORK_STATE`, cleartext traffic disabled, verified by Gradle's
-  `:verifyOffline` check).
+- Removed all streaming backends, catalog scrapers, remote media shares
+  (YouTube/InnerTube, JioSaavn, Apple Music catalog/artist-art, Canvas
+  fetchers, WebDAV/SMB), Google/YouTube accounts, cloud backup, Listen
+  Together rooms, presence telemetry, Wear OS, Android TV, desktop/JVM client,
+  backend server, and browser/web targets.
+- Enforced strict local audio playback guarantees alongside a scoped network
+  boundary (`usesCleartextTraffic="false"`, automatic `WorkManagerInitializer`
+  disabled, and `INTERNET` / `ACCESS_NETWORK_STATE` permitted solely for opt-in
+  allowlisted HTTPS online lyrics, live translation, and Libre.fm /
+  ListenBrainz scrobbling, verified by Gradle's `:verifyOffline` check).
 - Rebranded application ID (`dev.heyshaquib.melodrift`), adaptive/monochrome/
   liquid-glass launcher icons, strings, and share cards for Melodrift.
 - Added on-device local Room library index, SAF folder scanning/relinking,
@@ -68,12 +74,13 @@ THIRD-PARTY & COMBINED WORK NOTICES (INCLUDED IN MELODRIFT)
    - Oboe   : Apache License 2.0 (fetched at native build time for `libmelodrift_exclusive.so`)
    - libusb : LGPL-2.1-or-later (fetched at native build time for `libmelodrift_usb.so`)
 
-7. ONNX Runtime (`1.28.0`) & Bundled Automix ONNX Models
+7. ONNX Runtime (`1.28.0`) & Bundled ONNX Models
    - ONNX Runtime (`app/libs/onnxruntime-android-1.28.0-automix.aar`) : MIT License
    - Beat This! (`app/src/main/assets/beat_this_final0_q8.onnx`)        : MIT License
    - open-unmix (`app/src/main/assets/vocals_umxhq_int8.onnx`)        : Bundled model artifact
+   - SCNet (`app/src/main/assets/stems_scnet_q8.onnx`)                : MIT License
 
-8. UI, Animation & Media Libraries
+8. UI, Networking & Media Libraries
    - Kyant0/backdrop v2.0.0 (Copyright 2025 Kyant0, Apache-2.0, vendored under
      `app/src/main/java/dev/heyshaquib/melodrift/ui/components/backdrop/`)
    - FloatingTabBar v1.0.1 by Elyes Mansour (Apache-2.0, vendored under
@@ -83,6 +90,8 @@ THIRD-PARTY & COMBINED WORK NOTICES (INCLUDED IN MELODRIFT)
    - EchoMusicApp/Echo-Music UI adaptations (GPL-3.0, `GlassNavBar.kt`, `LiquidGlass.kt`)
    - Convx `IosOverscroll.kt` adaptation (GPL-3.0, `ui/utils/IosOverscroll.kt`)
    - Jetpack_SF_Symbols `sfsymbols-android` 1.1.1 (by cosmictaserdev-creator)
+   - AndroidX WorkManager `2.10.1` & Security Crypto `1.1.0-alpha06` (Apache-2.0)
+   - Ktor Client `3.5.2` & OkHttp (Apache-2.0); Jsoup `1.22.2` (MIT)
    - Haze `1.3.1`, Coil `3.0.4`, AndroidX Media3 `1.11.0`, Room `2.8.4`, Jetpack
      Compose, Palette `1.0.0`, Kotlinx Serialization `1.11.0` (Apache-2.0)
 

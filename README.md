@@ -28,7 +28,7 @@
 <br/>
 
 > [!IMPORTANT]
-> **Strictly offline by design:** Melodrift only plays local audio stored on your device (`INTERNET` and `ACCESS_NETWORK_STATE` permissions are completely stripped) and is not affiliated with, endorsed by, or connected to YouTube, Google, or any online streaming service.
+> **Local-first by design:** Melodrift only indexes and plays audio stored on your device. `INTERNET` and `ACCESS_NETWORK_STATE` are strictly scoped to optional, allowlisted HTTPS requests (online lyrics, live translation, and Libre.fm / ListenBrainz scrobbling) enforced by `:verifyOffline` — never audio streaming, ads, telemetry, or third-party media services.
 
 ---
 
@@ -49,12 +49,12 @@
 - **Redesigned Queue & system integration** — 4-pill queue bar (**Shuffle / Repeat / AutoPlay / AutoMix**), swipe & multi-select actions, queue history, Bluetooth auto-play, optional haptic feedback, Android Auto browsing, widgets, Quick Settings tile, and **Open with** playback.
 
 #### Audio Engine
-- **Real-time 4-stem Karaoke [BETA]** — isolate **Vocals, Drums, Bass, and Instruments** on-device using bundled **SCNet (`stems_scnet_q8.onnx`)** & **ONNX Runtime** with individual stem sliders and mute toggles.
+- **Real-time Karaoke [BETA]** — isolate **Vocals, Drums, Bass, and Instruments** on-device using bundled **SCNet (`stems_scnet_q8.onnx`)** & **ONNX Runtime** with individual stem sliders and mute toggles, plus automatic **Vocals-Only** fallback via **open-unmix** on lighter hardware.
 - **Hi-Res Float32 pipeline** with EBU R128 loudness normalization, ReplayGain analysis, and peak limiter.
 - **Bit-perfect output** — Android 14+ USB DAC mode, AAudio exclusive transport, and direct `libusb` USB audio path, adapted from [Mornye](https://github.com/mornyeapp/Mornye).
 - **Bluetooth LDAC guidance** — optional codec awareness and quality hints for wireless hi-res listening.
 - **FFmpeg, DSD & Dolby AC-4 decoding** — broad local format support (`librempeg`, `DSD-Nexus` DST, and Dolby Atmos AC-4 routing) including FLAC, ALAC, WAV, AIFF, OPUS, and DSD.
-- **Gapless playback, crossfade & Automix** — true **0–12s** crossfade plus bundled on-device **ONNX Automix** (`Beat This!` & `open-unmix`) unpacked offline straight from APK assets.
+- **Gapless playback, crossfade & Automix** — true **0–12s** crossfade plus offline on-device **Automix** (`Beat This!` & `open-unmix` ONNX analysis models unpacked straight from APK assets, `MixPlanner` style-driven beat transitions with a 3-band EQ & filter engine, and optional **Mix album tracks** control).
 - **Playback controls & DSP** — built-in equalizer with Tone XY pad & L/R balance, playback speed (`0.5×–2.0×`), skip silence, sleep timer with gradual fade, and **Stats for nerds**.
 
     </td>
@@ -63,9 +63,10 @@
 #### Design & Experience
 - **Frosted & Liquid Glass UI** — translucent bars and sheets powered by Haze & `Backdrop`, iOS-inspired overscroll physics, and scroll-aware top-bar actions.
 - **Grouped Settings UI & About page** — Mornye-inspired grouped Settings in pure-black Dark and Light themes with instant in-app search and a dedicated **About & Licenses** sub-page.
-- **Red & Monochrome accents** — selectable Mornye-style **Red** and **Monochrome** accent colors alongside dynamic artwork palettes, mesh backgrounds, and optional **4:3 cover art**.
+- **Lock Screen Player** — opt-in full-screen player over the lock screen (`Display over other apps`) with compact or large clock styles, optional tall 3:4 artwork, and flashlight / quick-open actions while keeping PIN, pattern, and biometric unlock intact.
+- **Themes, accents & full-bleed artwork** — selectable **Red** and **Monochrome** accents alongside dynamic artwork palettes, animated mesh or classic **Legacy** backdrops, optional **Legacy** font pairing, **4:3 cover art**, and full-bleed tablet/landscape artwork.
 - **Player chrome controls** — expandable controls with synced lyrics marquee strip, configurable `Hide player handle` / volume bar / status bar toggles, and **Keep screen on** while Now Playing is open.
-- **Synced lyrics, online lookup & 60fps share cards** — embedded tag / `.lrc` / `.ttml` / `v1:` duet parsing alongside ISRC-matched & metadata online lyrics (including Genius fallback) with bounded offline caching, live translation & romanization, timing offset, and exportable **60fps video or image Lyrics Share Cards**.
+- **Synced lyrics, online lookup & 60fps share cards** — embedded tag / `.lrc` / `.ttml` / `v1:` duet parsing with `[bg:]` backing vocals and instrumental gap indicators, plus ISRC-matched & metadata online lyrics (including Genius fallback) with bounded offline caching, live translation & romanization, timing offset, and exportable **60fps video or image Lyrics Share Cards**.
 - **Libre.fm & ListenBrainz scrobbling** — opt-in secret-free scrobbling with encrypted local token storage (`EncryptedSharedPreferences`) and durable offline outbox delivery via `WorkManager`.
 - **Local JSON backup & restore** — export and restore playlists, starred tracks, settings (excluding credentials), and your local Listener Profile via Android's Storage Access Framework (SAF).
 - **Custom app icons & 20 languages** — selectable monochrome, neon, and liquid-glass launcher icons alongside **20 app localizations** including **Swedish** and full **RTL** layouts (**Persian** with bundled **Vazirmatn** font, and **Hebrew**).
@@ -110,15 +111,18 @@ Sideloading outside an app store requires enabling **Install unknown apps** for 
 # Verify manifests, classpaths, and sources comply with the allowlisted HTTPS network boundary
 ./gradlew :verifyOffline
 
-# Run shared KMP, UI, and Android unit tests (including locale completeness across all languages)
-./gradlew :shared:jvmTest :sharedUi:jvmTest :app:testDebugUnitTest :app:testReleaseUnitTest
+# Run all shared KMP, UI, and Android checks (unit tests, locale completeness, and lint)
+./gradlew :shared:allTests :sharedUi:check :app:check
 ```
 
-### Debug & Release Builds
+### Debug, Benchmark & Release Builds
 
 ```bash
 # Build debug APKs (applicationId dev.heyshaquib.melodrift.preview — "Melodrift Preview")
 ./gradlew :app:assembleDebug
+
+# Build R8-optimized benchmark APKs signed with the debug key for profiling
+./gradlew :app:assembleBenchmark
 
 # Build release APKs (unsigned if keystore.properties is absent)
 ./gradlew :app:assembleRelease
