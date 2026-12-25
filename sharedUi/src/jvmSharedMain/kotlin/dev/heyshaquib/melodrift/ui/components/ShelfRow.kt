@@ -1,7 +1,5 @@
 package dev.heyshaquib.melodrift.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -12,14 +10,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import dev.heyshaquib.melodrift.ui.graphics.fadingEdges
-import dev.heyshaquib.melodrift.ui.motion.MornyeMotion
-import dev.heyshaquib.melodrift.ui.motion.rememberMotionPace
-import dev.heyshaquib.melodrift.ui.motion.rememberReduceMotion
 
 /**
  * What a sideways shelf is wrapped in, on top of the row itself.
@@ -55,21 +47,9 @@ fun ShelfRow(
     flingBehavior: FlingBehavior = rememberSnapFlingBehavior(lazyListState = state),
     content: LazyListScope.() -> Unit,
 ) {
-    val reduceMotion = rememberReduceMotion()
-    val pace = rememberMotionPace()
-    val endFade by animateFloatAsState(
-        targetValue = if (state.canScrollForward) 1f else 0f,
-        animationSpec = if (reduceMotion) snap() else MornyeMotion.effectsFastSpring(pace),
-        label = "shelfTrailingFade",
-    )
-    val rowModifier = if (endFade > 0.001f) {
-        modifier.fadingEdges(width = 20.dp, end = { endFade })
-    } else {
-        modifier
-    }
     LocalShelfRowChrome.current.Wrap(state) {
         LazyRow(
-            modifier = rowModifier,
+            modifier = modifier,
             state = state,
             contentPadding = contentPadding,
             horizontalArrangement = horizontalArrangement,
